@@ -919,7 +919,7 @@ async function askClaude(q) {
 }
 
 /* ---- NVIDIA reasoning (through the VEDA relay, which keeps the API key server-side) ---- */
-const RELAY_DEFAULT = '';
+const RELAY_DEFAULT = 'https://veda-relay.joydeep-das-1611.workers.dev';
 let relay = (() => { try { const u = new URLSearchParams(location.search).get('relay'); if (u) localStorage.setItem('veda.relay', u); return u || localStorage.getItem('veda.relay') || RELAY_DEFAULT; } catch (e) { return RELAY_DEFAULT; } })().replace(/\/+$/, '');
 let nvidiaOn = false;
 const nvHistory = [];

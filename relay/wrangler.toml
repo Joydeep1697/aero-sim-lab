@@ -3,6 +3,6 @@ main = "worker.js"
 compatibility_date = "2026-11-01"
 
 [vars]
-PROVIDER = "nvidia"          # or "groq"
-MODEL = "nvidia/nemotron-3-super-120b-a12b"   # groq: openai/gpt-oss-120b
+PROVIDER = "groq"            # or "nvidia"
+MODEL = "openai/gpt-oss-120b"   # nvidia: nvidia/nemotron-3-super-120b-a12b
 ALLOWED_ORIGINS = "https://joydeep1697.github.io,https://claude.ai"
