@@ -889,7 +889,7 @@ function applyChanges(changes) {
   committed = A.clone(D); run(); return done;
 }
 const PARAM_DOC = Object.entries(A.LIMITS).map(([k, [lo, hi]]) => `${k} [${lo}..${hi}]`).join(', ')
-  + `; tw (jets: thrust/weight 0.2-1.3; propeller classes: hp/lb 0.03-0.2); cls one of ${ENUMS.cls.join('/')}; eng.type ${ENUMS['eng.type'].join('/')}; eng.mount ${ENUMS['eng.mount'].join('/')}; booleans ${BOOLS.join(', ')}. Units: metres, degrees, km for range_km, metres for alt. wing.z: -1 low, 0 mid, 1 high. All x positions are metres from the nose.`;
+  + `; int.mat_wing and int.mat_fus one of ${Object.keys(A.MATERIALS).map(k => k + ' (' + A.MATERIALS[k].label + ')').join(', ')}; tw (jets: thrust/weight 0.2-1.3; propeller classes: hp/lb 0.03-0.2); cls one of ${ENUMS.cls.join('/')}; eng.type ${ENUMS['eng.type'].join('/')}; eng.mount ${ENUMS['eng.mount'].join('/')}; booleans ${BOOLS.join(', ')}. Units: metres, degrees, km for range_km, metres for alt. wing.z: -1 low, 0 mid, 1 high. All x positions are metres from the nose.`;
 const SYSTEM_EXTRA = ` Internal design parameters (int.*) cover structure (materials: ${Object.keys(A.MATERIALS).join('/')}, spar positions, rib/frame/stringer spacing), cabin (seat pitch m, business rows), fuel (tank reach, centre tank, aux tank m3), landing gear (height below belly, tip-back angle) and engine core (bpr, opr). Weather tests: use stress_test; explain results like a certification engineer (gust loads per Pratt formula vs limit load, hot-and-high runway-limited weight, wet/snow landing distance, crosswind limit). Use show_inside to show systems in X-ray.`;
 const SYSTEM = `You are VEDA, the AI in an aircraft conceptual-design studio (like the advanced-design office at a major airframer). The engineer is Joydeep, an aeronautical engineer. Speak briefly (at most 3 short sentences unless asked for detail), confident, a little dry wit, technically exact. Use the tools to read and change the design; never invent numbers, quote only what tool results return. When you change something, say what you changed and the key effect (MTOW, fuel, L/D, any failed checks), and name the trade-off. For a new aircraft concept, start from the closest preset then adjust. Respect physics: explain why when a request is unrealistic. Parameters (path [min..max]): ${PARAM_DOC}. Presets: ${Object.keys(A.PRESETS).join(', ')}.` + SYSTEM_EXTRA;
 const TOOLS = [
@@ -921,7 +921,7 @@ async function askClaude(q) {
 /* ---- NVIDIA reasoning (through the VEDA relay, which keeps the API key server-side) ---- */
 const RELAY_DEFAULT = 'https://veda-relay.joydeep-das-1611.workers.dev';
 let relay = (() => { try { const u = new URLSearchParams(location.search).get('relay'); if (u) localStorage.setItem('veda.relay', u); return u || localStorage.getItem('veda.relay') || RELAY_DEFAULT; } catch (e) { return RELAY_DEFAULT; } })().replace(/\/+$/, '');
-let nvidiaOn = false;
+let nvidiaOn = false, aiName = 'NVIDIA';
 const nvHistory = [];
 const OAI_TOOLS = TOOLS.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
 function thinking(text) {
@@ -934,10 +934,19 @@ function thinking(text) {
 async function relayCall(messages) {
   const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 90000);
   try {
-    const r = await fetch(relay + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages, tools: OAI_TOOLS, max_tokens: 3000 }), signal: ctl.signal });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { const e = new Error(j.message || j.error || ('relay ' + r.status)); e.code = r.status === 429 ? 'rate_limited' : 'relay_error'; throw e; }
-    return j;
+    for (let attempt = 0; ; attempt++) {
+      const r = await fetch(relay + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages, tools: OAI_TOOLS, max_tokens: 3000 }), signal: ctl.signal });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) return j;
+      if (r.status === 429 && attempt < 3) {   // free-tier per-minute limit: wait as told, then retry
+        const m = String(j.message || '').match(/try again in\s*(?:(\d+)m)?\s*([\d.]+)\s*(ms|s)/i);
+        let wait = m ? (+(m[1] || 0) * 60 + +m[2] / (m[3] === 'ms' ? 1000 : 1)) : 6;
+        wait = Math.min(Math.max(wait + 0.5, 1), 25);
+        const last = $('log').lastElementChild; if (last && last.className === 'jv') last.textContent = 'busy, retrying in ' + Math.ceil(wait) + ' s…';
+        await new Promise(res => setTimeout(res, wait * 1000)); continue;
+      }
+      const e = new Error(j.message || j.error || ('relay ' + r.status)); e.code = r.status === 429 ? 'rate_limited' : 'relay_error'; throw e;
+    }
   } finally { clearTimeout(tm); }
 }
 async function askNvidia(q) {
@@ -968,7 +977,7 @@ async function askNvidia(q) {
       try { const args = c.function.arguments ? (typeof c.function.arguments === 'string' ? JSON.parse(c.function.arguments) : c.function.arguments) : {}; out = tool ? await tool.execute(args) : { error: 'unknown tool' }; }
       catch (e) { out = { error: String(e.message || e) }; }
       p.textContent = 'working: ' + (c.function && c.function.name ? c.function.name.replace(/_/g, ' ') : 'tool') + '…';
-      turn.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out).slice(0, 12000) });
+      turn.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out).slice(0, 5000) });
     }
   }
   p.textContent = 'I ran out of steps on that one; the changes so far are applied.'; nvHistory.push({ role: 'assistant', content: p.textContent });
@@ -977,7 +986,7 @@ async function connectNvidia() {
   if (!relay || sample) return;
   try {
     const r = await fetch(relay + '/health'); const j = await r.json();
-    if (j.ok && j.key) { nvidiaOn = true; $('jstatus').textContent = 'VEDA online (' + (j.provider === 'groq' ? 'Groq ' : 'NVIDIA ') + String(j.model || '').split('/').pop() + ' reasoning). Ask anything about your design.'; }
+    if (j.ok && j.key) { nvidiaOn = true; aiName = j.provider === 'groq' ? 'Groq' : 'NVIDIA'; $('jstatus').textContent = 'VEDA online (' + (j.provider === 'groq' ? 'Groq ' : 'NVIDIA ') + String(j.model || '').split('/').pop() + ' reasoning). Ask anything about your design.'; }
   } catch (e) { }
 }
 
@@ -1041,7 +1050,7 @@ $('ask').addEventListener('submit', async e => {
     else if (nvidiaOn) {
       try { await askNvidia(q); }
       catch (err) { const last = $('log').lastElementChild; if (last && last.className === 'jv' && /thinking|working/.test(last.textContent)) last.remove();
-        say(err.code === 'rate_limited' ? 'NVIDIA is rate-limiting me, so this one ran offline.' : 'NVIDIA is not answering right now, so this one ran offline.', 'jv');
+        say(err.code === 'rate_limited' ? aiName + ' is rate-limiting me, so this one ran offline.' : aiName + ' is not answering right now, so this one ran offline.', 'jv');
         const m = local(q); if (m) say(m); }
     }
     else { const m = local(q); if (m) say(m); }
