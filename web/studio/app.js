@@ -907,7 +907,7 @@ const TOOLS = [
     execute: ({ system = 'all', xray = true }) => { if (!xray) { view.xray = false; $('vXray').setAttribute('aria-pressed', false); syncXray(); rebuild3D(); frame('3q'); } else setSys(system); return { inside: summary().inside }; } },
   { name: 'set_view', description: 'Camera: top, side or 3q.', inputSchema: { type: 'object', properties: { view: { type: 'string', enum: ['top', 'side', '3q'] } } }, execute: ({ view: v }) => { frame(v || '3q'); return { ok: true }; } },
 ];
-async function askClaude(q) {
+async function askHost(q) {
   history.push({ role: 'user', content: q });
   while (history.length > 14) history.shift();
   if (history[0].role !== 'user') history.shift();
@@ -918,7 +918,7 @@ async function askClaude(q) {
   if (voiceOn && tts) tts.speak(r.text.slice(0, 1900), { voice: 'glassy', rate: 1.05 }).catch(() => { });
 }
 
-/* ---- Groq reasoning (through the VEDA relay, which keeps the API key server-side) ---- */
+/* ---- online reasoning (through the VEDA relay, which keeps the API key server-side) ---- */
 const RELAY_DEFAULT = 'https://veda-relay.joydeep-das-1611.workers.dev';
 let relay = (() => { try { const u = new URLSearchParams(location.search).get('relay'); if (u) localStorage.setItem('veda.relay', u); return u || localStorage.getItem('veda.relay') || RELAY_DEFAULT; } catch (e) { return RELAY_DEFAULT; } })().replace(/\/+$/, '');
 let aiOn = false;
@@ -949,7 +949,7 @@ async function relayCall(messages) {
     }
   } finally { clearTimeout(tm); }
 }
-async function askGroq(q) {
+async function askCore(q) {
   aiHistory.push({ role: 'user', content: q });
   while (aiHistory.length > 12) aiHistory.shift();
   if (aiHistory[0].role !== 'user') aiHistory.shift();
@@ -982,12 +982,14 @@ async function askGroq(q) {
   }
   p.textContent = 'I ran out of steps on that one; the changes so far are applied.'; aiHistory.push({ role: 'assistant', content: p.textContent });
 }
-async function connectGroq() {
-  if (!relay || sample) return;
+async function connectCore() {
+  if (sample) return;
+  if (!relay) { $('jstatus').textContent = 'VEDA offline command mode. Try “x-ray”, “stress test in monsoon”, “span to 40”.'; return; }
   try {
     const r = await fetch(relay + '/health'); const j = await r.json();
-    if (j.ok && j.key) { aiOn = true; $('jstatus').textContent = 'VEDA online (Groq ' + String(j.model || '').split('/').pop() + ' reasoning). Ask anything about your design.'; }
+    if (j.ok && j.key) { aiOn = true; $('jstatus').textContent = 'VEDA online. Ask anything about your design.'; }
   } catch (e) { }
+  if (!aiOn) $('jstatus').textContent = 'VEDA offline command mode. Try “x-ray”, “stress test in monsoon”, “span to 40”.';
 }
 
 /* ---- offline command parser ---- */
@@ -1040,22 +1042,22 @@ function local(q) {
     const bad = R.checks.filter(c => c.state === 'fail').map(c => c.label);
     return `Done. MTOW ${t1(b.W0)} → ${t1(R.W0)}, fuel ${t1(b.Wf)} → ${t1(R.Wf)}, cruise L/D ${b.LD.toFixed(1)} → ${R.LD.toFixed(1)}.` + (bad.length ? ` Watch: ${bad.join('; ')}.` : ' All checks hold.');
   }
-  return 'Offline mode understands commands like “x-ray”, “show the landing gear”, “stress test in monsoon”, “carbon fibre wing”, “bypass ratio 12”,  “span to 40”, “4 engines”, “increase sweep by 5”, “range 12000 km”, “make it a blended wing body”, “optimise for fuel”, “T-tail”, “undo”. Open the studio inside Claude for full conversation.';
+  return 'Offline mode understands commands like “x-ray”, “show the landing gear”, “stress test in monsoon”, “carbon fibre wing”, “bypass ratio 12”,  “span to 40”, “4 engines”, “increase sweep by 5”, “range 12000 km”, “make it a blended wing body”, “optimise for fuel”, “T-tail”, “undo”.';
 }
 $('ask').addEventListener('submit', async e => {
   e.preventDefault(); const q = $('q').value.trim(); if (!q) return; $('q').value = ''; say(q, 'you');
   $('orb').classList.add('busy');
   try {
-    if (sample) await askClaude(q);
+    if (sample) await askHost(q);
     else if (aiOn) {
-      try { await askGroq(q); }
+      try { await askCore(q); }
       catch (err) { const last = $('log').lastElementChild; if (last && last.className === 'jv' && /thinking|working/.test(last.textContent)) last.remove();
-        say(err.code === 'rate_limited' ? 'Groq is rate-limiting me, so this one ran offline.' : 'Groq is not answering right now, so this one ran offline.', 'jv');
+        say(err.code === 'rate_limited' ? 'My reasoning core is busy, so this one ran offline.' : 'My reasoning core is not answering right now, so this one ran offline.', 'jv');
         const m = local(q); if (m) say(m); }
     }
     else { const m = local(q); if (m) say(m); }
   } catch (err) {
-    if (err && err.code === 'not_granted') { sample = null; $('jstatus').textContent = 'Claude access declined: VEDA is in offline command mode.'; say(local(q)); }
+    if (err && err.code === 'not_granted') { sample = null; $('jstatus').textContent = 'VEDA is in offline command mode.'; say(local(q)); }
     else if (err && err.code === 'rate_limited') say('I need a moment; too many requests. Try again shortly.');
     else say(local(q));
   } finally { $('orb').classList.remove('busy'); }
@@ -1080,12 +1082,12 @@ buildParams(); buildStressCtl(); resize(); run(); renderSaved(); requestAnimatio
   lines.forEach((p, i) => setTimeout(() => p.classList.add('on'), 250 + i * 320));
   setTimeout(() => { boot.style.opacity = 0; setTimeout(() => boot.remove(), 650); }, 250 + lines.length * 320 + 450); })();
 say(`Good evening. ${A.PRESETS.narrowbody.name} loaded: ${t1(R.W0)} take-off weight, cruise L/D ${R.LD.toFixed(1)}. Drag any slider, pick a class above, or tell me what to build.`);
-$('jstatus').textContent = "Offline command mode. VEDA's full conversation mode runs when the studio is opened inside Claude.";
+$('jstatus').textContent = 'Connecting VEDA…';
 $('voice').style.display = 'none';
 if (window.claude && window.claude.use) {
-  window.claude.use('sample').then(s => { if (s) { sample = s; $('jstatus').textContent = 'VEDA online (Claude). Ask anything about your design.'; } }).catch(() => { });
+  window.claude.use('sample').then(s => { if (s) { sample = s; $('jstatus').textContent = 'VEDA online. Ask anything about your design.'; } }).catch(() => { });
   window.claude.use('tts').then(t => { if (t) { tts = t; $('voice').style.display = ''; } }).catch(() => { });
   window.claude.use('downloads').then(d => { if (d) downloads = d; }).catch(() => { });
 }
-setTimeout(connectGroq, 600);
+setTimeout(connectCore, 600);
 }
