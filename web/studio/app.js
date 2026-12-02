@@ -890,7 +890,7 @@ function applyChanges(changes) {
 }
 const PARAM_DOC = Object.entries(A.LIMITS).map(([k, [lo, hi]]) => `${k} [${lo}..${hi}]`).join(', ')
   + `; int.mat_wing and int.mat_fus one of ${Object.keys(A.MATERIALS).map(k => k + ' (' + A.MATERIALS[k].label + ')').join(', ')}; tw (jets: thrust/weight 0.2-1.3; propeller classes: hp/lb 0.03-0.2); cls one of ${ENUMS.cls.join('/')}; eng.type ${ENUMS['eng.type'].join('/')}; eng.mount ${ENUMS['eng.mount'].join('/')}; booleans ${BOOLS.join(', ')}. Units: metres, degrees, km for range_km, metres for alt. wing.z: -1 low, 0 mid, 1 high. All x positions are metres from the nose.`;
-const SYSTEM_EXTRA = ` Internal design parameters (int.*) cover structure (materials: ${Object.keys(A.MATERIALS).join('/')}, spar positions, rib/frame/stringer spacing), cabin (seat pitch m, business rows), fuel (tank reach, centre tank, aux tank m3), landing gear (height below belly, tip-back angle) and engine core (bpr, opr). Weather tests: use stress_test; explain results like a certification engineer (gust loads per Pratt formula vs limit load, hot-and-high runway-limited weight, wet/snow landing distance, crosswind limit). Use show_inside to show systems in X-ray.`;
+const SYSTEM_EXTRA = ` Internal design parameters (int.*) cover structure (materials: ${Object.keys(A.MATERIALS).join('/')}, spar positions, rib/frame/stringer spacing), cabin (seat pitch m, business rows), fuel (tank reach, centre tank, aux tank m3), landing gear (height below belly, tip-back angle) and engine core (bpr, opr). Weather tests: use stress_test; explain results like a certification engineer (gust loads per Pratt formula vs limit load; ultimate load is 1.5 x limit, so exceeding limit but staying under ultimate means permanent deformation risk and a needed redesign, not failure; hot-and-high runway-limited weight, wet/snow landing distance, crosswind limit). Use show_inside to show systems in X-ray.`;
 const SYSTEM = `You are VEDA, the AI in an aircraft conceptual-design studio (like the advanced-design office at a major airframer). The engineer is Joydeep, an aeronautical engineer. Speak briefly (at most 3 short sentences unless asked for detail), confident, a little dry wit, technically exact. Use the tools to read and change the design; never invent numbers, quote only what tool results return. When you change something, say what you changed and the key effect (MTOW, fuel, L/D, any failed checks), and name the trade-off. For a new aircraft concept, start from the closest preset then adjust. Respect physics: explain why when a request is unrealistic. Parameters (path [min..max]): ${PARAM_DOC}. Presets: ${Object.keys(A.PRESETS).join(', ')}.` + SYSTEM_EXTRA;
 const TOOLS = [
   { name: 'get_design', description: 'Current design parameters and analysis results.', inputSchema: { type: 'object', properties: {} }, execute: () => ({ design: D, results: summary() }) },
@@ -961,7 +961,7 @@ async function askNvidia(q) {
     let content = m.content || '';
     let reason = m.reasoning_content || m.reasoning || '';
     const tag = content.match(/<think>([\s\S]*?)<\/think>/); if (tag) { reason += tag[1]; content = content.replace(tag[0], ''); }
-    content = content.replace(/<\/?think>/g, '').trim();
+    content = content.replace(/<\/?think>/g, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '').trim();
     if (reason) { p.remove(); thinking(reason); $('log').appendChild(p); }
     const calls = m.tool_calls || [];
     if (!calls.length) {
