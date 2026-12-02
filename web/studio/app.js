@@ -977,7 +977,7 @@ async function connectNvidia() {
   if (!relay || sample) return;
   try {
     const r = await fetch(relay + '/health'); const j = await r.json();
-    if (j.ok && j.key) { nvidiaOn = true; $('jstatus').textContent = 'VEDA online (NVIDIA ' + String(j.model || '').split('/').pop() + ' reasoning). Ask anything about your design.'; }
+    if (j.ok && j.key) { nvidiaOn = true; $('jstatus').textContent = 'VEDA online (' + (j.provider === 'groq' ? 'Groq ' : 'NVIDIA ') + String(j.model || '').split('/').pop() + ' reasoning). Ask anything about your design.'; }
   } catch (e) { }
 }
 

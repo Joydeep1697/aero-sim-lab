@@ -11,10 +11,10 @@ studio (GitHub Pages) ──POST /chat──▶ veda-relay (Cloudflare) ──�
 
 ## Deploy
 
-1. Get a free key at https://build.nvidia.com (starts with `nvapi-`).
+1. Get a free key at https://build.nvidia.com (`nvapi-…`) or https://console.groq.com (`gsk_…`, set `PROVIDER = "groq"` in wrangler.toml).
 2. `npm i -g wrangler && wrangler login`
 3. `cd relay && wrangler deploy`
-4. `wrangler secret put NVIDIA_API_KEY` and paste the key.
+4. `wrangler secret put NVIDIA_API_KEY` (or `GROQ_API_KEY`) and paste the key.
 5. Open the studio once with `?relay=https://veda-relay.<you>.workers.dev`
    (remembered in the browser), or set `RELAY_DEFAULT` in `web/studio/app.js`.
 
