@@ -101,7 +101,7 @@ function renderAnalysis() {
   const eng = C.jet ? (R.Teng_kN ? `${R.Teng_kN.toFixed(0)} kN` : '—') : `${Math.round(D.tw * R.W0 * 2.20462 * 0.7457 / Math.max(D.eng.n, 1))} kW`;
   const figs = [
     [R.feasible ? 'Fuel for the mission' : `Fuel at max range`, t1(R.Wf)], [R.feasible ? 'Take-off weight' : 'Take-off weight at max range', t1(R.W0)], ['Empty weight', t1(R.We)], ['Cruise L/D', R.LD.toFixed(1)], ['Best L/D', R.LDmax.toFixed(1)],
-    ['Wing area', R.S.toFixed(0) + ' m²'], ['Aspect ratio', R.AR.toFixed(1)], ['Zero-lift drag', (R.CD0 * 1e4).toFixed(0) + ' counts'], ['Drag-rise Mach', R.Mdd.toFixed(3)],
+    ['Wing area', R.S.toFixed(0) + ' m²'], ['Aspect ratio', R.AR.toFixed(1)], ['Zero-lift drag', (R.CD0 * 1e4).toFixed(0) + ' counts'], ...(D.mach >= 1 ? [['Wave drag', (R.CDwave * 1e4).toFixed(0) + ' counts'], ['Skin temperature', Math.round(R.Trec - 273) + ' °C']] : [['Drag-rise Mach', R.Mdd.toFixed(3)]]),
     ['Static margin', (R.SM * 100).toFixed(1) + ' % MAC'], ['Take-off field', isFinite(R.tofl) ? Math.round(R.tofl) + ' m' : (D.eng.boost ? 'air launch' : 'no static thrust')], [`Approach, ${(R.Vapp * 1.944).toFixed(0)} kt`, R.Vapp.toFixed(0) + ' m/s'],
     ['Fuel per seat', D.pax > 1 ? R.perSeat.toFixed(2) + ' L/100 km' : '—'], [C.jet ? 'Thrust per engine' : 'Power per engine', eng], ['Wing loading', (R.WS).toFixed(0) + ' kg/m²'],
   ];
@@ -434,7 +434,7 @@ function bellyEngines(f, n) {
     addMesh(loft(secs), body());
     anchors.engine = anchors.engine || [xs.comb, yc, zb(xs.comb) - h];
     if (view.xray && (view.sys === 'all' || view.sys === 'engine')) {
-      hotMat = hotMat || new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+      hotMat = hotMat || new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.35, depthWrite: false });
       const seg = (xa, xb, mat, k) => { const g = new THREE.Mesh(new THREE.BoxGeometry(xb - xa, h * k, wEach * 0.8), mat); g.position.set(...P3((xa + xb) / 2, yc, zb((xa + xb) / 2) - h * 0.5)); craft.add(g); };
       seg(xs.lip, xs.iso, M.glow, 0.5);                         // isolator (shock train)
       seg(xs.iso, xs.noz, hotMat, 0.6);                         // combustor
