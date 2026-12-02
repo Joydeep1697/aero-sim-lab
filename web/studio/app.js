@@ -918,11 +918,11 @@ async function askClaude(q) {
   if (voiceOn && tts) tts.speak(r.text.slice(0, 1900), { voice: 'glassy', rate: 1.05 }).catch(() => { });
 }
 
-/* ---- NVIDIA reasoning (through the VEDA relay, which keeps the API key server-side) ---- */
+/* ---- Groq reasoning (through the VEDA relay, which keeps the API key server-side) ---- */
 const RELAY_DEFAULT = 'https://veda-relay.joydeep-das-1611.workers.dev';
 let relay = (() => { try { const u = new URLSearchParams(location.search).get('relay'); if (u) localStorage.setItem('veda.relay', u); return u || localStorage.getItem('veda.relay') || RELAY_DEFAULT; } catch (e) { return RELAY_DEFAULT; } })().replace(/\/+$/, '');
-let nvidiaOn = false, aiName = 'NVIDIA';
-const nvHistory = [];
+let aiOn = false;
+const aiHistory = [];
 const OAI_TOOLS = TOOLS.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
 function thinking(text) {
   if (!text || !text.trim()) return;
@@ -949,11 +949,11 @@ async function relayCall(messages) {
     }
   } finally { clearTimeout(tm); }
 }
-async function askNvidia(q) {
-  nvHistory.push({ role: 'user', content: q });
-  while (nvHistory.length > 12) nvHistory.shift();
-  if (nvHistory[0].role !== 'user') nvHistory.shift();
-  const turn = [{ role: 'system', content: SYSTEM + ' Reply in plain text, no markdown.\n\nCurrent results: ' + JSON.stringify(summary()) }, ...nvHistory];
+async function askGroq(q) {
+  aiHistory.push({ role: 'user', content: q });
+  while (aiHistory.length > 12) aiHistory.shift();
+  if (aiHistory[0].role !== 'user') aiHistory.shift();
+  const turn = [{ role: 'system', content: SYSTEM + ' Reply in plain text, no markdown.\n\nCurrent results: ' + JSON.stringify(summary()) }, ...aiHistory];
   const p = document.createElement('p'); p.className = 'jv'; p.textContent = 'thinking…'; $('log').appendChild(p);
   for (let round = 0; round < 6; round++) {
     const j = await relayCall(turn);
@@ -966,7 +966,7 @@ async function askNvidia(q) {
     const calls = m.tool_calls || [];
     if (!calls.length) {
       const text = content || 'Done.';
-      p.textContent = text; $('log').scrollTop = 1e9; nvHistory.push({ role: 'assistant', content: text });
+      p.textContent = text; $('log').scrollTop = 1e9; aiHistory.push({ role: 'assistant', content: text });
       if (voiceOn && tts) tts.speak(text.slice(0, 1900), { voice: 'glassy', rate: 1.05 }).catch(() => { });
       return;
     }
@@ -980,13 +980,13 @@ async function askNvidia(q) {
       turn.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out).slice(0, 5000) });
     }
   }
-  p.textContent = 'I ran out of steps on that one; the changes so far are applied.'; nvHistory.push({ role: 'assistant', content: p.textContent });
+  p.textContent = 'I ran out of steps on that one; the changes so far are applied.'; aiHistory.push({ role: 'assistant', content: p.textContent });
 }
-async function connectNvidia() {
+async function connectGroq() {
   if (!relay || sample) return;
   try {
     const r = await fetch(relay + '/health'); const j = await r.json();
-    if (j.ok && j.key) { nvidiaOn = true; aiName = j.provider === 'groq' ? 'Groq' : 'NVIDIA'; $('jstatus').textContent = 'VEDA online (' + (j.provider === 'groq' ? 'Groq ' : 'NVIDIA ') + String(j.model || '').split('/').pop() + ' reasoning). Ask anything about your design.'; }
+    if (j.ok && j.key) { aiOn = true; $('jstatus').textContent = 'VEDA online (Groq ' + String(j.model || '').split('/').pop() + ' reasoning). Ask anything about your design.'; }
   } catch (e) { }
 }
 
@@ -1047,10 +1047,10 @@ $('ask').addEventListener('submit', async e => {
   $('orb').classList.add('busy');
   try {
     if (sample) await askClaude(q);
-    else if (nvidiaOn) {
-      try { await askNvidia(q); }
+    else if (aiOn) {
+      try { await askGroq(q); }
       catch (err) { const last = $('log').lastElementChild; if (last && last.className === 'jv' && /thinking|working/.test(last.textContent)) last.remove();
-        say(err.code === 'rate_limited' ? aiName + ' is rate-limiting me, so this one ran offline.' : aiName + ' is not answering right now, so this one ran offline.', 'jv');
+        say(err.code === 'rate_limited' ? 'Groq is rate-limiting me, so this one ran offline.' : 'Groq is not answering right now, so this one ran offline.', 'jv');
         const m = local(q); if (m) say(m); }
     }
     else { const m = local(q); if (m) say(m); }
@@ -1087,5 +1087,5 @@ if (window.claude && window.claude.use) {
   window.claude.use('tts').then(t => { if (t) { tts = t; $('voice').style.display = ''; } }).catch(() => { });
   window.claude.use('downloads').then(d => { if (d) downloads = d; }).catch(() => { });
 }
-setTimeout(connectNvidia, 600);
+setTimeout(connectGroq, 600);
 }
