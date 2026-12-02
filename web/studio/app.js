@@ -1087,7 +1087,11 @@ const TOOLS = [
     execute: ({ system = 'all', xray = true }) => { if (!xray) { view.xray = false; $('vXray').setAttribute('aria-pressed', false); syncXray(); rebuild3D(); frame('3q'); } else setSys(system); return { inside: summary().inside }; } },
   { name: 'open_cfd', description: 'Open the CFD Lab: a live 2D lattice-Boltzmann flow solver around the wing root airfoil. Options: alpha (deg, -8..20), re (1000..50000), mode (0 speed, 1 vorticity, 2 pressure, 3 smoke), sweep (true runs an angle-of-attack sweep and plots the lift curve). Results (Cl, Cd) appear after the flow settles; read them with get_cfd.',
     inputSchema: { type: 'object', properties: { alpha: { type: 'number' }, re: { type: 'number' }, mode: { type: 'integer' }, sweep: { type: 'boolean' } } },
-    execute: (o) => { cfdOpen(o || {}); return { opened: true, note: 'flow needs a few seconds to settle' }; } },
+    execute: async (o) => { cfdOpen(o || {}); if (!CFD.lab || (o && o.sweep)) return { opened: !!CFD.lab, note: o && o.sweep ? 'sweep running; read it later with get_cfd' : 'GPU solver unavailable' };
+      const L = CFD.lab, start = L.iter, t0 = performance.now();
+      while ((L.iter - start) * L.u0() / L.chord < 8 && performance.now() - t0 < 15000) await new Promise(r => setTimeout(r, 250));   // let the flow settle (8 chord lengths)
+      return { alpha: L.p.alpha, re: L.p.re, cl: +L.force.cl.toFixed(3), cd: +L.force.cd.toFixed(4), thin_airfoil_cl: +L.thinCl().toFixed(3), flow_time_chords: +((L.iter - start) * L.u0() / L.chord).toFixed(1),
+        note: 'low-Reynolds 2D tunnel: stall shows as Cl falling well below thin-airfoil Cl with Cd rising sharply and large shed vortices' }; } },
   { name: 'get_cfd', description: 'Current CFD Lab readings: Cl, Cd, flow time, and any completed angle-sweep points.', inputSchema: { type: 'object', properties: {} },
     execute: () => CFD.lab ? { alpha: CFD.lab.p.alpha, re: CFD.lab.p.re, cl: +CFD.lab.force.cl.toFixed(3), cd: +CFD.lab.force.cd.toFixed(4), thin_airfoil_cl: +CFD.lab.thinCl().toFixed(3), flow_time_chords: +(CFD.lab.iter * 0.1 / CFD.lab.chord).toFixed(1), sweep: CFD.polar } : { error: 'CFD Lab not open' } },
   { name: 'export_cfd', description: 'Download the 3D OpenFOAM package (watertight half-model STL + flight condition JSON) for cfd/aircraft3d.py.', inputSchema: { type: 'object', properties: {} }, execute: async () => { await exportCFD(); return { ok: true }; } },
