@@ -144,6 +144,26 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
 }
 @media(prefers-reduced-motion:reduce){.orb.busy,.orb::before{animation:none}}
 @media(max-width:900px){.legend{display:none}.liveg{top:96px;left:24px}.liveg b{font-size:22px}.gauges,.callout,#leaders{display:none!important}.corner{width:18px;height:18px}}
+
+/* CFD lab overlay */
+#cfd{position:fixed;inset:0;z-index:50;background:rgba(4,10,20,.97);display:grid;grid-template-rows:auto minmax(0,1fr)}
+#cfd[hidden]{display:none}
+.cfdHead{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--edge);flex-wrap:wrap}
+.cfdHead b{font:900 18px Orbitron,sans-serif;letter-spacing:.12em;color:#fff;text-shadow:0 0 12px var(--holo)}
+.cfdHead span{color:var(--mute);font-size:13px;flex:1}
+.cfdBody{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
+.cfdView{position:relative;display:flex;align-items:center;justify-content:center;padding:12px;min-height:0}
+#cfdCanvas{max-width:100%;max-height:100%;border:1px solid var(--edge);image-rendering:pixelated;aspect-ratio:2/1;width:100%;height:auto}
+.cfdLegend{position:absolute;left:24px;bottom:22px;font-size:11px;color:#bfe9ff;background:rgba(4,10,20,.7);padding:6px 9px;border-left:2px solid var(--holo)}
+.cfdLegend i{display:inline-block;width:110px;height:8px;margin:0 6px;vertical-align:middle;background:linear-gradient(90deg,#00f,#0ff,#0f0,#ff0,#f00)}
+.cfdSide{overflow:auto;padding:12px;border-left:1px solid var(--edge);background:var(--glass)}
+.cfdSide h2{font:700 12px Orbitron,sans-serif;letter-spacing:.12em;color:var(--holo);margin:14px 0 6px}
+.cfdSide .row{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin:6px 0}
+.cfdSide .row input{grid-column:1/-1;width:100%}
+.cfdSide output{font-variant-numeric:tabular-nums;color:#fff}
+.cfdBtns{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.cfdChart{width:100%;height:170px;border:1px solid rgba(90,215,255,.14);background:rgba(6,16,30,.5)}
+@media (max-width:900px){.cfdBody{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.cfdSide{border-left:0;border-top:1px solid var(--edge)}}
 </style>
 </head>
 <body>
@@ -155,6 +175,7 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
   <button class="btn" id="undo" title="Undo">Undo</button>
   <button class="btn" id="opt" title="Let the optimiser reshape the wing">Optimise</button>
   <button class="btn" id="save">Save</button>
+  <button class="btn" id="cfdOpen" title="Live flow solver">CFD Lab</button>
   <button class="btn" id="export">Export 3D</button>
  </div>
 </header>
@@ -203,6 +224,28 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
  <h2>Saved designs</h2><div id="saved" class="status">None yet. Save keeps designs in this browser.</div>
 </aside>
 
+
+<div id="cfd" hidden role="dialog" aria-label="CFD Lab">
+ <div class="cfdHead"><b>CFD LAB</b><span id="cfdSub">Live 2D flow solver (lattice Boltzmann with LES turbulence model) running on your graphics card</span><button class="btn" id="cfdClose">Close</button></div>
+ <div class="cfdBody">
+  <div class="cfdView"><canvas id="cfdCanvas" width="1024" height="512"></canvas><div class="cfdLegend" id="cfdLegend"></div></div>
+  <div class="cfdSide">
+   <div class="wxchips" id="cfdModes"></div>
+   <div class="figs" id="cfdFigs"></div>
+   <h2>Airfoil and flow</h2>
+   <div class="row"><label for="cfdA">Angle of attack</label><output id="cfdAo"></output><input type="range" id="cfdA" min="-8" max="20" step="0.5"></div>
+   <div class="row"><label for="cfdRe">Reynolds number</label><output id="cfdReo"></output><input type="range" id="cfdRe" min="3" max="4.7" step="0.05"></div>
+   <div class="row"><label for="cfdT">Thickness / chord</label><output id="cfdTo"></output><input type="range" id="cfdT" min="0.04" max="0.2" step="0.005"></div>
+   <div class="row"><label for="cfdC">Camber</label><output id="cfdCo"></output><input type="range" id="cfdC" min="0" max="0.06" step="0.005"></div>
+   <div class="cfdBtns"><button class="btn" id="cfdPause">Pause</button><button class="btn" id="cfdReset">Restart flow</button><button class="btn" id="cfdWing">Use my wing</button><button class="btn primary" id="cfdSweep">Run angle sweep</button></div>
+   <h2 id="cfdChartT">Surface pressure Cp (upper ● lower ○)</h2>
+   <svg class="cfdChart" id="cfdCp"></svg>
+   <h2>Lift curve from the sweep</h2>
+   <svg class="cfdChart" id="cfdPolar"></svg>
+   <p class="status" id="cfdNote"></p>
+  </div>
+ </div>
+</div>
 <div class="mobileTabs"><button class="chip" data-t="analysis" aria-pressed="true">Analysis</button><button class="chip" data-t="design" aria-pressed="false">Design</button></div>
 
 <section id="veda" aria-label="VEDA">
@@ -223,8 +266,9 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<script src="core.js?v=1796242540"></script>
-<script src="inside.js?v=1796242540"></script>
-<script src="app.js?v=1796242540"></script>
+<script src="cfd2d.js?v=1796244111"></script>
+<script src="core.js?v=1796244111"></script>
+<script src="inside.js?v=1796244111"></script>
+<script src="app.js?v=1796244111"></script>
 </body>
 </html>

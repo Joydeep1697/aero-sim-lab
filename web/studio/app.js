@@ -928,7 +928,7 @@ function applyChanges(changes) {
 }
 const PARAM_DOC = Object.entries(A.LIMITS).map(([k, [lo, hi]]) => `${k} [${lo}..${hi}]`).join(', ')
   + `; int.mat_wing and int.mat_fus one of ${Object.keys(A.MATERIALS).map(k => k + ' (' + A.MATERIALS[k].label + ')').join(', ')}; tw (jets: thrust/weight 0.2-1.3; propeller classes: hp/lb 0.03-0.2); cls one of ${ENUMS.cls.join('/')}; eng.type ${ENUMS['eng.type'].join('/')}; eng.mount ${ENUMS['eng.mount'].join('/')}; booleans ${BOOLS.join(', ')}. Units: metres, degrees, km for range_km, metres for alt. wing.z: -1 low, 0 mid, 1 high. All x positions are metres from the nose.`;
-const SYSTEM_EXTRA = ` Internal design parameters (int.*) cover structure (materials: ${Object.keys(A.MATERIALS).join('/')}, spar positions, rib/frame/stringer spacing), cabin (seat pitch m, business rows), fuel (tank reach, centre tank, aux tank m3), landing gear (height below belly, tip-back angle) and engine core (bpr, opr). Weather tests: use stress_test; explain results like a certification engineer (gust loads per Pratt formula vs limit load; ultimate load is 1.5 x limit, so exceeding limit but staying under ultimate means permanent deformation risk and a needed redesign, not failure; hot-and-high runway-limited weight, wet/snow landing distance, crosswind limit). Use show_inside to show systems in X-ray. High speed: cruise Mach goes to 12 and altitude to 40 km. Engine types: ${Object.entries(A.ENGINES).map(([k, e]) => k + ' (' + e.label + ', Mach ' + e.lo + '-' + e.hi + ')').join(', ')}. Ramjets and scramjets give no static thrust: use tbcc (turbine + ramjet + scramjet) for runway take-off, or set eng.boost true for a rocket booster / carrier drop. Dual-mode (ramscram) runs as a ramjet below about Mach 5 and a scramjet above. int.fuel jet (JP-7) or h2 (liquid hydrogen: about 2.5x the Isp but 11x the tank volume and heavy insulated tanks). Above Mach 3 heating sizes the materials: titanium to about 530 C, Inconel to 980 C, C/SiC ceramic composite to 1630 C; leading edges run hottest. Keep dynamic pressure 20-95 kPa for air-breathers (fly higher as Mach rises). For a hypersonic design start from the hypersonic preset.`;
+const SYSTEM_EXTRA = ` Internal design parameters (int.*) cover structure (materials: ${Object.keys(A.MATERIALS).join('/')}, spar positions, rib/frame/stringer spacing), cabin (seat pitch m, business rows), fuel (tank reach, centre tank, aux tank m3), landing gear (height below belly, tip-back angle) and engine core (bpr, opr). Weather tests: use stress_test; explain results like a certification engineer (gust loads per Pratt formula vs limit load; ultimate load is 1.5 x limit, so exceeding limit but staying under ultimate means permanent deformation risk and a needed redesign, not failure; hot-and-high runway-limited weight, wet/snow landing distance, crosswind limit). Use show_inside to show systems in X-ray. Use open_cfd for flow questions (stall, separation, pressure distribution, vortex shedding) and get_cfd to read results; the lab is 2D, low-speed and low-Reynolds, so say so when quoting it. High speed: cruise Mach goes to 12 and altitude to 40 km. Engine types: ${Object.entries(A.ENGINES).map(([k, e]) => k + ' (' + e.label + ', Mach ' + e.lo + '-' + e.hi + ')').join(', ')}. Ramjets and scramjets give no static thrust: use tbcc (turbine + ramjet + scramjet) for runway take-off, or set eng.boost true for a rocket booster / carrier drop. Dual-mode (ramscram) runs as a ramjet below about Mach 5 and a scramjet above. int.fuel jet (JP-7) or h2 (liquid hydrogen: about 2.5x the Isp but 11x the tank volume and heavy insulated tanks). Above Mach 3 heating sizes the materials: titanium to about 530 C, Inconel to 980 C, C/SiC ceramic composite to 1630 C; leading edges run hottest. Keep dynamic pressure 20-95 kPa for air-breathers (fly higher as Mach rises). For a hypersonic design start from the hypersonic preset.`;
 const SYSTEM = `You are VEDA, the AI in an aircraft conceptual-design studio (like the advanced-design office at a major airframer). The engineer is Joydeep, an aeronautical engineer. Speak briefly (at most 3 short sentences unless asked for detail), confident, a little dry wit, technically exact. Use the tools to read and change the design; never invent numbers, quote only what tool results return. When you change something, say what you changed and the key effect (MTOW, fuel, L/D, any failed checks), and name the trade-off. For a new aircraft concept, start from the closest preset then adjust. Respect physics: explain why when a request is unrealistic. Parameters (path [min..max]): ${PARAM_DOC}. Presets: ${Object.keys(A.PRESETS).join(', ')}.` + SYSTEM_EXTRA;
 const TOOLS = [
   { name: 'get_design', description: 'Current design parameters and analysis results.', inputSchema: { type: 'object', properties: {} }, execute: () => ({ design: D, results: summary() }) },
@@ -943,6 +943,11 @@ const TOOLS = [
     execute: ({ on = true, preset, overrides }) => { if (preset && !A.WEATHER[preset]) throw new Error('unknown preset'); setStress(on, preset); if (overrides) { Object.assign(stress.wx, overrides); stress.key = 'custom'; setStress(on); } return { weather: summary().weather }; } },
   { name: 'show_inside', description: 'X-ray view of a system: all, structure, cabin, fuel, gear, engine. Use xray=false for the exterior.', inputSchema: { type: 'object', properties: { system: { type: 'string', enum: SUBS.map(s => s[0]) }, xray: { type: 'boolean' } } },
     execute: ({ system = 'all', xray = true }) => { if (!xray) { view.xray = false; $('vXray').setAttribute('aria-pressed', false); syncXray(); rebuild3D(); frame('3q'); } else setSys(system); return { inside: summary().inside }; } },
+  { name: 'open_cfd', description: 'Open the CFD Lab: a live 2D lattice-Boltzmann flow solver around the wing root airfoil. Options: alpha (deg, -8..20), re (1000..50000), mode (0 speed, 1 vorticity, 2 pressure, 3 smoke), sweep (true runs an angle-of-attack sweep and plots the lift curve). Results (Cl, Cd) appear after the flow settles; read them with get_cfd.',
+    inputSchema: { type: 'object', properties: { alpha: { type: 'number' }, re: { type: 'number' }, mode: { type: 'integer' }, sweep: { type: 'boolean' } } },
+    execute: (o) => { cfdOpen(o || {}); return { opened: true, note: 'flow needs a few seconds to settle' }; } },
+  { name: 'get_cfd', description: 'Current CFD Lab readings: Cl, Cd, flow time, and any completed angle-sweep points.', inputSchema: { type: 'object', properties: {} },
+    execute: () => CFD.lab ? { alpha: CFD.lab.p.alpha, re: CFD.lab.p.re, cl: +CFD.lab.force.cl.toFixed(3), cd: +CFD.lab.force.cd.toFixed(4), thin_airfoil_cl: +CFD.lab.thinCl().toFixed(3), flow_time_chords: +(CFD.lab.iter * 0.1 / CFD.lab.chord).toFixed(1), sweep: CFD.polar } : { error: 'CFD Lab not open' } },
   { name: 'set_view', description: 'Camera: top, side or 3q.', inputSchema: { type: 'object', properties: { view: { type: 'string', enum: ['top', 'side', '3q'] } } }, execute: ({ view: v }) => { frame(v || '3q'); return { ok: true }; } },
 ];
 async function askHost(q) {
@@ -1043,6 +1048,7 @@ function local(q) {
     if (/make|load|start|build|design|give|create|switch|show|new/.test(s) || s.trim().split(/\s+/).length <= 3) { loadPreset(k); return `Loaded the ${A.PRESETS[k].name}: ${t1(R.W0)} take-off weight, cruise L/D ${R.LD.toFixed(1)}.`; }
   }
   if (/undo/.test(s)) { $('undo').click(); return 'Reverted the last change.'; }
+  if (/cfd|wind ?tunnel|flow (lab|solver|simulation)|simulate (the )?flow|ansys|fluent/.test(s)) { const am = s.match(/(-?\d+(?:\.\d+)?)\s*(°|deg|degrees)/); cfdOpen({ alpha: am ? +am[1] : undefined, sweep: /sweep|polar|lift curve/.test(s), mode: /vortic/.test(s) ? 1 : /pressure/.test(s) ? 2 : /smoke|streak/.test(s) ? 3 : undefined }); return 'CFD Lab open: live flow around your wing section. Give it a few seconds to settle, then read Cl and Cd on the right.'; }
   const wxMap = [[/monsoon|storm|thunder|rain/, 'monsoon'], [/hot|high altitude airport|leh|mountain/, 'hothigh'], [/ic(e|ing)|snow|winter|cold/, 'icing'], [/jet ?stream|headwind/, 'jetstream'], [/standard day|normal weather|calm/, 'standard']];
   if (/stop (the )?(stress|test|weather)/.test(s)) { setStress(false); return 'Stress test stopped.'; }
   for (const [re, k] of wxMap) if (re.test(s) && /test|stress|weather|fly|try|run|in |simulate/.test(s)) { setStress(true, k);
@@ -1137,4 +1143,124 @@ if (window.claude && window.claude.use) {
   window.claude.use('downloads').then(d => { if (d) downloads = d; }).catch(() => { });
 }
 setTimeout(connectCore, 600);
+
+/* ================= CFD lab ================= */
+const CFD = { lab: null, raf: 0, mode: 0, paused: false, sweep: null, polar: [], lastT: 0, spf: 6, rate: 0 };
+const CFD_MODES = [['Speed', 0], ['Vorticity', 1], ['Pressure', 2], ['Smoke', 3]];
+function cfdOpen(opts = {}) {
+  $('cfd').hidden = false;
+  if (!CFD.lab) {
+    try {
+      CFD.lab = new FlowLab($('cfdCanvas'));
+      const small = matchMedia('(max-width: 900px)').matches;
+      const nx = small ? 384 : 512, ny = nx / 2; $('cfdCanvas').width = nx * 2; $('cfdCanvas').height = ny * 2;
+      CFD.lab.size(nx, ny);
+    } catch (e) { $('cfdNote').textContent = 'This device cannot run the GPU solver: ' + e.message; return; }
+    $('cfdModes').innerHTML = CFD_MODES.map(([t, m]) => `<button class="chip" data-m="${m}" aria-pressed="${m === CFD.mode}">${t}</button>`).join('');
+    cfdFromWing();
+  }
+  if (opts.alpha != null) cfdSet('alpha', +opts.alpha);
+  if (opts.re != null) cfdSet('re', +opts.re);
+  if (opts.mode != null) cfdMode(opts.mode);
+  cfdSync(); cancelAnimationFrame(CFD.raf); CFD.lastT = performance.now(); CFD.raf = requestAnimationFrame(cfdLoop);
+  if (opts.sweep) cfdSweep();
+}
+function cfdClose() { $('cfd').hidden = true; cancelAnimationFrame(CFD.raf); }
+function cfdSet(k, v) { CFD.lab.set(k, v); cfdSync(); }
+function cfdMode(m) { CFD.mode = m; document.querySelectorAll('#cfdModes .chip').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m)); cfdLegend(); }
+function cfdFromWing() {
+  const tc = Math.min(0.2, Math.max(0.04, D.wing.tc)), camber = D.cls === 'fighter' || D.cls === 'hypersonic' ? 0 : D.cls === 'light' || D.cls === 'turboprop' ? 0.02 : 0.02;
+  CFD.lab.set('tc', tc); CFD.lab.set('camber', camber); CFD.lab.set('alpha', 4); CFD.lab.set('re', 20000); CFD.lab.reset(); CFD.polar = []; cfdSync(); cfdPolar();
+}
+function cfdSync() {
+  const P = CFD.lab.p;
+  $('cfdA').value = P.alpha; $('cfdAo').textContent = P.alpha.toFixed(1) + '°';
+  $('cfdRe').value = Math.log10(P.re); $('cfdReo').textContent = Math.round(P.re).toLocaleString();
+  $('cfdT').value = P.tc; $('cfdTo').textContent = (P.tc * 100).toFixed(1) + ' %';
+  $('cfdC').value = P.camber; $('cfdCo').textContent = (P.camber * 100).toFixed(1) + ' %';
+  $('cfdSub').textContent = `Live 2D flow solver on your graphics card · NACA ${Math.round(P.camber * 100)}4${String(Math.round(P.tc * 100)).padStart(2, '0')} section of “${baseName()}” · lattice Boltzmann + LES`;
+  cfdLegend();
+}
+function cfdLegend() {
+  const t = ['Speed / free stream: 0 <i></i> 1.8', 'Vorticity: <span style="color:#3b8cff">clockwise</span> · <span style="color:#ff4a3a">anticlockwise</span>', 'Pressure coefficient Cp: −1.5 <i></i> +1.5', 'Smoke streaklines, tinted by speed'][CFD.mode];
+  $('cfdLegend').innerHTML = t;
+}
+function cfdLoop(t) {
+  const L = CFD.lab; if (!L || $('cfd').hidden) return;
+  const dt = t - CFD.lastT; CFD.lastT = t;
+  if (!CFD.paused) {
+    // adapt steps per frame to keep ~45 fps; faster while sweeping
+    if (dt < 20 && CFD.spf < (CFD.sweep ? 60 : 24)) CFD.spf++; else if (dt > 28 && CFD.spf > 2) CFD.spf--;
+    for (let i = 0; i < CFD.spf; i++) L.stepOnce();
+    CFD.rate = 0.9 * CFD.rate + 0.1 * CFD.spf * 1000 / Math.max(dt, 1);
+    if ((CFD.tick || 0) % 3 === 0) L.measure();
+    if (CFD.sweep) cfdSweepTick();
+  }
+  L.render(CFD.mode);
+  if ((CFD.tick = (CFD.tick || 0) + 1) % 10 === 0) cfdFigs();
+  CFD.raf = requestAnimationFrame(cfdLoop);
+}
+function cfdFigs() {
+  const L = CFD.lab, f = L.force, settled = L.iter > 2500;
+  const flowTime = L.iter * L.u0() / L.chord;
+  $('cfdFigs').innerHTML = [['Lift coefficient Cl', settled ? f.cl.toFixed(3) : '…'], ['Drag coefficient Cd', settled ? f.cd.toFixed(4) : '…'], ['Lift / drag', settled ? (f.cl / Math.max(f.cd, 1e-4)).toFixed(1) : '…'],
+    ['Thin-airfoil Cl (inviscid)', L.thinCl().toFixed(3)], ['Flow time', flowTime.toFixed(1) + ' chords'], ['Solver speed', Math.round(CFD.rate) + ' steps/s']]
+    .map(([l, v]) => `<div class="fig"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  cfdCp();
+  $('cfdNote').textContent = CFD.sweep ? `Sweep: ${CFD.sweep.label}` : (D.mach > 0.7 ? `Your design cruises at Mach ${D.mach.toFixed(2)}; this tunnel is low-speed (incompressible), so read it as the take-off and landing flow. ` : '') +
+    'Reynolds numbers here are 1,000–50,000 (a real wing flies at millions), so expect lower lift and higher drag than the full-size aircraft, and earlier stall. For publishable numbers use the OpenFOAM export.';
+}
+function cfdCp() {
+  const s = $('cfdCp'), W = s.clientWidth || 300, H = s.clientHeight || 170, pts = CFD.lab.cp; if (!pts.length) { s.innerHTML = ''; return; }
+  const X = x => 30 + x * (W - 40), Y = cp => 10 + (cp + 2.5) / 3.7 * (H - 26);   // Cp axis inverted (suction up): -2.5 top, +1.2 bottom
+  let g = `<line x1="30" y1="${Y(0)}" x2="${W - 10}" y2="${Y(0)}" stroke="#5ad7ff" stroke-opacity=".3"/>`;
+  for (const v of [-2, -1, 1]) g += `<text x="4" y="${Y(v) + 4}" fill="#8aa3bf" font-size="10">${v}</text><line x1="30" y1="${Y(v)}" x2="${W - 10}" y2="${Y(v)}" stroke="#5ad7ff" stroke-opacity=".08"/>`;
+  for (const [x, cp, up] of pts) if (x >= 0 && x <= 1.02) g += up > 0 ? `<circle cx="${X(x)}" cy="${Y(Math.max(-2.5, Math.min(1.2, cp)))}" r="2" fill="#5ad7ff"/>` : `<circle cx="${X(x)}" cy="${Y(Math.max(-2.5, Math.min(1.2, cp)))}" r="2" fill="none" stroke="#ffc04d"/>`;
+  g += `<text x="${W - 60}" y="${H - 4}" fill="#8aa3bf" font-size="10">x / chord</text><text x="34" y="14" fill="#8aa3bf" font-size="10">−Cp up (suction)</text>`;
+  s.innerHTML = g;
+}
+function cfdPolar() {
+  const s = $('cfdPolar'), W = s.clientWidth || 300, H = s.clientHeight || 170, P = CFD.polar;
+  const X = a => 30 + (a + 6) / 24 * (W - 40), Y = cl => H - 16 - (cl + 0.6) / 2.4 * (H - 26);
+  let g = `<line x1="30" y1="${Y(0)}" x2="${W - 10}" y2="${Y(0)}" stroke="#5ad7ff" stroke-opacity=".3"/><line x1="${X(0)}" y1="6" x2="${X(0)}" y2="${H - 16}" stroke="#5ad7ff" stroke-opacity=".3"/>`;
+  for (const v of [-0.5, 0.5, 1, 1.5]) g += `<text x="4" y="${Y(v) + 4}" fill="#8aa3bf" font-size="10">${v}</text>`;
+  for (const a of [-4, 0, 4, 8, 12, 16]) g += `<text x="${X(a) - 6}" y="${H - 3}" fill="#8aa3bf" font-size="10">${a}°</text>`;
+  const thin = a => 2 * Math.PI * (a * D2R + 1.83 * CFD.lab.p.camber);
+  g += `<line x1="${X(-6)}" y1="${Y(thin(-6))}" x2="${X(18)}" y2="${Y(thin(18))}" stroke="#ffffff" stroke-dasharray="4 4" stroke-opacity=".5"/>`;
+  if (P.length) g += `<polyline fill="none" stroke="#5ad7ff" stroke-width="2" points="${P.map(p => X(p.a) + ',' + Y(p.cl)).join(' ')}"/>` + P.map(p => `<circle cx="${X(p.a)}" cy="${Y(p.cl)}" r="3" fill="#5ad7ff"><title>${p.a}°: Cl ${p.cl.toFixed(3)}, Cd ${p.cd.toFixed(4)}</title></circle>`).join('');
+  g += `<text x="${W - 150}" y="14" fill="#8aa3bf" font-size="10">— solver   - - thin-airfoil theory</text>`;
+  s.innerHTML = g;
+}
+function cfdSweep() {
+  if (CFD.sweep) { CFD.sweep = null; $('cfdSweep').textContent = 'Run angle sweep'; return; }
+  CFD.polar = []; cfdPolar();
+  CFD.sweep = { list: [-4, 0, 2, 4, 6, 8, 10, 12, 14, 16], k: 0, start: 0, label: '' };
+  $('cfdSweep').textContent = 'Stop sweep';
+  cfdSweepNext();
+}
+function cfdSweepNext() {
+  const S = CFD.sweep; if (!S) return;
+  if (S.k >= S.list.length) { CFD.sweep = null; $('cfdSweep').textContent = 'Run angle sweep'; say(`Sweep finished: Cl max ${Math.max(...CFD.polar.map(p => p.cl)).toFixed(2)} at ${CFD.polar.reduce((b, p) => p.cl > b.cl ? p : b).a}°, best L/D ${Math.max(...CFD.polar.map(p => p.cl / p.cd)).toFixed(1)} (Reynolds ${Math.round(CFD.lab.p.re).toLocaleString()}).`); return; }
+  CFD.lab.set('alpha', S.list[S.k]); S.start = CFD.lab.iter; cfdSync();
+}
+function cfdSweepTick() {
+  const S = CFD.sweep, L = CFD.lab, settle = Math.round(12 * L.chord / L.u0()), avg = Math.round(3 * L.chord / L.u0());
+  const n = L.iter - S.start;
+  S.label = `angle ${S.list[S.k]}° (${S.k + 1} of ${S.list.length}), ${Math.min(100, Math.round(n / (settle + avg) * 100))} %`;
+  if (n === settle) S.acc = { cl: 0, cd: 0, n: 0 };
+  if (n > settle && S.acc) { S.acc.cl += L.force.cl; S.acc.cd += L.force.cd; S.acc.n++; }
+  if (n >= settle + avg) { CFD.polar.push({ a: S.list[S.k], cl: S.acc.cl / S.acc.n, cd: S.acc.cd / S.acc.n }); cfdPolar(); S.k++; cfdSweepNext(); }
+}
+$('cfdOpen').onclick = () => cfdOpen();
+$('cfdClose').onclick = cfdClose;
+$('cfdModes').addEventListener('click', e => { const m = e.target.dataset.m; if (m != null) cfdMode(+m); });
+$('cfdA').oninput = e => cfdSet('alpha', +e.target.value);
+$('cfdRe').oninput = e => cfdSet('re', Math.pow(10, +e.target.value));
+$('cfdT').oninput = e => cfdSet('tc', +e.target.value);
+$('cfdC').oninput = e => cfdSet('camber', +e.target.value);
+$('cfdPause').onclick = () => { CFD.paused = !CFD.paused; $('cfdPause').textContent = CFD.paused ? 'Resume' : 'Pause'; };
+$('cfdReset').onclick = () => { CFD.lab.reset(); };
+$('cfdWing').onclick = cfdFromWing;
+$('cfdSweep').onclick = cfdSweep;
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cfd').hidden) cfdClose(); });
 }
