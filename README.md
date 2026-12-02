@@ -14,7 +14,7 @@ An aerodynamics toolkit and CFD automation pipeline in Python and OpenFOAM, vali
 | `validation/` | NASA Langley TMR NACA 0012 reference results (SA model, Re = 6 million) |
 | `examples/` | Four worked scripts: airfoil comparison, wing design, drone rotor sizing, atmosphere and compressibility |
 | `web/index.html` | Browser version of the toolkit (same algorithms, ported to JavaScript), plus the CFD validation chart |
-| `web/studio/` | 3D aircraft design studio: parametric airframe (fuselage, cranked wing, tails, engines), conceptual sizing (Raymer + Breguet), drag build-up, vortex-lattice lift and neutral point, stability and field checks, wing optimiser, OBJ export, and a JARVIS assistant |
+| `web/studio/` | 3D aircraft design studio: parametric airframe (fuselage, cranked wing, tails, engines), conceptual sizing (Raymer + Breguet), drag build-up, vortex-lattice lift and neutral point, stability and field checks, wing optimiser, OBJ export, and a VEDA assistant |
 | `tests/` | 23 pytest checks against textbook and closed-form results |
 
 ## Quick start (no CFD needed)
@@ -124,7 +124,7 @@ A browser design table for whole aircraft. Pick a class (narrowbody, widebody, b
 
 Calibration against real aircraft classes, take-off weight: narrowbody 73.6 t (A320 class 73.5–78 t), widebody 240 t at 13,500 km (787-9: 254 t), business jet 44.5 t (G650 class 45 t), turboprop 26.8 t (ATR 72 class 23 t), light aircraft 1.1 t (C172: 1.1 t). The presets are generic class examples, not any manufacturer's design.
 
-JARVIS: on GitHub Pages it understands typed commands ("span to 40", "4 engines", "make it a blended wing body", "optimise for fuel"). Opened inside Claude it becomes a full assistant that reads and changes the design and can speak.
+VEDA: on GitHub Pages it understands typed commands ("span to 40", "4 engines", "make it a blended wing body", "optimise for fuel"). Opened inside Claude it becomes a full assistant that reads and changes the design and can speak.
 
 ## Limitations (read before trusting a number)
 

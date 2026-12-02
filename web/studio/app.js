@@ -1,4 +1,4 @@
-/* Aero Design Studio: UI, 3D hologram, JARVIS. Depends on core.js (window.AeroCore) and Three.js r128. */
+/* Aero Design Studio: UI, 3D hologram, VEDA. Depends on core.js (window.AeroCore) and Three.js r128. */
 {
 const A = window.AeroCore, $ = id => document.getElementById(id), D2R = Math.PI / 180;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -403,7 +403,7 @@ $('vTop').onclick = () => frame('top'); $('vSide').onclick = () => frame('side')
 document.querySelector('.mobileTabs').addEventListener('click', e => { const t = e.target.dataset.t; if (!t) return; $('app').dataset.tab = t; document.querySelectorAll('.mobileTabs .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); });
 $('params').addEventListener('input', onParam); $('params').addEventListener('change', onParam);
 
-/* ================= JARVIS ================= */
+/* ================= VEDA ================= */
 let sample = null, tts = null, voiceOn = false;
 const history = [];
 function say(text, cls = 'jv') {
@@ -433,7 +433,7 @@ function applyChanges(changes) {
 }
 const PARAM_DOC = Object.entries(A.LIMITS).map(([k, [lo, hi]]) => `${k} [${lo}..${hi}]`).join(', ')
   + `; tw (jets: thrust/weight 0.2-1.3; propeller classes: hp/lb 0.03-0.2); cls one of ${ENUMS.cls.join('/')}; eng.type ${ENUMS['eng.type'].join('/')}; eng.mount ${ENUMS['eng.mount'].join('/')}; booleans ${BOOLS.join(', ')}. Units: metres, degrees, km for range_km, metres for alt. wing.z: -1 low, 0 mid, 1 high. All x positions are metres from the nose.`;
-const SYSTEM = `You are JARVIS, the AI in an aircraft conceptual-design studio (like the advanced-design office at a major airframer). The engineer is Joydeep, an aeronautical engineer. Speak briefly (at most 3 short sentences unless asked for detail), confident, a little dry wit, technically exact. Use the tools to read and change the design; never invent numbers, quote only what tool results return. When you change something, say what you changed and the key effect (MTOW, fuel, L/D, any failed checks), and name the trade-off. For a new aircraft concept, start from the closest preset then adjust. Respect physics: explain why when a request is unrealistic. Parameters (path [min..max]): ${PARAM_DOC}. Presets: ${Object.keys(A.PRESETS).join(', ')}.`;
+const SYSTEM = `You are VEDA, the AI in an aircraft conceptual-design studio (like the advanced-design office at a major airframer). The engineer is Joydeep, an aeronautical engineer. Speak briefly (at most 3 short sentences unless asked for detail), confident, a little dry wit, technically exact. Use the tools to read and change the design; never invent numbers, quote only what tool results return. When you change something, say what you changed and the key effect (MTOW, fuel, L/D, any failed checks), and name the trade-off. For a new aircraft concept, start from the closest preset then adjust. Respect physics: explain why when a request is unrealistic. Parameters (path [min..max]): ${PARAM_DOC}. Presets: ${Object.keys(A.PRESETS).join(', ')}.`;
 const TOOLS = [
   { name: 'get_design', description: 'Current design parameters and analysis results.', inputSchema: { type: 'object', properties: {} }, execute: () => ({ design: D, results: summary() }) },
   { name: 'set_parameters', description: 'Change design parameters. Values are clamped to limits. Returns the new analysis.', inputSchema: { type: 'object', properties: { changes: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, value: {} }, required: ['path', 'value'] } } }, required: ['changes'] },
@@ -504,7 +504,7 @@ $('ask').addEventListener('submit', async e => {
     if (sample) await askClaude(q);
     else say(local(q));
   } catch (err) {
-    if (err && err.code === 'not_granted') { sample = null; $('jstatus').textContent = 'Claude access declined: JARVIS is in offline command mode.'; say(local(q)); }
+    if (err && err.code === 'not_granted') { sample = null; $('jstatus').textContent = 'Claude access declined: VEDA is in offline command mode.'; say(local(q)); }
     else if (err && err.code === 'rate_limited') say('I need a moment; too many requests. Try again shortly.');
     else say(local(q));
   } finally { $('orb').classList.remove('busy'); }
@@ -514,10 +514,10 @@ $('voice').onclick = () => { voiceOn = !voiceOn; $('voice').setAttribute('aria-p
 /* ================= boot ================= */
 buildParams(); resize(); run(); renderSaved(); requestAnimationFrame(loop);
 say(`Good evening. ${A.PRESETS.narrowbody.name} loaded: ${t1(R.W0)} take-off weight, cruise L/D ${R.LD.toFixed(1)}. Drag any slider, pick a class above, or tell me what to build.`);
-$('jstatus').textContent = 'Offline command mode. Full JARVIS runs when the studio is opened inside Claude.';
+$('jstatus').textContent = 'Offline command mode. VEDA's full conversation mode runs when the studio is opened inside Claude.';
 $('voice').style.display = 'none';
 if (window.claude && window.claude.use) {
-  window.claude.use('sample').then(s => { if (s) { sample = s; $('jstatus').textContent = 'JARVIS online (Claude). Ask anything about your design.'; } }).catch(() => { });
+  window.claude.use('sample').then(s => { if (s) { sample = s; $('jstatus').textContent = 'VEDA online (Claude). Ask anything about your design.'; } }).catch(() => { });
   window.claude.use('tts').then(t => { if (t) { tts = t; $('voice').style.display = ''; } }).catch(() => { });
   window.claude.use('downloads').then(d => { if (d) downloads = d; }).catch(() => { });
 }

@@ -7,12 +7,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE  the person asked for an Iron-Man / JARVIS design lab: cinematic but exact engineering
-   IDEA   a holographic design table in a hangar: the aircraft floats as a hologram, instruments around it
+/* VOICE  the person asked for a holographic design lab with an AI assistant, VEDA: cinematic but exact engineering
+   IDEA   VEDA's holographic design table in a hangar: the aircraft floats as a hologram, instruments around it
    PICTURE the live 3D aircraft, lift map on the wing, CG and neutral point marked, airflow streaks
    COLOUR night hangar #060d18, hologram cyan #5ad7ff, white readouts, green/amber/red check lights, magenta neutral point
    TYPE   Rajdhani (HUD lettering) + Inter
-   LAYOUT laptop: viewport fills the screen, design panel left, analysis right, JARVIS console bottom; phone: viewport, JARVIS, analysis, design */
+   LAYOUT laptop: viewport fills the screen, design panel left, analysis right, VEDA console bottom; phone: viewport, VEDA, analysis, design */
 :root{color-scheme:dark;--bg:#060d18;--glass:rgba(10,24,44,.78);--edge:rgba(90,215,255,.22);--holo:#5ad7ff;--ink:#e7f3ff;--mute:#8aa3bf;--ok:#3ddc97;--warn:#ffc04d;--fail:#ff5d73;--np:#ff5ad7;--cg:#ffe066}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
@@ -76,7 +76,7 @@ h2{font-size:17px;margin:14px 0 8px;color:#fff}
 .chart{position:relative;height:150px}
 .chart svg{position:absolute;inset:0;width:100%;height:100%}
 .chart text{font:11px Inter,sans-serif;fill:var(--mute)}
-#jarvis{grid-column:1/-1;border-top:1px solid var(--edge);background:linear-gradient(0deg,rgba(10,30,55,.95),rgba(6,13,24,.9));padding:10px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:end;z-index:3}
+#veda{grid-column:1/-1;border-top:1px solid var(--edge);background:linear-gradient(0deg,rgba(10,30,55,.95),rgba(6,13,24,.9));padding:10px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:end;z-index:3}
 .orb{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 50% 45%,#dff9ff 0,#5ad7ff 28%,#0a3d66 62%,transparent 66%);box-shadow:0 0 22px rgba(90,215,255,.55)}
 .orb.busy{animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 38px rgba(90,215,255,.95);transform:scale(1.06)}}
@@ -84,7 +84,7 @@ h2{font-size:17px;margin:14px 0 8px;color:#fff}
 #log p{margin:2px 0}
 #log .you{color:var(--mute)}
 #log .jv{color:#dff6ff}
-#log .jv::before{content:'JARVIS  ';color:var(--holo);font-weight:700;font-family:Rajdhani,sans-serif}
+#log .jv::before{content:'VEDA  ';color:var(--holo);font-weight:700;font-family:Rajdhani,sans-serif}
 #log .you::before{content:'You  ';color:var(--mute);font-weight:700;font-family:Rajdhani,sans-serif}
 form{display:flex;gap:8px}
 form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;border:1px solid var(--edge);border-radius:10px;padding:10px 12px;min-height:44px}
@@ -95,7 +95,7 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
  #app{display:flex;flex-direction:column;height:auto}
  header{order:0}
  #view{order:1;height:52svh;min-height:320px}
- #jarvis{order:2;grid-template-columns:auto minmax(0,1fr)}
+ #veda{order:2;grid-template-columns:auto minmax(0,1fr)}
  .mobileTabs{order:3;display:flex;gap:6px;padding:8px 12px;position:sticky;top:0;background:var(--bg);z-index:4}
  #right{order:4;border:0}
  #left{order:5;border:0}
@@ -150,11 +150,11 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
 
 <div class="mobileTabs"><button class="chip" data-t="analysis" aria-pressed="true">Analysis</button><button class="chip" data-t="design" aria-pressed="false">Design</button></div>
 
-<section id="jarvis" aria-label="JARVIS">
+<section id="veda" aria-label="VEDA">
  <div class="orb" id="orb"></div>
  <div>
   <div id="log" aria-live="polite"></div>
-  <form id="ask"><input id="q" autocomplete="off" placeholder="Talk to JARVIS: “make it a long-range widebody with four engines”"><button class="btn primary">Send</button><button class="btn" type="button" id="voice" aria-pressed="false" title="Speak JARVIS's replies">Voice off</button></form>
+  <form id="ask"><input id="q" autocomplete="off" placeholder="Talk to VEDA: “make it a long-range widebody with four engines”"><button class="btn primary">Send</button><button class="btn" type="button" id="voice" aria-pressed="false" title="Speak VEDA's replies">Voice off</button></form>
   <div class="status" id="jstatus">Connecting…</div>
  </div>
 </section>

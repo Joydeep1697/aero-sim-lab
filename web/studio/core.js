@@ -88,7 +88,7 @@ const PRESETS = {
     eng: { n: 1, type: 'piston', mount: 'nose' } },
 };
 
-// slider limits used by the UI, the optimiser and JARVIS
+// slider limits used by the UI, the optimiser and VEDA
 const LIMITS = {
   pax: [1, 900, 1], crew: [0, 30, 1], range_km: [300, 20000, 100], mach: [0.1, 0.92, 0.01], alt: [1000, 15000, 100], tw: [0.05, 1.3, 0.01], clmax: [1.2, 3.2, 0.05],
   'fus.L': [5, 85, 0.1], 'fus.D': [0.8, 8, 0.05], 'fus.nose': [0.06, 0.3, 0.01], 'fus.tail': [0.08, 0.5, 0.01],
