@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aero Design Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  the person asked for an Iron-Man / JARVIS design lab: cinematic but exact engineering
+   IDEA   a holographic design table in a hangar: the aircraft floats as a hologram, instruments around it
+   PICTURE the live 3D aircraft, lift map on the wing, CG and neutral point marked, airflow streaks
+   COLOUR night hangar #060d18, hologram cyan #5ad7ff, white readouts, green/amber/red check lights, magenta neutral point
+   TYPE   Rajdhani (HUD lettering) + Inter
+   LAYOUT laptop: viewport fills the screen, design panel left, analysis right, JARVIS console bottom; phone: viewport, JARVIS, analysis, design */
+:root{color-scheme:dark;--bg:#060d18;--glass:rgba(10,24,44,.78);--edge:rgba(90,215,255,.22);--holo:#5ad7ff;--ink:#e7f3ff;--mute:#8aa3bf;--ok:#3ddc97;--warn:#ffc04d;--fail:#ff5d73;--np:#ff5ad7;--cg:#ffe066}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,.hud,.big{font-family:Rajdhani,Inter,sans-serif}
+#app{position:relative;height:100%;display:grid;grid-template-columns:300px minmax(0,1fr) 330px;grid-template-rows:auto minmax(0,1fr) auto}
+header{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--edge);background:linear-gradient(180deg,rgba(10,30,55,.9),rgba(6,13,24,.6));flex-wrap:wrap}
+header h1{margin:0;font-size:26px;font-weight:700;letter-spacing:.01em;color:#fff}
+header h1 span{color:var(--holo)}
+.presets{display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:none}
+.presets::-webkit-scrollbar{display:none}
+.chip{flex:none;font:600 13px Inter,sans-serif;color:var(--ink);background:rgba(90,215,255,.08);border:1px solid var(--edge);border-radius:999px;padding:8px 13px;cursor:pointer;min-height:36px}
+.chip:hover,.chip[aria-pressed=true]{background:rgba(90,215,255,.22);border-color:var(--holo)}
+.tools{display:flex;gap:6px}
+.btn{font:600 13px Inter,sans-serif;color:var(--ink);background:rgba(90,215,255,.1);border:1px solid var(--edge);border-radius:9px;padding:8px 12px;cursor:pointer;min-height:36px;white-space:nowrap}
+.btn:hover{border-color:var(--holo)}
+.btn.primary{background:var(--holo);color:#03111f;border-color:var(--holo)}
+.btn:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--holo);outline-offset:2px}
+aside{overflow:auto;padding:12px;background:var(--glass);backdrop-filter:blur(6px);z-index:2}
+#left{border-right:1px solid var(--edge)}
+#right{border-left:1px solid var(--edge)}
+#view{position:relative;overflow:hidden}
+#view canvas{display:block;width:100%;height:100%}
+.overlay{position:absolute;pointer-events:none;font:600 12px Inter,sans-serif;padding:2px 7px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-150%)}
+#cgTag{background:rgba(255,224,102,.18);color:var(--cg);border:1px solid var(--cg)}
+#npTag{background:rgba(255,90,215,.18);color:var(--np);border:1px solid var(--np)}
+.hudTop{position:absolute;left:14px;top:12px;pointer-events:none}
+.hudTop .name{font:700 22px Rajdhani,sans-serif;color:#fff}
+.hudTop .cls{color:var(--holo);font-size:13px}
+.hudBig{position:absolute;right:16px;top:12px;text-align:right;pointer-events:none}
+.hudBig b{display:block;font:700 clamp(30px,3.4vw,46px)/1 Rajdhani,sans-serif;color:#fff}
+.hudBig span{color:var(--mute);font-size:12px}
+.viewbar{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap}
+.legend{position:absolute;right:14px;bottom:14px;font-size:12px;color:var(--mute);pointer-events:none;text-align:right}
+.legend i{display:inline-block;width:70px;height:8px;border-radius:4px;background:linear-gradient(90deg,#1a3a8a,#3aa0ff,#9ff3ff,#fff,#ff6ad8);vertical-align:middle;margin:0 6px}
+details{border:1px solid var(--edge);border-radius:12px;margin-bottom:10px;background:rgba(6,16,30,.5)}
+summary{cursor:pointer;padding:10px 12px;font:700 16px Rajdhani,sans-serif;color:#fff;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:'+';color:var(--holo)}
+details[open] summary::after{content:'–'}
+.grp{padding:2px 12px 10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;margin:7px 0}
+.row label{font-size:13px;color:var(--mute)}
+.row output{font-variant-numeric:tabular-nums;font-size:13px;color:#fff;white-space:nowrap}
+.row input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--holo);height:22px;margin:0}
+.row select{grid-column:2;font:13px Inter,sans-serif;background:#0b1a2e;color:var(--ink);border:1px solid var(--edge);border-radius:7px;padding:5px 6px}
+.row input[type=checkbox]{accent-color:var(--holo);width:18px;height:18px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.fig{border:1px solid var(--edge);border-radius:10px;padding:8px 10px;background:rgba(6,16,30,.55)}
+.fig b{display:block;font:700 22px/1.1 Rajdhani,sans-serif;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig span{font-size:12px;color:var(--mute)}
+h2{font-size:17px;margin:14px 0 8px;color:#fff}
+.checks{list-style:none;margin:0;padding:0}
+.checks li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:8px;align-items:start;padding:6px 0;border-bottom:1px solid rgba(90,215,255,.1);font-size:13px}
+.checks li i{width:10px;height:10px;border-radius:50%;margin-top:4px}
+.checks .ok i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.checks .warn i{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+.checks .fail i{background:var(--fail);box-shadow:0 0 8px var(--fail)}
+.checks em{font-style:normal;color:var(--mute);white-space:nowrap}
+.bars div{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.6em;gap:8px;align-items:center;font-size:12px;margin:4px 0;color:var(--mute)}
+.bars u{display:block;height:9px;border-radius:5px;background:var(--holo);text-decoration:none}
+.bars b{text-align:right;color:#fff;font-weight:500;font-variant-numeric:tabular-nums}
+.chart{position:relative;height:150px}
+.chart svg{position:absolute;inset:0;width:100%;height:100%}
+.chart text{font:11px Inter,sans-serif;fill:var(--mute)}
+#jarvis{grid-column:1/-1;border-top:1px solid var(--edge);background:linear-gradient(0deg,rgba(10,30,55,.95),rgba(6,13,24,.9));padding:10px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:end;z-index:3}
+.orb{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 50% 45%,#dff9ff 0,#5ad7ff 28%,#0a3d66 62%,transparent 66%);box-shadow:0 0 22px rgba(90,215,255,.55)}
+.orb.busy{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 38px rgba(90,215,255,.95);transform:scale(1.06)}}
+#log{max-height:96px;overflow:auto;font-size:13.5px;margin-bottom:6px}
+#log p{margin:2px 0}
+#log .you{color:var(--mute)}
+#log .jv{color:#dff6ff}
+#log .jv::before{content:'JARVIS  ';color:var(--holo);font-weight:700;font-family:Rajdhani,sans-serif}
+#log .you::before{content:'You  ';color:var(--mute);font-weight:700;font-family:Rajdhani,sans-serif}
+form{display:flex;gap:8px}
+form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;border:1px solid var(--edge);border-radius:10px;padding:10px 12px;min-height:44px}
+.status{font-size:12px;color:var(--mute);margin-top:4px}
+.mobileTabs{display:none}
+@media(max-width:900px){
+ html,body{overflow:auto;height:auto}
+ #app{display:flex;flex-direction:column;height:auto}
+ header{order:0}
+ #view{order:1;height:52svh;min-height:320px}
+ #jarvis{order:2;grid-template-columns:auto minmax(0,1fr)}
+ .mobileTabs{order:3;display:flex;gap:6px;padding:8px 12px;position:sticky;top:0;background:var(--bg);z-index:4}
+ #right{order:4;border:0}
+ #left{order:5;border:0}
+ #app[data-tab=design] #right,#app[data-tab=analysis] #left{display:none}
+ .tools{width:100%}
+ .hudBig b{font-size:30px}
+ .hudBig span{display:none}
+ .hudTop{max-width:58%}
+ .hudTop .cls{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.orb.busy{animation:none}}
+</style>
+</head>
+<body>
+<div id="app" data-tab="analysis">
+<header>
+ <h1>Aero <span>Design Studio</span></h1>
+ <div class="presets" id="presets" aria-label="Start from a class"></div>
+ <div class="tools">
+  <button class="btn" id="undo" title="Undo">Undo</button>
+  <button class="btn" id="opt" title="Let the optimiser reshape the wing">Optimise</button>
+  <button class="btn" id="save">Save</button>
+  <button class="btn" id="export">Export 3D</button>
+ </div>
+</header>
+
+<aside id="left" aria-label="Design parameters"><div id="params"></div>
+ <p class="status">Sizing: Raymer statistical method + Breguet range. Aerodynamics: drag build-up and a vortex-lattice solver on wing and tail. Conceptual-design accuracy, roughly ±10–15 %.</p>
+</aside>
+
+<main id="view" aria-label="3D aircraft">
+ <div class="hudTop"><div class="name" id="hudName"></div><div class="cls" id="hudCls"></div></div>
+ <div class="hudBig"><b id="hudW0">—</b><span>maximum take-off weight</span></div>
+ <div id="cgTag" class="overlay">CG</div><div id="npTag" class="overlay">Neutral point</div>
+ <div class="viewbar">
+  <button class="btn" id="vHolo" aria-pressed="true">Hologram</button>
+  <button class="btn" id="vLift" aria-pressed="true">Lift map</button>
+  <button class="btn" id="vFlow" aria-pressed="true">Airflow</button>
+  <button class="btn" id="vTop">Top</button><button class="btn" id="vSide">Side</button><button class="btn" id="v3q">3/4</button>
+ </div>
+ <div class="legend">local lift <i></i> high<br>airflow streaks are illustrative</div>
+</main>
+
+<aside id="right" aria-label="Analysis">
+ <div class="figs" id="figs"></div>
+ <h2>Design checks</h2><ul class="checks" id="checks"></ul>
+ <h2>Spanwise lift (vortex lattice vs ideal ellipse)</h2><div class="chart"><svg id="spanSvg"></svg></div>
+ <h2>Where the drag comes from</h2><div class="bars" id="dragBars"></div>
+ <h2>Weight breakdown</h2><div class="bars" id="wtBars"></div>
+ <h2>Saved designs</h2><div id="saved" class="status">None yet. Save keeps designs in this browser.</div>
+</aside>
+
+<div class="mobileTabs"><button class="chip" data-t="analysis" aria-pressed="true">Analysis</button><button class="chip" data-t="design" aria-pressed="false">Design</button></div>
+
+<section id="jarvis" aria-label="JARVIS">
+ <div class="orb" id="orb"></div>
+ <div>
+  <div id="log" aria-live="polite"></div>
+  <form id="ask"><input id="q" autocomplete="off" placeholder="Talk to JARVIS: “make it a long-range widebody with four engines”"><button class="btn primary">Send</button><button class="btn" type="button" id="voice" aria-pressed="false" title="Speak JARVIS's replies">Voice off</button></form>
+  <div class="status" id="jstatus">Connecting…</div>
+ </div>
+</section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

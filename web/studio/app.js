@@ -1,0 +1,524 @@
+/* Aero Design Studio: UI, 3D hologram, JARVIS. Depends on core.js (window.AeroCore) and Three.js r128. */
+{
+const A = window.AeroCore, $ = id => document.getElementById(id), D2R = Math.PI / 180;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let D = A.clone(A.PRESETS.narrowbody), R = null, presetKey = 'narrowbody', committed = A.clone(D);
+const undoStack = [], view = { holo: true, lift: true, flow: true };
+
+/* ================= parameter panel ================= */
+const isJet = () => A.CLASS[D.cls].jet;
+const GROUPS = [
+  ['Mission', [
+    ['cls', 'Aircraft class', 'select', Object.keys(A.CLASS).map(k => [k, A.CLASS[k].label])],
+    ['pax', 'Passengers', '', 0], ['range_km', 'Design range', 'km', 0], ['mach', 'Cruise Mach', '', 2], ['alt', 'Cruise altitude', 'm', 0],
+    ['tw', () => isJet() ? 'Thrust / weight' : 'Power loading (hp/lb)', '', 3], ['clmax', 'Max lift coefficient, flaps down', '', 2],
+    ['composite', 'Composite structure (−8 % empty weight)', 'bool']]],
+  ['Fuselage', [['fus.on', 'Fuselage', 'bool'], ['fus.L', 'Length', 'm', 1], ['fus.D', 'Diameter', 'm', 2], ['fus.nose', 'Nose share of length', '', 2], ['fus.tail', 'Tail-cone share of length', '', 2]]],
+  ['Wing', [['wing.span', 'Span', 'm', 1], ['wing.cr', 'Root chord', 'm', 2], ['wing.eta_k', 'Kink position (share of semi-span)', '', 2], ['wing.ck', 'Kink chord', 'm', 2], ['wing.ct', 'Tip chord', 'm', 2],
+    ['wing.sweep_in', 'Inboard LE sweep', '°', 1], ['wing.sweep_out', 'Outboard LE sweep', '°', 1], ['wing.dihedral', 'Dihedral', '°', 1], ['wing.x_le', 'Root leading edge from nose', 'm', 2],
+    ['wing.z', 'Wing position', 'select', [[-1, 'Low'], [0, 'Mid'], [1, 'High']]], ['wing.tc', 'Thickness / chord', '', 3]]],
+  ['Tails', [['ht.on', 'Horizontal tail', 'bool'], ['ht.ttail', 'T-tail (on top of the fin)', 'bool'], ['ht.span', 'Tailplane span', 'm', 1], ['ht.cr', 'Tailplane root chord', 'm', 2], ['ht.ct', 'Tailplane tip chord', 'm', 2],
+    ['ht.sweep', 'Tailplane sweep', '°', 1], ['ht.x_le', 'Tailplane position', 'm', 1], ['ht.z', 'Tailplane height', 'm', 1],
+    ['vt.n', 'Fins', 'select', [[0, 'None'], [1, 'One'], [2, 'Twin']]], ['vt.height', 'Fin height', 'm', 1], ['vt.cr', 'Fin root chord', 'm', 2], ['vt.ct', 'Fin tip chord', 'm', 2], ['vt.sweep', 'Fin sweep', '°', 1], ['vt.x_le', 'Fin position', 'm', 1], ['vt.y', 'Twin-fin spacing', 'm', 1]]],
+  ['Engines', [['eng.n', 'Number of engines', 'select', [[0, '0'], [1, '1'], [2, '2'], [3, '3'], [4, '4']]], ['eng.type', 'Engine type', 'select', [['turbofan', 'Turbofan'], ['turboprop', 'Turboprop'], ['piston', 'Piston + propeller'], ['internal', 'Buried jets (fighter)']]],
+    ['eng.mount', 'Engine position', 'select', [['wing', 'Under / on the wing'], ['aft', 'Rear fuselage'], ['top', 'On top, rear'], ['nose', 'Nose'], ['internal', 'Inside fuselage']]]]],
+];
+const LIM = Object.assign({}, A.LIMITS, { tw: [0.03, 1.3, 0.005] });
+function buildParams() {
+  $('params').innerHTML = GROUPS.map(([g, items], gi) => `<details ${gi < 3 ? 'open' : ''}><summary>${g}</summary><div class="grp">${items.map(([p, label, unit]) => {
+    const id = 'p_' + p.replace('.', '_'), lab = typeof label === 'function' ? label() : label;
+    if (unit === 'select') return `<div class="row"><label for="${id}">${lab}</label><select id="${id}" data-p="${p}"></select></div>`;
+    if (unit === 'bool') return `<div class="row"><label for="${id}">${lab}</label><input type="checkbox" id="${id}" data-p="${p}"></div>`;
+    const [lo, hi, st] = LIM[p] || [0, 100, 1];
+    return `<div class="row"><label for="${id}" data-lab="${p}">${lab}</label><output id="${id}_o"></output><input type="range" id="${id}" data-p="${p}" min="${lo}" max="${hi}" step="${st}"></div>`;
+  }).join('')}</div></details>`).join('');
+  for (const [, items] of GROUPS) for (const [p, , unit, opts] of items) if (unit === 'select') $('p_' + p.replace('.', '_')).innerHTML = opts.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('');
+}
+function syncParams() {
+  for (const [, items] of GROUPS) for (const [p, label, unit, dec] of items) {
+    const el = $('p_' + p.replace('.', '_')), v = A.get(D, p);
+    if (unit === 'bool') el.checked = !!v;
+    else if (unit === 'select') el.value = String(v);
+    else { el.value = v; $(el.id + '_o').textContent = (+v).toFixed(dec) + (unit ? ' ' + unit : ''); }
+    if (typeof label === 'function') document.querySelector(`[data-lab="${p}"]`).textContent = label();
+  }
+}
+function onParam(e) {
+  const p = e.target.dataset.p; if (!p) return;
+  let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  if (e.target.type === 'range' || /^-?\d+(\.\d+)?$/.test(v)) v = +v;
+  A.set(D, p, v);
+  if (p === 'cls') { const C = A.CLASS[v]; if (!C.jet && D.tw > 0.3) D.tw = 0.1; if (C.jet && D.tw < 0.2) D.tw = 0.3; }
+  if (p === 'eng.type' && v === 'internal') D.eng.mount = 'internal';
+  if (p === 'eng.type' && v === 'piston') D.eng.mount = 'nose';
+  if (e.type === 'change') commit();
+  schedule();
+}
+const baseName = () => (D.name || 'Custom design').replace(/ \((modified|optimised)\)/g, '');
+function commit() { if (JSON.stringify(committed) !== JSON.stringify(D)) { undoStack.push(committed); if (undoStack.length > 60) undoStack.shift(); committed = A.clone(D); } }
+let pending = false;
+function schedule() { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; run(); }); }
+
+/* ================= analysis panels ================= */
+const t1 = (v, d = 1) => (v / 1000).toFixed(d) + ' t';
+function run() {
+  R = A.analyse(D); syncParams(); renderAnalysis(); rebuild3D();
+}
+function renderAnalysis() {
+  const C = A.CLASS[D.cls];
+  $('hudName').textContent = D.name || 'Custom design';
+  $('hudCls').textContent = `${C.label} · ${D.pax} seat${D.pax === 1 ? '' : 's'} · ${D.range_km.toLocaleString()} km at Mach ${D.mach.toFixed(2)}`;
+  $('hudW0').textContent = R.feasible ? t1(R.W0) : 'does not close';
+  const eng = C.jet ? (R.Teng_kN ? `${R.Teng_kN.toFixed(0)} kN` : '—') : `${Math.round(D.tw * R.W0 * 2.20462 * 0.7457 / Math.max(D.eng.n, 1))} kW`;
+  const figs = [
+    ['Fuel for the mission', t1(R.Wf)], ['Empty weight', t1(R.We)], ['Cruise L/D', R.LD.toFixed(1)], ['Best L/D', R.LDmax.toFixed(1)],
+    ['Wing area', R.S.toFixed(0) + ' m²'], ['Aspect ratio', R.AR.toFixed(1)], ['Zero-lift drag', (R.CD0 * 1e4).toFixed(0) + ' counts'], ['Drag-rise Mach', R.Mdd.toFixed(3)],
+    ['Static margin', (R.SM * 100).toFixed(1) + ' % MAC'], ['Take-off field', Math.round(R.tofl) + ' m'], [`Approach, ${(R.Vapp * 1.944).toFixed(0)} kt`, R.Vapp.toFixed(0) + ' m/s'],
+    ['Fuel per seat', D.pax > 1 ? R.perSeat.toFixed(2) + ' L/100 km' : '—'], [C.jet ? 'Thrust per engine' : 'Power per engine', eng], ['Wing loading', (R.WS).toFixed(0) + ' kg/m²'],
+  ];
+  $('figs').innerHTML = figs.map(([l, v]) => `<div class="fig"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  $('checks').innerHTML = R.checks.map(c => `<li class="${c.state}"><i></i><span>${esc(c.label)}</span><em>${esc(c.val)}</em></li>`).join('');
+  // drag bars
+  const dragItems = R.comps.map(c => [c.name, c.cf * c.ff * c.Q * c.Swet / R.S * 1.06 * 1e4]).concat([['Induced (lift)', R.k * R.CLc * R.CLc * 1e4], ['Wave (compressibility)', R.CDw * 1e4]]).filter(x => x[1] > 0.5);
+  const dmax = Math.max(...dragItems.map(x => x[1]));
+  $('dragBars').innerHTML = dragItems.map(([n, v]) => `<div><span>${esc(n)}</span><u style="width:${(v / dmax * 100).toFixed(1)}%"></u><b>${v.toFixed(0)} ct</b></div>`).join('');
+  const wmax = Math.max(...R.groups.map(g => g.m));
+  $('wtBars').innerHTML = R.groups.map(g => `<div><span>${esc(g.name)}</span><u style="width:${(g.m / wmax * 100).toFixed(1)}%;background:${g.name === 'Fuel' ? '#ffc04d' : g.name === 'Payload' ? '#3ddc97' : 'var(--holo)'}"></u><b>${t1(g.m)}</b></div>`).join('');
+  drawSpan();
+  document.querySelectorAll('#presets .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === presetKey));
+}
+function drawSpan() {
+  const s = $('spanSvg'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
+  const pts = R.load.slice().sort((a, b) => a.y - b.y), b2 = R.b / 2, m = { l: 8, r: 8, t: 10, b: 20 };
+  const total = pts.reduce((t, p, i) => t + p.gamma * (i ? Math.abs(p.y - pts[i - 1].y) : 0), 0) || 1;
+  const g0 = 4 * total / (Math.PI * 2 * b2) * 2 / 2;  // ellipse with equal area
+  const gm = Math.max(...pts.map(p => p.gamma), g0) * 1.08;
+  const X = y => m.l + (y / b2 + 1) / 2 * (W - m.l - m.r), Y = g => H - m.b - g / gm * (H - m.t - m.b);
+  const ell = []; for (let i = 0; i <= 60; i++) { const y = -b2 + 2 * b2 * i / 60; ell.push([X(y), Y(g0 * Math.sqrt(Math.max(0, 1 - (y / b2) ** 2)))]); }
+  s.innerHTML = `<line x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}" stroke="rgba(90,215,255,.3)"/>`
+    + `<path d="M${ell.map(p => p.join(',')).join('L')}" fill="none" stroke="#8aa3bf" stroke-dasharray="5 4"/>`
+    + `<path d="M${X(-b2)},${H - m.b}L${pts.map(p => X(p.y).toFixed(1) + ',' + Y(p.gamma).toFixed(1)).join('L')}L${X(b2)},${H - m.b}" fill="rgba(90,215,255,.18)" stroke="#5ad7ff" stroke-width="2"/>`
+    + `<text x="${m.l}" y="${H - 5}">left tip</text><text x="${W - m.r}" y="${H - 5}" text-anchor="end">right tip</text><text x="${W / 2}" y="${H - 5}" text-anchor="middle">span efficiency e = ${R.e.toFixed(2)}</text>`;
+}
+
+/* ================= 3D ================= */
+const view3d = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0x060d18);
+view3d.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x060d18, 120, 420);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 2000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08; controls.autoRotate = false;
+scene.add(new THREE.HemisphereLight(0xbfe9ff, 0x0a1a2a, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 0.9); sun.position.set(40, 80, 30); scene.add(sun);
+const grid = new THREE.GridHelper(200, 40, 0x1f6f99, 0x0d3048); scene.add(grid);
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.98, 1, 96), new THREE.MeshBasicMaterial({ color: 0x5ad7ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
+ring.rotation.x = -Math.PI / 2; scene.add(ring);
+let craft = new THREE.Group(); scene.add(craft);
+const props = [];
+let flow = null, flowData = null, sizeRef = 40, centre = new THREE.Vector3();
+
+const M = {
+  holo: new THREE.MeshPhongMaterial({ color: 0x5ad7ff, emissive: 0x0b3a5a, transparent: true, opacity: 0.30, side: THREE.DoubleSide, depthWrite: false, shininess: 90 }),
+  holoV: new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, emissive: 0x062438, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, shininess: 90 }),
+  solid: new THREE.MeshStandardMaterial({ color: 0xe3e9f0, metalness: 0.3, roughness: 0.45, side: THREE.DoubleSide }),
+  solidV: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.2, roughness: 0.5, side: THREE.DoubleSide }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x0d1724, metalness: 0.4, roughness: 0.4, side: THREE.DoubleSide }),
+  edge: new THREE.LineBasicMaterial({ color: 0x9feeff, transparent: true, opacity: 0.5 }),
+  cg: new THREE.MeshBasicMaterial({ color: 0xffe066 }), np: new THREE.MeshBasicMaterial({ color: 0xff5ad7 }),
+};
+// core (x aft, y right, z up) -> three (x, y up, z)
+const P3 = (x, y, z) => [x, z, y];
+
+function loft(sections, colors) { // sections: arrays of [x,y,z] (core coords), equal length, rings closed
+  const ns = sections.length, np = sections[0].length, pos = [], col = [], idx = [];
+  sections.forEach((s, i) => s.forEach(p => { pos.push(...P3(...p)); if (colors) col.push(colors[i].r, colors[i].g, colors[i].b); }));
+  for (let i = 0; i < ns - 1; i++) for (let j = 0; j < np; j++) {
+    const a = i * np + j, b = i * np + (j + 1) % np, c = (i + 1) * np + j, d = (i + 1) * np + (j + 1) % np;
+    idx.push(a, c, b, b, c, d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  if (colors) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function airfoil(tc, camber, n = 16) {
+  const pts = [], xs = [];
+  for (let i = 0; i <= n; i++) xs.push(0.5 * (1 - Math.cos(Math.PI * i / n)));
+  const yt = x => 5 * tc * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
+  const yc = x => camber ? (x < 0.4 ? camber / 0.16 * (0.8 * x - x * x) : camber / 0.36 * (0.2 + 0.8 * x - x * x)) : 0;
+  for (let i = n; i >= 0; i--) pts.push([xs[i], yc(xs[i]) + yt(xs[i])]);
+  for (let i = 1; i < n; i++) pts.push([xs[i], yc(xs[i]) - yt(xs[i])]);
+  return pts;
+}
+const ramp = [[0, [0.10, 0.23, 0.54]], [0.35, [0.23, 0.63, 1]], [0.6, [0.62, 0.95, 1]], [0.8, [1, 1, 1]], [1, [1, 0.42, 0.85]]];
+function rampColor(t) {
+  t = Math.max(0, Math.min(1, t));
+  for (let i = 1; i < ramp.length; i++) if (t <= ramp[i][0]) { const [a, ca] = ramp[i - 1], [b, cb] = ramp[i], f = (t - a) / (b - a); return new THREE.Color(ca[0] + f * (cb[0] - ca[0]), ca[1] + f * (cb[1] - ca[1]), ca[2] + f * (cb[2] - ca[2])); }
+  return new THREE.Color(1, 1, 1);
+}
+function addMesh(geo, mat, edges = true) {
+  const m = new THREE.Mesh(geo, mat); craft.add(m);
+  if (edges && view.holo) craft.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), M.edge));
+  return m;
+}
+const body = () => view.holo ? M.holo : M.solid;
+
+function buildWing(st, tcFn, camber, mapLift) {
+  const b2 = st[st.length - 1].y, af = airfoil(1, 0);
+  const etas = []; for (let i = 0; i <= 26; i++) etas.push(b2 * (1 - Math.cos(Math.PI / 2 * i / 26)));
+  if (st.length > 2) etas.push(st[1].y); etas.sort((a, b) => a - b);
+  const clAt = y => { if (!R) return 0.5; let best = R.load[0]; for (const p of R.load) if (Math.abs(p.y - y) < Math.abs(best.y - y)) best = p; return best.gamma / Math.max(best.c, 1e-3); };
+  const clMax = R ? Math.max(...R.load.map(p => p.gamma / Math.max(p.c, 1e-3))) : 1;
+  for (const s of [1, -1]) {
+    const secs = [], cols = [];
+    for (const y of etas) {
+      const p = A.interp(st, y), tc = tcFn(y / b2), sec = airfoil(tc, camber);
+      secs.push(sec.map(([xc, zc]) => [p.x + xc * p.c, s * y, p.z + zc * p.c]));
+      cols.push(rampColor(clAt(s * y) / clMax));
+    }
+    addMesh(loft(secs, mapLift ? cols : null), mapLift ? (view.holo ? M.holoV : M.solidV) : body());
+  }
+}
+function buildFin(x0, y0, z0, height, cr, ct, sweep, tc = 0.1) {
+  const secs = [];
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8, h = t * height, c = cr + t * (ct - cr), x = x0 + h * Math.tan(sweep * D2R);
+    secs.push(airfoil(tc, 0).map(([xc, zc]) => [x + xc * c, y0 + zc * c, z0 + h]));
+  }
+  addMesh(loft(secs), body());
+}
+function buildFuselage(f) {
+  const L = f.L, Rr = f.D / 2, secs = [], n = 28, up = D.cls === 'fighter' ? 0 : 0.55 * Rr;
+  const xs = []; for (let i = 0; i <= 50; i++) xs.push(L * i / 50);
+  for (const x of xs) {
+    const tN = x / (f.nose * L), tT = (x - (1 - f.tail) * L) / (f.tail * L);
+    let r = Rr, zc = 0;
+    if (tN < 1) r = Rr * Math.pow(Math.max(0, 1 - (1 - tN) ** 2), 0.5) * (D.cls === 'fighter' ? 0.9 : 1), zc = D.cls === 'fighter' ? 0 : -0.12 * Rr * (1 - tN);
+    if (tT > 0) { r = Rr * (1 - 0.82 * Math.pow(tT, 1.4)); zc = up * Math.pow(tT, 1.6); }
+    r = Math.max(r, 0.02);
+    const ring = []; for (let j = 0; j < n; j++) { const a = 2 * Math.PI * j / n; ring.push([x, r * Math.cos(a), zc + r * Math.sin(a) * (D.cls === 'fighter' ? 0.85 : 1)]); }
+    secs.push(ring);
+  }
+  addMesh(loft(secs), body());
+  // cockpit glazing and cabin windows (airliners and business jets)
+  const ck = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.dark);
+  ck.scale.set(f.nose * L * 0.35, Rr * 0.32, Rr * 0.55);
+  ck.position.set(...P3(f.nose * L * 0.72, 0, Rr * (D.cls === 'fighter' ? 0.55 : 0.42)));
+  if (D.cls === 'fighter') ck.scale.set(f.nose * L * 0.6, Rr * 0.45, Rr * 0.45);
+  craft.add(ck);
+  if (['transport', 'bizjet', 'turboprop'].includes(D.cls)) {
+    const x0 = f.nose * L * 1.1, x1 = (1 - f.tail) * L, pitch = D.cls === 'bizjet' ? 1.6 : 0.9, n2 = Math.floor((x1 - x0) / pitch);
+    const win = new THREE.InstancedMesh(new THREE.BoxGeometry(0.25, D.cls === 'bizjet' ? 0.38 : 0.3, 0.05), M.dark, n2 * 2);
+    const m4 = new THREE.Matrix4(); let k = 0;
+    for (const s of [1, -1]) for (let i = 0; i < n2; i++) { m4.makeTranslation(...P3(x0 + i * pitch, s * Rr * 0.985, Rr * 0.22)); win.setMatrixAt(k++, m4); }
+    craft.add(win);
+  }
+}
+function nacelle(x, y, z, dn, ln, kind) {
+  const secs = [], n = 22, rr = dn / 2;
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12, r = kind === 'prop' ? rr * (t < 0.15 ? 0.6 + 2.6 * t : t > 0.7 ? 1 - 1.4 * (t - 0.7) : 1) : rr * (t < 0.08 ? 0.86 + 1.75 * t : t > 0.75 ? 1 - 1.1 * (t - 0.75) : 1);
+    const ring = []; for (let j = 0; j < n; j++) { const a = 2 * Math.PI * j / n; ring.push([x + t * ln, y + r * Math.cos(a), z + r * Math.sin(a)]); }
+    secs.push(ring);
+  }
+  addMesh(loft(secs), body());
+  if (kind === 'fan') { const fan = new THREE.Mesh(new THREE.CircleGeometry(rr * 0.82, 24), M.dark); fan.position.set(...P3(x + 0.12 * ln, y, z)); fan.rotation.y = Math.PI / 2; craft.add(fan); }
+  if (kind === 'prop') propeller(x - 0.08 * ln, y, z, rr * 3.4, D.cls === 'light' ? 2 : 6);
+}
+function propeller(x, y, z, diam, blades) {
+  const g = new THREE.Group();
+  const spinner = new THREE.Mesh(new THREE.ConeGeometry(diam * 0.07, diam * 0.18, 16), view.holo ? M.holo : M.dark);
+  spinner.rotation.z = Math.PI / 2; spinner.position.x = -diam * 0.06; g.add(spinner);
+  for (let i = 0; i < blades; i++) {
+    const bl = new THREE.Mesh(new THREE.BoxGeometry(diam * 0.012, diam * 0.48, diam * 0.07), view.holo ? M.holo : M.dark);
+    bl.position.y = diam * 0.25; const p = new THREE.Group(); p.add(bl); p.rotation.x = 2 * Math.PI * i / blades; g.add(p);
+  }
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(diam / 2, 40), new THREE.MeshBasicMaterial({ color: 0x5ad7ff, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
+  disc.rotation.y = Math.PI / 2; g.add(disc);
+  g.position.set(...P3(x, y, z)); craft.add(g); props.push(g);
+}
+function pylon(x0, y, z0, z1, len) {
+  const h = Math.abs(z1 - z0), g = new THREE.BoxGeometry(len, h, Math.max(0.12, len * 0.05));
+  const m = addMesh(g, body(), false); m.position.set(...P3(x0 + len / 2, y, (z0 + z1) / 2));
+}
+
+function rebuild3D() {
+  scene.remove(craft); craft.traverse(o => { if (o.geometry) o.geometry.dispose(); }); craft = new THREE.Group(); scene.add(craft); props.length = 0;
+  const f = D.fus, w = D.wing, wst = R.wst, b2 = w.span / 2, camber = D.cls === 'fighter' ? 0 : 0.02;
+  if (f.on) buildFuselage(f);
+  const bwb = D.cls === 'bwb';
+  buildWing(wst, e => bwb ? (e < w.eta_k ? 0.17 + (w.tc - 0.17) * (e / w.eta_k) : w.tc) : w.tc * (1 - 0.2 * e), camber, view.lift);
+  if (D.ht.on && R.hst) buildWing(R.hst, () => 0.1, 0, false);
+  const fz = f.on ? f.D * 0.3 : (bwb ? 0.08 * w.cr : 0);
+  if (D.vt.n === 1) buildFin(D.vt.x_le, 0, fz, D.vt.height, D.vt.cr, D.vt.ct, D.vt.sweep);
+  if (D.vt.n === 2) for (const s of [1, -1]) buildFin(D.vt.x_le, s * D.vt.y, fz, D.vt.height, D.vt.cr, D.vt.ct, D.vt.sweep);
+  // engines
+  const nac = R.nacelle, n = D.eng.n;
+  if (D.eng.type === 'internal' || D.eng.mount === 'internal') {
+    const nz = n >= 2 ? [-0.32, 0.32] : [0];
+    for (const yy of nz) { const g = new THREE.Mesh(new THREE.CylinderGeometry(f.D * 0.22, f.D * 0.26, f.L * 0.06, 20, 1, true), M.dark); g.rotation.z = Math.PI / 2; g.position.set(...P3(f.L * 1.01, yy * f.D, 0)); craft.add(g); }
+    for (const s of [1, -1]) { const box = new THREE.Mesh(new THREE.BoxGeometry(f.L * 0.16, f.D * 0.35, f.D * 0.28), body()); box.position.set(...P3(f.L * 0.34, s * f.D * 0.55, -0.05 * f.D)); craft.add(box); }
+  } else if (D.eng.mount === 'nose' || (D.eng.type === 'piston')) {
+    propeller(-0.05, 0, 0, Math.max(1.8, f.D * 1.6), 2);
+  } else if (nac && n > 0) {
+    const dn = nac.dn, ln = nac.ln, kind = D.eng.type === 'turbofan' ? 'fan' : 'prop';
+    if (D.eng.mount === 'wing') {
+      const ys = n === 1 ? [0] : n === 2 ? [0.34] : n === 3 ? [0.34] : [0.3, 0.6];
+      for (const e of ys) for (const s of (e === 0 ? [1] : [1, -1])) {
+        const y = e * b2, p = A.interp(wst, y), zlow = p.z - (kind === 'fan' ? 0.75 * dn : (w.z > 0 ? 0.15 * dn : 0.1 * dn));
+        const x = kind === 'fan' ? p.x - 0.55 * ln : p.x - 0.3 * ln;
+        nacelle(x, s * y, zlow, dn, ln, kind);
+        if (kind === 'fan') pylon(x + 0.35 * ln, s * y, zlow + dn * 0.4, p.z, ln * 0.7);
+      }
+      if (n === 3 && f.on) nacelle(f.L * 0.78, 0, f.D * 0.62, dn, ln, kind);
+    } else if (D.eng.mount === 'aft' && f.on) {
+      for (const s of (n === 1 ? [0] : [1, -1])) nacelle(f.L * 0.69, s * (f.D / 2 + 0.75 * dn), f.D * 0.18, dn, ln, kind);
+    } else if (D.eng.mount === 'top') {
+      const st0 = wst[0], top = st0.z + 0.085 * st0.c;
+      const ys = n === 1 ? [0] : n === 2 ? [0.07 * b2, -0.07 * b2] : n === 3 ? [0, 0.1 * b2, -0.1 * b2] : [0.05 * b2, -0.05 * b2, 0.13 * b2, -0.13 * b2];
+      for (const y of ys) { const p = A.interp(wst, Math.abs(y)); nacelle(p.x + 0.62 * p.c - 0.5 * ln, y, top + 0.55 * dn, dn, ln, kind); }
+    }
+  }
+  // CG and neutral point
+  const zc = f.on ? 0 : wst[0].z, rr = Math.max(0.25, (f.on ? f.L : wst[0].c) * 0.012);
+  const cg = new THREE.Mesh(new THREE.SphereGeometry(rr, 16, 12), M.cg); cg.position.set(...P3(R.xcg, 0, zc + rr * 2)); craft.add(cg);
+  const np = new THREE.Mesh(new THREE.SphereGeometry(rr, 16, 12), M.np); np.position.set(...P3(R.xnp, 0, zc + rr * 2)); craft.add(np);
+  craft.userData = { cg, np };
+  // centre and scale
+  const box = new THREE.Box3().setFromObject(craft), size = box.getSize(new THREE.Vector3());
+  box.getCenter(centre);
+  const s = Math.max(size.x, size.z);
+  craft.position.set(-centre.x, -box.min.y + s * 0.18, -centre.z);
+  if (Math.abs(s - sizeRef) / sizeRef > 0.25 || !rebuild3D.init) { sizeRef = s; frame('3q'); rebuild3D.init = true; }
+  ring.scale.setScalar(s * 0.62); grid.scale.setScalar(Math.max(s / 60, 0.2));
+  scene.fog.near = s * 2.5; scene.fog.far = s * 9;
+  buildFlow(s, size);
+}
+function frame(kind) {
+  const s = sizeRef, target = new THREE.Vector3(0, s * 0.22, 0);
+  const pos = kind === 'top' ? [0.001, s * 1.5, 0] : kind === 'side' ? [0, s * 0.25, s * 1.45] : [-s * 0.95, s * 0.62, s * 0.88];
+  camera.position.set(...pos); controls.target.copy(target); controls.update();
+}
+
+/* ---- illustrative airflow streaks ---- */
+function buildFlow(s, size) {
+  if (flow) { scene.remove(flow); flow.geometry.dispose(); }
+  if (!view.flow) { flow = null; return; }
+  const n = 220, pos = new Float32Array(n * 6);
+  flowData = [];
+  for (let i = 0; i < n; i++) flowData.push({ x: -s * 0.8 + Math.random() * s * 1.6, y: (Math.random() - 0.5) * Math.max(size.z, 4) * 1.2, z: (Math.random() - 0.5) * s * 0.35, sp: 0.6 + Math.random() * 0.8 });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  flow = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x7fe4ff, transparent: true, opacity: 0.45 }));
+  flow.userData.s = s; scene.add(flow);
+}
+function stepFlow(dt) {
+  if (!flow) return;
+  const s = flow.userData.s, a = flow.geometry.attributes.position.array, yBase = s * 0.18 + (craft.position.y || 0) * 0;
+  const down = Math.min(0.12, (R ? R.CLc : 0.5) * 0.12) * s, wingX = R ? (R.xmacLE + R.cbar - centre.x) : 0;
+  flowData.forEach((p, i) => {
+    p.x += dt * s * 0.35 * p.sp; if (p.x > s * 0.85) { p.x = -s * 0.85; }
+    const inSpan = Math.abs(p.y) < (D.wing.span / 2), dz = inSpan && p.x > wingX ? -down * Math.min(1, (p.x - wingX) / (s * 0.5)) : 0;
+    const y = craft.position.y + (R ? R.wst[0].z : 0) + p.z + dz, len = s * 0.05 * p.sp;
+    a.set([p.x, y, p.y, p.x + len, y + (dz ? -down * 0.02 : 0), p.y], i * 6);
+  });
+  flow.geometry.attributes.position.needsUpdate = true;
+}
+
+/* ---- render loop ---- */
+let last = performance.now();
+const v3 = new THREE.Vector3();
+function place(tag, obj) {
+  if (!obj) return;
+  obj.getWorldPosition(v3); v3.project(camera);
+  const W = view3d.clientWidth, H = view3d.clientHeight;
+  tag.style.left = ((v3.x + 1) / 2 * W) + 'px'; tag.style.top = ((1 - v3.y) / 2 * H) + 'px';
+  tag.style.display = v3.z < 1 ? 'block' : 'none';
+}
+function loop(t) {
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  controls.update();
+  props.forEach(p => p.rotation.x += dt * 25);
+  stepFlow(dt);
+  ring.material.opacity = 0.25 + 0.1 * Math.sin(t / 700);
+  renderer.render(scene, camera);
+  if (craft.userData.cg) {
+    place($('cgTag'), craft.userData.cg); place($('npTag'), craft.userData.np);
+    const c = $('cgTag').getBoundingClientRect(), n = $('npTag').getBoundingClientRect();
+    if (Math.abs(c.left - n.left) < 90 && Math.abs(c.top - n.top) < 24) $('npTag').style.top = (parseFloat($('npTag').style.top) - 26) + 'px';
+  }
+  requestAnimationFrame(loop);
+}
+function resize() { const W = view3d.clientWidth, H = view3d.clientHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); if (R) drawSpan(); }
+new ResizeObserver(resize).observe(view3d);
+
+/* ================= presets, undo, optimise, save, export ================= */
+function loadPreset(k) {
+  if (!A.PRESETS[k]) return false;
+  commit(); undoStack.push(A.clone(D)); D = A.clone(A.PRESETS[k]); presetKey = k; committed = A.clone(D); rebuild3D.init = false; run(); return true;
+}
+$('presets').innerHTML = Object.entries(A.PRESETS).map(([k, p]) => `<button class="chip" data-k="${k}">${esc(p.name)}</button>`).join('');
+$('presets').addEventListener('click', e => { const k = e.target.dataset.k; if (k) loadPreset(k); });
+$('undo').onclick = () => { if (!undoStack.length) return; D = undoStack.pop(); committed = A.clone(D); run(); };
+function doOptimise(goal = 'fuel') {
+  commit(); const before = R; const r = A.optimise(D, goal); undoStack.push(A.clone(D)); D = r.design; D.name = baseName() + ' (optimised)'; committed = A.clone(D); run();
+  return { before, after: R, evals: r.evals };
+}
+$('opt').onclick = () => {
+  $('opt').disabled = true; $('opt').textContent = 'Optimising…';
+  setTimeout(() => { const r = doOptimise('fuel'); $('opt').disabled = false; $('opt').textContent = 'Optimise';
+    say(`Optimised the wing for minimum fuel in ${r.evals} evaluations: mission fuel ${t1(r.before.Wf)} → ${t1(r.after.Wf)}, take-off weight ${t1(r.before.W0)} → ${t1(r.after.W0)}, span ${r.before.b.toFixed(1)} → ${r.after.b.toFixed(1)} m. Undo reverts it.`); }, 30);
+};
+const store = { get() { try { return JSON.parse(localStorage.getItem('aeroStudio.designs') || '[]'); } catch (e) { return []; } }, set(v) { try { localStorage.setItem('aeroStudio.designs', JSON.stringify(v)); } catch (e) { } } };
+function renderSaved() {
+  const list = store.get();
+  $('saved').innerHTML = list.length ? list.map((s, i) => `<button class="chip" data-i="${i}" style="margin:3px">${esc(s.name)} · ${esc((s.W0 / 1000).toFixed(1))} t</button>`).join('') : 'None yet. Save keeps designs in this browser.';
+}
+$('saved').addEventListener('click', e => { const i = e.target.dataset.i; if (i == null) return; const s = store.get()[+i]; if (s) { commit(); undoStack.push(A.clone(D)); D = A.clone(s.design); committed = A.clone(D); run(); } });
+$('save').onclick = () => { const list = store.get(); list.unshift({ name: (D.name || 'Design') + ' ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), design: A.clone(D), W0: R.W0 }); store.set(list.slice(0, 12)); renderSaved(); say('Saved. It is under “Saved designs” on the right.'); };
+function toOBJ() {
+  let out = '# Aero Design Studio export, metres, y up\n', off = 1; craft.updateMatrixWorld(true);
+  craft.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || !o.geometry.index) return;
+    const g = o.geometry, p = g.attributes.position, v = new THREE.Vector3(); out += `o part${off}\n`;
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); out += `v ${v.x.toFixed(4)} ${v.y.toFixed(4)} ${v.z.toFixed(4)}\n`; }
+    const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) out += `f ${ix[i] + off} ${ix[i + 1] + off} ${ix[i + 2] + off}\n`;
+    off += p.count;
+  });
+  return out;
+}
+let downloads = null;
+$('export').onclick = async () => {
+  const name = (D.name || 'aircraft').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.obj', data = toOBJ();
+  if (downloads) { try { await downloads.save({ filename: name, data }); say(`Exported ${name}: opens in Blender, Fusion 360 or any CAD viewer.`); } catch (e) { say('The download was cancelled.'); } return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/plain' })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  say(`Exported ${name}: opens in Blender, Fusion 360 or any CAD viewer.`);
+};
+const toggle = (id, key) => { $(id).onclick = () => { view[key] = !view[key]; $(id).setAttribute('aria-pressed', view[key]); rebuild3D(); }; };
+toggle('vHolo', 'holo'); toggle('vLift', 'lift'); toggle('vFlow', 'flow');
+$('vTop').onclick = () => frame('top'); $('vSide').onclick = () => frame('side'); $('v3q').onclick = () => frame('3q');
+document.querySelector('.mobileTabs').addEventListener('click', e => { const t = e.target.dataset.t; if (!t) return; $('app').dataset.tab = t; document.querySelectorAll('.mobileTabs .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); });
+$('params').addEventListener('input', onParam); $('params').addEventListener('change', onParam);
+
+/* ================= JARVIS ================= */
+let sample = null, tts = null, voiceOn = false;
+const history = [];
+function say(text, cls = 'jv') {
+  const p = document.createElement('p'); p.className = cls; p.textContent = text; $('log').appendChild(p); $('log').scrollTop = 1e9;
+  if (cls === 'jv' && voiceOn && tts) tts.speak(text.slice(0, 1900), { voice: 'glassy', rate: 1.05 }).catch(() => { });
+}
+function summary() {
+  return {
+    name: D.name, class: A.CLASS[D.cls].label, mtow_t: +(R.W0 / 1000).toFixed(1), fuel_t: +(R.Wf / 1000).toFixed(1), empty_t: +(R.We / 1000).toFixed(1),
+    cruise_LD: +R.LD.toFixed(1), wing_area_m2: +R.S.toFixed(0), aspect_ratio: +R.AR.toFixed(1), drag_divergence_mach: +R.Mdd.toFixed(3), static_margin_pct: +(R.SM * 100).toFixed(1),
+    takeoff_field_m: Math.round(R.tofl), approach_speed_ms: +R.Vapp.toFixed(1), fuel_L_per_seat_100km: +R.perSeat.toFixed(2), design_closes: R.feasible,
+    checks: R.checks.map(c => `${c.state.toUpperCase()}: ${c.label} (${c.val})`),
+  };
+}
+const ENUMS = { cls: Object.keys(A.CLASS), 'eng.type': ['turbofan', 'turboprop', 'piston', 'internal'], 'eng.mount': ['wing', 'aft', 'top', 'nose', 'internal'] };
+const BOOLS = ['composite', 'fus.on', 'ht.on', 'ht.ttail'];
+function applyChanges(changes) {
+  commit(); undoStack.push(A.clone(D)); const done = [];
+  for (const { path, value } of changes || []) {
+    if (ENUMS[path]) { if (ENUMS[path].includes(value)) { A.set(D, path, value); done.push(path); } continue; }
+    if (BOOLS.includes(path)) { A.set(D, path, value === true || value === 'true'); done.push(path); continue; }
+    if (A.LIMITS[path] || path === 'tw' || path === 'eng.n' || path === 'vt.n') { const v = +value; if (isFinite(v)) { A.set(D, path, v); done.push(path); } }
+  }
+  if (D.eng.type === 'internal') D.eng.mount = 'internal';
+  D.name = baseName() + ' (modified)';
+  committed = A.clone(D); run(); return done;
+}
+const PARAM_DOC = Object.entries(A.LIMITS).map(([k, [lo, hi]]) => `${k} [${lo}..${hi}]`).join(', ')
+  + `; tw (jets: thrust/weight 0.2-1.3; propeller classes: hp/lb 0.03-0.2); cls one of ${ENUMS.cls.join('/')}; eng.type ${ENUMS['eng.type'].join('/')}; eng.mount ${ENUMS['eng.mount'].join('/')}; booleans ${BOOLS.join(', ')}. Units: metres, degrees, km for range_km, metres for alt. wing.z: -1 low, 0 mid, 1 high. All x positions are metres from the nose.`;
+const SYSTEM = `You are JARVIS, the AI in an aircraft conceptual-design studio (like the advanced-design office at a major airframer). The engineer is Joydeep, an aeronautical engineer. Speak briefly (at most 3 short sentences unless asked for detail), confident, a little dry wit, technically exact. Use the tools to read and change the design; never invent numbers, quote only what tool results return. When you change something, say what you changed and the key effect (MTOW, fuel, L/D, any failed checks), and name the trade-off. For a new aircraft concept, start from the closest preset then adjust. Respect physics: explain why when a request is unrealistic. Parameters (path [min..max]): ${PARAM_DOC}. Presets: ${Object.keys(A.PRESETS).join(', ')}.`;
+const TOOLS = [
+  { name: 'get_design', description: 'Current design parameters and analysis results.', inputSchema: { type: 'object', properties: {} }, execute: () => ({ design: D, results: summary() }) },
+  { name: 'set_parameters', description: 'Change design parameters. Values are clamped to limits. Returns the new analysis.', inputSchema: { type: 'object', properties: { changes: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, value: {} }, required: ['path', 'value'] } } }, required: ['changes'] },
+    execute: ({ changes }) => { const done = applyChanges(changes); return { applied: done, results: summary() }; } },
+  { name: 'load_preset', description: 'Replace the design with a preset: ' + Object.keys(A.PRESETS).join(', '), inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
+    execute: ({ name }) => { if (!loadPreset(name)) throw new Error('unknown preset'); return { results: summary() }; } },
+  { name: 'optimise_wing', description: 'Run the optimiser on wing span, chord, sweep, thickness and position. goal: fuel, mtow or ld.', inputSchema: { type: 'object', properties: { goal: { type: 'string', enum: ['fuel', 'mtow', 'ld'] } } },
+    execute: ({ goal }) => { const r = doOptimise(goal || 'fuel'); return { evaluations: r.evals, before: { mtow_t: +(r.before.W0 / 1000).toFixed(1), fuel_t: +(r.before.Wf / 1000).toFixed(1) }, after: summary() }; } },
+  { name: 'set_view', description: 'Camera: top, side or 3q.', inputSchema: { type: 'object', properties: { view: { type: 'string', enum: ['top', 'side', '3q'] } } }, execute: ({ view: v }) => { frame(v || '3q'); return { ok: true }; } },
+];
+async function askClaude(q) {
+  history.push({ role: 'user', content: q });
+  while (history.length > 14) history.shift();
+  if (history[0].role !== 'user') history.shift();
+  const msgs = [{ role: 'user', content: SYSTEM + '\n\nCurrent results: ' + JSON.stringify(summary()) + '\n\n(Conversation follows.)' }, { role: 'assistant', content: 'Understood.' }, ...history];
+  const p = document.createElement('p'); p.className = 'jv'; p.textContent = '…'; $('log').appendChild(p);
+  const r = await sample(msgs, { tools: TOOLS, cache: false, onText: ({ text }) => { p.textContent = text; $('log').scrollTop = 1e9; } });
+  p.textContent = r.text; history.push({ role: 'assistant', content: r.text });
+  if (voiceOn && tts) tts.speak(r.text.slice(0, 1900), { voice: 'glassy', rate: 1.05 }).catch(() => { });
+}
+
+/* ---- offline command parser ---- */
+const WORDN = { one: 1, two: 2, three: 3, four: 4, single: 1, twin: 2, zero: 0, no: 0 };
+const ALIASES = [
+  [/wing ?span|span/, 'wing.span'], [/sweep/, 'wing.sweep_out'], [/passengers?|pax|seats?/, 'pax'], [/range/, 'range_km'], [/mach|speed/, 'mach'],
+  [/altitude|ceiling/, 'alt'], [/fuselage length|length/, 'fus.L'], [/diameter|fuselage width|width/, 'fus.D'], [/engines?/, 'eng.n'], [/thickness|t\/c/, 'wing.tc'],
+  [/dihedral/, 'wing.dihedral'], [/root chord/, 'wing.cr'], [/tip chord/, 'wing.ct'], [/thrust|t\/w/, 'tw'], [/wing position|move the wing|wing x/, 'wing.x_le'], [/tail ?plane|horizontal tail/, 'ht.span'], [/fin|vertical tail/, 'vt.height'],
+];
+function local(q) {
+  const s = q.toLowerCase();
+  for (const k of Object.keys(A.PRESETS)) if (s.includes(k) || s.includes(A.PRESETS[k].name.toLowerCase()) || (k === 'bwb' && /blended|flying wing/.test(s)) || (k === 'light' && /cessna|trainer|light/.test(s)) || (k === 'fighter' && /fighter|jet fighter/.test(s))) {
+    if (/make|load|start|build|design|give|create|switch|show|new/.test(s) || s.trim().split(/\s+/).length <= 3) { loadPreset(k); return `Loaded the ${A.PRESETS[k].name}: ${t1(R.W0)} take-off weight, cruise L/D ${R.LD.toFixed(1)}.`; }
+  }
+  if (/undo/.test(s)) { $('undo').click(); return 'Reverted the last change.'; }
+  if (/optimi[sz]e/.test(s)) { const g = /weight|mtow/.test(s) ? 'mtow' : /l\/d|efficien/.test(s) ? 'ld' : 'fuel'; const r = doOptimise(g); return `Optimised for ${g === 'ld' ? 'lift-to-drag' : g === 'mtow' ? 'take-off weight' : 'fuel'}: MTOW ${t1(r.before.W0)} → ${t1(r.after.W0)}, fuel ${t1(r.before.Wf)} → ${t1(r.after.Wf)}.`; }
+  if (/top view/.test(s)) { frame('top'); return 'Top view.'; } if (/side view/.test(s)) { frame('side'); return 'Side view.'; }
+  if (/t-?tail/.test(s)) { applyChanges([{ path: 'ht.ttail', value: !/no t-?tail|remove/.test(s) }]); return 'T-tail ' + (D.ht.ttail ? 'fitted.' : 'removed.'); }
+  if (/composite/.test(s)) { applyChanges([{ path: 'composite', value: !/no composite|alumin/.test(s) }]); return `Structure: ${D.composite ? 'composite' : 'aluminium'}. MTOW now ${t1(R.W0)}.`; }
+  const changes = [];
+  for (const [re, path] of ALIASES) {
+    const m = s.match(new RegExp('(' + re.source + ')[^0-9a-z]*(?:to|=|of|at)?\\s*(-?\\d+(?:\\.\\d+)?)\\s*(%|km|nm|ft|m|deg|°)?'));
+    const m2 = s.match(new RegExp('(-?\\d+(?:\\.\\d+)?|one|two|three|four|single|twin)\\s*(' + re.source + ')'));
+    let v = null, unit = '';
+    if (m) { v = +m[m.length - 2]; unit = m[m.length - 1] || ''; }
+    else if (m2) { v = WORDN[m2[1]] ?? +m2[1]; }
+    if (v == null) {
+      const inc = s.match(new RegExp('(increase|more|bigger|longer|raise|larger|decrease|less|smaller|shorter|reduce|lower)[^.]*?(' + re.source + ')(?:[^0-9]*by\\s*(\\d+(?:\\.\\d+)?)\\s*(%)?)?'));
+      if (inc) { const up = /increase|more|bigger|longer|raise|larger/.test(inc[1]), amt = inc[3] ? +inc[3] : 10, cur = A.get(D, path); v = inc[4] || !inc[3] ? cur * (1 + (up ? 1 : -1) * amt / 100) : cur + (up ? 1 : -1) * amt; }
+    }
+    if (v == null) continue;
+    if (path === 'range_km' && unit === 'nm') v *= 1.852;
+    if (path === 'alt' && unit === 'ft') v *= 0.3048;
+    if (path === 'wing.tc' && v > 1) v /= 100;
+    changes.push({ path, value: v });
+    if (path === 'wing.sweep_out' && D.cls !== 'bwb') changes.push({ path: 'wing.sweep_in', value: v + 3 });
+  }
+  if (changes.length) {
+    const b = R; applyChanges(changes);
+    const bad = R.checks.filter(c => c.state === 'fail').map(c => c.label);
+    return `Done. MTOW ${t1(b.W0)} → ${t1(R.W0)}, fuel ${t1(b.Wf)} → ${t1(R.Wf)}, cruise L/D ${b.LD.toFixed(1)} → ${R.LD.toFixed(1)}.` + (bad.length ? ` Watch: ${bad.join('; ')}.` : ' All checks hold.');
+  }
+  return 'Offline mode understands commands like “span to 40”, “4 engines”, “increase sweep by 5”, “range 12000 km”, “make it a blended wing body”, “optimise for fuel”, “T-tail”, “undo”. Open the studio inside Claude for full conversation.';
+}
+$('ask').addEventListener('submit', async e => {
+  e.preventDefault(); const q = $('q').value.trim(); if (!q) return; $('q').value = ''; say(q, 'you');
+  $('orb').classList.add('busy');
+  try {
+    if (sample) await askClaude(q);
+    else say(local(q));
+  } catch (err) {
+    if (err && err.code === 'not_granted') { sample = null; $('jstatus').textContent = 'Claude access declined: JARVIS is in offline command mode.'; say(local(q)); }
+    else if (err && err.code === 'rate_limited') say('I need a moment; too many requests. Try again shortly.');
+    else say(local(q));
+  } finally { $('orb').classList.remove('busy'); }
+});
+$('voice').onclick = () => { voiceOn = !voiceOn; $('voice').setAttribute('aria-pressed', voiceOn); $('voice').textContent = voiceOn ? 'Voice on' : 'Voice off'; if (!voiceOn && tts) tts.stop(); };
+
+/* ================= boot ================= */
+buildParams(); resize(); run(); renderSaved(); requestAnimationFrame(loop);
+say(`Good evening. ${A.PRESETS.narrowbody.name} loaded: ${t1(R.W0)} take-off weight, cruise L/D ${R.LD.toFixed(1)}. Drag any slider, pick a class above, or tell me what to build.`);
+$('jstatus').textContent = 'Offline command mode. Full JARVIS runs when the studio is opened inside Claude.';
+$('voice').style.display = 'none';
+if (window.claude && window.claude.use) {
+  window.claude.use('sample').then(s => { if (s) { sample = s; $('jstatus').textContent = 'JARVIS online (Claude). Ask anything about your design.'; } }).catch(() => { });
+  window.claude.use('tts').then(t => { if (t) { tts = t; $('voice').style.display = ''; } }).catch(() => { });
+  window.claude.use('downloads').then(d => { if (d) downloads = d; }).catch(() => { });
+}
+}

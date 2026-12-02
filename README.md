@@ -2,7 +2,8 @@
 
 [![Tests](https://github.com/Joydeep1697/aero-sim-lab/actions/workflows/tests.yml/badge.svg)](https://github.com/Joydeep1697/aero-sim-lab/actions/workflows/tests.yml)
 
-**Live web lab:** https://joydeep1697.github.io/aero-sim-lab/
+**Live web lab:** https://joydeep1697.github.io/aero-sim-lab/  
+**3D Aircraft Design Studio:** https://joydeep1697.github.io/aero-sim-lab/studio/
 
 An aerodynamics toolkit and CFD automation pipeline in Python and OpenFOAM, validated against NASA reference data.
 
@@ -13,6 +14,7 @@ An aerodynamics toolkit and CFD automation pipeline in Python and OpenFOAM, vali
 | `validation/` | NASA Langley TMR NACA 0012 reference results (SA model, Re = 6 million) |
 | `examples/` | Four worked scripts: airfoil comparison, wing design, drone rotor sizing, atmosphere and compressibility |
 | `web/index.html` | Browser version of the toolkit (same algorithms, ported to JavaScript), plus the CFD validation chart |
+| `web/studio/` | 3D aircraft design studio: parametric airframe (fuselage, cranked wing, tails, engines), conceptual sizing (Raymer + Breguet), drag build-up, vortex-lattice lift and neutral point, stability and field checks, wing optimiser, OBJ export, and a JARVIS assistant |
 | `tests/` | 23 pytest checks against textbook and closed-form results |
 
 ## Quick start (no CFD needed)
@@ -111,12 +113,26 @@ Reference: NASA Langley Turbulence Modeling Resource, case 2DN00 (CFL3D, FUN3D, 
 
 Next step to close the drag gap: `python cfd/run_sweep.py --alphas 10 --levels coarse medium fine --np 4`, then read the GCI table in `report.md`.
 
+## Aircraft Design Studio
+
+A browser design table for whole aircraft. Pick a class (narrowbody, widebody, blended wing body, business jet, delta fighter, turboprop, light aircraft) or shape your own. Every change re-runs:
+
+- **Sizing:** take-off weight solved from payload, range and Mach with Raymer's statistical empty-weight fraction, wing-weight sensitivity to thickness and sweep, and Breguet mission fuel with reserves.
+- **Aerodynamics:** component drag build-up, Oswald efficiency, Korn drag-divergence Mach, and a vortex-lattice solve of wing and tail for lift slope, spanwise loading and neutral point.
+- **Stability and performance:** component centre of gravity, static margin, tail volumes, take-off field length, approach speed, cruise thrust and airport gate span limits.
+- **Optimiser:** pattern search on span, chord, sweep, thickness and wing position under all the checks. For example, it stretches a widebody's span to the 65 m gate limit.
+
+Calibration against real aircraft classes, take-off weight: narrowbody 73.6 t (A320 class 73.5–78 t), widebody 240 t at 13,500 km (787-9: 254 t), business jet 44.5 t (G650 class 45 t), turboprop 26.8 t (ATR 72 class 23 t), light aircraft 1.1 t (C172: 1.1 t). The presets are generic class examples, not any manufacturer's design.
+
+JARVIS: on GitHub Pages it understands typed commands ("span to 40", "4 engines", "make it a blended wing body", "optimise for fuel"). Opened inside Claude it becomes a full assistant that reads and changes the design and can speak.
+
 ## Limitations (read before trusting a number)
 
 - Panel method and lifting line are inviscid and linear: no stall, no drag (except induced drag). Use them for trends and sizing, and use CFD near stall.
 - The rotor model uses a generic section polar and ignores swirl. Treat its power as ±15%. Replace `rotor.Polar` with your section's data for real design work.
 - RANS (SA/SST) is unreliable past stall. Results beyond about 15° on the NACA 0012 are qualitative.
 - The CFD is 2D and incompressible. Above Mach ≈ 0.3, use `rhoSimpleFoam`.
+- The Design Studio is conceptual-design level (about ±10–15 %). Airflow streaks in the 3D view are illustrative; the lift colouring comes from the vortex-lattice solution.
 
 ## Author
 
