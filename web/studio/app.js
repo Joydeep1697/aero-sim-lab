@@ -291,8 +291,8 @@ function holoMat(vcol, color = 0x5ad7ff, gain = 1, flex = false) {
 }
 const M = {
   holo: holoMat(false), holoV: holoMat(true, 0xffffff, 1.1), holoDim: holoMat(false, 0x5ad7ff, 0.6),
-  holoF: holoMat(false, 0x5ad7ff, 1, true), holoVF: holoMat(true, 0xffffff, 1.1, true), ghost: holoMat(false, 0x5ad7ff, 0.22), ghostF: holoMat(false, 0x5ad7ff, 0.22, true),
-  spar: holoMat(true, 0xffffff, 1.3, true), rib: holoMat(false, 0x9feeff, 0.9, true), tank: holoMat(false, 0xffa62b, 1.1, true), tankC: holoMat(false, 0xffa62b, 1.1),
+  holoF: holoMat(false, 0x5ad7ff, 1, true), holoVF: holoMat(true, 0xffffff, 1.1, true), ghost: holoMat(false, 0x5ad7ff, 0.14), ghostF: holoMat(false, 0x5ad7ff, 0.14, true),
+  spar: holoMat(true, 0xffffff, 1.0, true), rib: holoMat(false, 0x9feeff, 0.6, true), tank: holoMat(false, 0xffa62b, 1.1, true), tankC: holoMat(false, 0xffa62b, 1.1),
   floor: holoMat(false, 0x5ad7ff, 0.5), cargo: holoMat(false, 0x3ddc97, 0.8), sys: holoMat(false, 0xffd24d, 1.0), exit: new THREE.MeshBasicMaterial({ color: 0xff7a59, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
   gear: holoMat(false, 0x9feeff, 1.1), gearS: new THREE.MeshStandardMaterial({ color: 0x3a4655, metalness: 0.6, roughness: 0.35 }), tyre: new THREE.MeshStandardMaterial({ color: 0x111418, roughness: 0.9 }),
   tyreH: new THREE.MeshBasicMaterial({ color: 0x0b1724 }),
@@ -501,7 +501,7 @@ function rebuild3D() {
   U.lines.value = 55 / s; U.sweepW.value = s * 0.02;
   craft.userData.box = new THREE.Box3().setFromObject(craft);
   buildCallouts(s);
-  bloom && (bloom.strength = view.holo ? 1.05 : 0.3);
+  bloom && (bloom.strength = view.xray ? 0.35 : view.holo ? 0.9 : 0.3); if (bloom) bloom.threshold = view.xray ? 0.35 : 0.12;
   scene.fog.near = s * 2.5; scene.fog.far = s * 9;
   buildFlow(s, size);
   if (stress.on && !fx.group.children.length) buildWeatherFx();
@@ -591,7 +591,7 @@ function drawInternals() {
   if (showSys('cabin') && RI.cabin.seats) {
     const c = RI.cabin, fz = f.on ? RI.fus.floorZ : RI.gear.zBot + 0.9, seats = c.seats.slice(0, 900);
     if (seats.length) {
-      const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.45, 0.8, 0.42), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }), seats.length);
+      const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.45, 0.8, 0.42), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }), seats.length);
       const m4 = new THREE.Matrix4(), cp = new THREE.Color(0xff5ad7), ce = new THREE.Color(0x5ad7ff);
       seats.forEach((st, i) => { m4.makeTranslation(...P3(st.x, st.y, fz + 0.45)); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, st.prem ? cp : ce); });
       craft.add(mesh);
@@ -680,7 +680,7 @@ function stepWeather(t, dt) {
       while (y > s * 0.1) { const nx = x + (Math.random() - 0.5) * s * 0.12, ny = y - s * (0.05 + Math.random() * 0.07); pts.push(x, y, z, nx, ny, z); x = nx; y = ny; }
       fx.bolt.geometry.dispose(); fx.bolt.geometry = new THREE.BufferGeometry(); fx.bolt.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); }
     fx.flash = Math.max(0, fx.flash - dt); fx.bolt.material.opacity = fx.flash > 0 ? 1 : 0;
-    renderer.setClearColor(fx.flash > 0.2 ? 0x2a3a55 : 0x060d18); if (bloom) bloom.strength = (view.holo ? 1.05 : 0.3) + fx.flash * 3;
+    renderer.setClearColor(fx.flash > 0.2 ? 0x2a3a55 : 0x060d18); if (bloom) bloom.strength = (view.xray ? 0.35 : view.holo ? 0.9 : 0.3) + fx.flash * 3;
   }
   // gust encounter: 1-cosine gust every ~4 s, wing flexes with load factor (true scale)
   const ph = (t / 4000) % 1, pulse = ph < 0.35 ? 0.5 * (1 - Math.cos(2 * Math.PI * ph / 0.35)) : 0;
