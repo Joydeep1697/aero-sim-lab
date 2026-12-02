@@ -76,6 +76,7 @@ aside{overflow:auto;padding:12px;background:var(--glass);backdrop-filter:blur(6p
 .hudBig span{color:var(--mute);font-size:12px}
 .viewbar{position:absolute;left:14px;bottom:14px;display:flex;gap:6px;flex-wrap:wrap;z-index:3}
 .legend{position:absolute;right:42px;bottom:16px;z-index:2;font-size:12px;color:var(--mute);pointer-events:none;text-align:right}
+.legend i.cp{background:linear-gradient(90deg,#00f,#0ff,#0f0,#ff0,#f00)}
 .legend i{display:inline-block;width:70px;height:8px;border-radius:4px;background:linear-gradient(90deg,#1a3a8a,#3aa0ff,#9ff3ff,#fff,#ff6ad8);vertical-align:middle;margin:0 6px}
 details{border:1px solid rgba(90,215,255,.14);border-radius:2px;margin-bottom:10px;background:linear-gradient(var(--holo),var(--holo)) left top/12px 1px no-repeat,linear-gradient(var(--holo),var(--holo)) left top/1px 12px no-repeat,linear-gradient(var(--holo),var(--holo)) right bottom/12px 1px no-repeat,linear-gradient(var(--holo),var(--holo)) right bottom/1px 12px no-repeat,rgba(6,16,30,.5)}
 summary{cursor:pointer;padding:10px 12px;font:700 13px Orbitron,Rajdhani,sans-serif;letter-spacing:.06em;color:#bff0ff;list-style:none;display:flex;justify-content:space-between}
@@ -198,12 +199,13 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
  <div class="viewbar">
   <button class="btn" id="vHolo" aria-pressed="true">Hologram</button>
   <button class="btn" id="vLift" aria-pressed="true">Lift map</button>
+  <button class="btn" id="vCp" aria-pressed="false">Pressure</button>
   <button class="btn" id="vFlow" aria-pressed="true">Airflow</button>
   <button class="btn" id="vXray" aria-pressed="false">X-ray</button>
   <button class="btn" id="vStress" aria-pressed="false">Stress test</button>
   <button class="btn" id="vTop">Top</button><button class="btn" id="vSide">Side</button><button class="btn" id="v3q">3/4</button>
  </div>
- <div class="legend">local lift <i></i> high<br>airflow streaks are illustrative</div>
+ <div class="legend" id="legend">local lift <i></i> high<br>airflow streaks are illustrative</div>
 </main>
 
 <aside id="right" aria-label="Analysis">
@@ -234,7 +236,7 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
    <div class="figs" id="cfdFigs"></div>
    <h2>Airfoil and flow</h2>
    <div class="row"><label for="cfdA">Angle of attack</label><output id="cfdAo"></output><input type="range" id="cfdA" min="-8" max="20" step="0.5"></div>
-   <div class="row"><label for="cfdRe">Reynolds number</label><output id="cfdReo"></output><input type="range" id="cfdRe" min="3" max="4.7" step="0.05"></div>
+   <div class="row"><label for="cfdRe">Reynolds number</label><output id="cfdReo"></output><input type="range" id="cfdRe" min="2.7" max="4.3" step="0.05"></div>
    <div class="row"><label for="cfdT">Thickness / chord</label><output id="cfdTo"></output><input type="range" id="cfdT" min="0.04" max="0.2" step="0.005"></div>
    <div class="row"><label for="cfdC">Camber</label><output id="cfdCo"></output><input type="range" id="cfdC" min="0" max="0.06" step="0.005"></div>
    <div class="cfdBtns"><button class="btn" id="cfdPause">Pause</button><button class="btn" id="cfdReset">Restart flow</button><button class="btn" id="cfdWing">Use my wing</button><button class="btn primary" id="cfdSweep">Run angle sweep</button></div>
@@ -266,9 +268,9 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<script src="cfd2d.js?v=1796244111"></script>
-<script src="core.js?v=1796244111"></script>
-<script src="inside.js?v=1796244111"></script>
-<script src="app.js?v=1796244111"></script>
+<script src="cfd2d.js?v=1796244559"></script>
+<script src="core.js?v=1796244559"></script>
+<script src="inside.js?v=1796244559"></script>
+<script src="app.js?v=1796244559"></script>
 </body>
 </html>

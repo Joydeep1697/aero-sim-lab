@@ -3,7 +3,7 @@
 const A = window.AeroCore, $ = id => document.getElementById(id), D2R = Math.PI / 180;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let D = A.clone(A.PRESETS.narrowbody), R = null, presetKey = 'narrowbody', committed = A.clone(D);
-const undoStack = [], view = { holo: true, lift: true, flow: true, xray: false, sys: 'all' };
+const undoStack = [], view = { holo: true, lift: true, cp: false, flow: true, xray: false, sys: 'all' };
 A.ensureInt(D); committed = A.clone(D);
 let RI = null, WX = null;
 const stress = { on: false, key: 'monsoon', wx: A.clone(A.WEATHER.monsoon) };
@@ -319,7 +319,7 @@ const P3 = (x, y, z) => [x, z, y];
 
 function loft(sections, colors) { // sections: arrays of [x,y,z] (core coords), equal length, rings closed
   const ns = sections.length, np = sections[0].length, pos = [], col = [], idx = [];
-  sections.forEach((s, i) => s.forEach(p => { pos.push(...P3(...p)); if (colors) col.push(colors[i].r, colors[i].g, colors[i].b); }));
+  sections.forEach((s, i) => s.forEach((p, j) => { pos.push(...P3(...p)); if (colors) { const c = Array.isArray(colors[i]) ? colors[i][j] : colors[i]; col.push(c.r, c.g, c.b); } }));
   for (let i = 0; i < ns - 1; i++) for (let j = 0; j < np; j++) {
     const a = i * np + j, b = i * np + (j + 1) % np, c = (i + 1) * np + j, d = (i + 1) * np + (j + 1) % np;
     idx.push(a, c, b, b, c, d);
@@ -344,6 +344,50 @@ function rampColor(t) {
   for (let i = 1; i < ramp.length; i++) if (t <= ramp[i][0]) { const [a, ca] = ramp[i - 1], [b, cb] = ramp[i], f = (t - a) / (b - a); return new THREE.Color(ca[0] + f * (cb[0] - ca[0]), ca[1] + f * (cb[1] - ca[1]), ca[2] + f * (cb[2] - ca[2])); }
   return new THREE.Color(1, 1, 1);
 }
+/* ---- surface pressure coefficient Cp on the 3D model ----
+ * subsonic: thin-airfoil thickness (source) velocities + flat-plate loading scaled to the
+ *   vortex-lattice section lift, simple sweep theory (normal Mach), Prandtl-Glauert;
+ *   fuselage from slender-body theory (Ward)
+ * supersonic (normal Mach > 1): Ackeret linear theory on local surface slope
+ * hypersonic (Mach >= 4): modified Newtonian, Cp = 1.84 sin^2(inclination) on windward faces */
+const CP_LO = -1.5, CP_HI = 1.0;
+const cpColor = cp => { const t = Math.max(0, Math.min(1, (cp - CP_LO) / (CP_HI - CP_LO))), c = v => Math.max(0, Math.min(1, v)); return new THREE.Color(c(1.5 - Math.abs(4 * t - 3)), c(1.5 - Math.abs(4 * t - 2)), c(1.5 - Math.abs(4 * t - 1))); };
+const THK = (() => {   // u/V for unit thickness/chord NACA 00xx, principal value by staggered source points
+  const N = 400, slope = x => 5 * (0.2969 * 0.5 / Math.sqrt(Math.max(x, 1e-6)) - 0.126 - 0.7032 * x + 0.8529 * x * x - 0.406 * x ** 3), u = [];
+  for (let k = 0; k <= N; k++) { const x = k / N; let s = 0; for (let j = 0; j < N; j++) { const xi = (j + 0.5) / N; s += slope(xi) / N / (x - xi); } u.push(s / Math.PI); }
+  return { u: x => { const f = Math.max(0, Math.min(1, x)) * N, k = Math.min(N - 1, Math.floor(f)); return u[k] + (f - k) * (u[k + 1] - u[k]); }, slope };
+})();
+function cpWing(xc, upper, tc, cl, sweep) {
+  const M = D.mach, cosL = Math.cos(sweep), Mn = M * cosL, x = Math.max(xc, 0.004), sgn = upper ? 1 : -1;
+  if (M >= 4 || Mn > 1.05) {
+    const alpha = M >= 4 ? Math.sqrt(Math.max(cl, 0) / (2 * 1.84)) : cl * Math.sqrt(Mn * Mn - 1) / 4;   // local incidence that gives this section lift
+    const th = tc * THK.slope(x) * (x < 0.999 ? 1 : 0) - sgn * alpha;                                      // surface inclination into the flow
+    if (M >= 4) return th > 0 ? 1.84 * Math.sin(th) ** 2 : -0.02;
+    return Math.max(-1, Math.min(1, 2 * th / Math.sqrt(Mn * Mn - 1)));
+  }
+  const beta = Math.sqrt(Math.max(1 - Mn * Mn, 0.09));
+  const ut = tc * THK.u(x) * cosL, du = cl / cosL / (2 * Math.PI) * Math.sqrt((1 - x) / (x + 0.02));   // leading-edge peak rounded
+  let cp = -2 * (ut + sgn * du) / beta;                                                                 // linearised, Prandtl-Glauert
+  if (xc < 0.02) cp = cp + (1 - cp) * (1 - xc / 0.02) ** 2;                                               // stagnation at the leading edge
+  return Math.max(-3, Math.min(1, cp));
+}
+function cpBody(f) {   // returns Cp at each of the fuselage stations used by buildFuselage
+  const L = f.L, n = 50, xs = [], r = [], out = [];
+  for (let i = 0; i <= n; i++) { xs.push(L * i / n); r.push(A.fusProfile(D, L * i / n).r); }
+  const M = D.mach;
+  for (let i = 0; i <= n; i++) {
+    const i0 = Math.max(1, Math.min(n - 1, i)), h = L / n;
+    const rp = (r[Math.min(n, i + 1)] - r[Math.max(0, i - 1)]) / ((Math.min(n, i + 1) - Math.max(0, i - 1)) * h);
+    if (M >= 4) { const th = Math.atan(rp); out.push(th > 0 ? 1.84 * Math.sin(th) ** 2 : -0.02); continue; }
+    if (M > 1.05) { out.push(Math.max(-1, Math.min(1, 2 * Math.atan(rp) / Math.sqrt(M * M - 1) + rp * rp))); continue; }
+    const S = k => Math.PI * r[k] ** 2, Spp = (S(i0 + 1) - 2 * S(i0) + S(i0 - 1)) / (h * h);
+    const x = Math.max(xs[i], 0.02 * L), lnT = Math.log(Math.max(r[i], 0.01) ** 2 * Math.max(1 - M * M, 0.1) / (4 * x * Math.max(L - x, 0.02 * L)));
+    let cp = -2 * Spp * lnT / (4 * Math.PI) - rp * rp;
+    if (i === 0) cp = 1;
+    out.push(Math.max(-1.2, Math.min(1, cp)));
+  }
+  return out;
+}
 function addMesh(geo, mat, edges = true) {
   const m = new THREE.Mesh(geo, mat); craft.add(m);
   if (edges && view.holo && !view.xray) craft.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), M.edge));
@@ -351,20 +395,29 @@ function addMesh(geo, mat, edges = true) {
 }
 const body = () => view.xray ? M.ghost : view.holo ? M.holo : M.solid;
 
-function buildWing(st, tcFn, camber, mapLift) {
+function buildWing(st, tcFn, camber, mapLift, isMain = true) {
   const b2 = st[st.length - 1].y, af = airfoil(1, 0);
   const etas = []; for (let i = 0; i <= 26; i++) etas.push(b2 * (1 - Math.cos(Math.PI / 2 * i / 26)));
   if (st.length > 2) etas.push(st[1].y); etas.sort((a, b) => a - b);
   const clAt = y => { if (!R) return 0.5; let best = R.load[0]; for (const p of R.load) if (Math.abs(p.y - y) < Math.abs(best.y - y)) best = p; return best.gamma / Math.max(best.c, 1e-3); };
   const clMax = R ? Math.max(...R.load.map(p => p.gamma / Math.max(p.c, 1e-3))) : 1;
+  // absolute section lift: scale the VLM circulation so the wing carries the cruise CL
+  let gInt = 0; if (R) { const ld = R.load.filter(p => p.y > 0).sort((a, b) => a.y - b.y); for (let i = 1; i < ld.length; i++) gInt += 0.5 * (ld[i].gamma + ld[i - 1].gamma) * (ld[i].y - ld[i - 1].y); }
+  const kCl = R && gInt > 0 ? R.CLc * R.S / (2 * gInt) : 0;
+  const nAf = 16, useCp = view.cp && !view.xray;
   for (const s of [1, -1]) {
     const secs = [], cols = [];
     for (const y of etas) {
       const p = A.interp(st, y), tc = tcFn(y / b2), sec = airfoil(tc, camber);
       secs.push(sec.map(([xc, zc]) => [p.x + xc * p.c, s * y, p.z + zc * p.c]));
-      cols.push(rampColor(clAt(s * y) / clMax));
+      if (useCp) {
+        const cl = isMain && R ? kCl * clAt(s * y) : 0, p2 = A.interp(st, Math.min(b2, y + 0.02 * b2)), p1 = A.interp(st, Math.max(0, y - 0.02 * b2));
+        const sw = Math.atan2((p2.x + 0.25 * p2.c) - (p1.x + 0.25 * p1.c), Math.max(p2.y - p1.y, 1e-3));
+        cols.push(sec.map(([xc], j) => cpColor(cpWing(xc, j <= nAf, tc, cl, sw))));
+      } else cols.push(rampColor(clAt(s * y) / clMax));
     }
-    addMesh(loft(secs, mapLift && !view.xray ? cols : null), view.xray ? M.ghostF : mapLift ? (view.holo ? M.holoVF : M.solidV) : (view.holo ? M.holoF : M.solid));
+    const colored = (mapLift || useCp) && !view.xray;
+    addMesh(loft(secs, colored ? cols : null), view.xray ? M.ghostF : colored ? (view.holo ? M.holoVF : M.solidV) : (view.holo ? M.holoF : M.solid));
   }
 }
 function buildFin(x0, y0, z0, height, cr, ct, sweep, tc = 0.1) {
@@ -373,7 +426,9 @@ function buildFin(x0, y0, z0, height, cr, ct, sweep, tc = 0.1) {
     const t = i / 8, h = t * height, c = cr + t * (ct - cr), x = x0 + h * Math.tan(sweep * D2R);
     secs.push(airfoil(tc, 0).map(([xc, zc]) => [x + xc * c, y0 + zc * c, z0 + h]));
   }
-  addMesh(loft(secs), body());
+  const useCp = view.cp && !view.xray;
+  const cols = useCp ? secs.map(() => airfoil(tc, 0).map(([xc], j) => cpColor(cpWing(xc, j <= 16, tc, 0, sweep * D2R)))) : null;
+  addMesh(loft(secs, cols), useCp ? (view.holo ? M.holoVF : M.solidV) : body());
 }
 function buildFuselage(f) {
   const L = f.L, Rr = f.D / 2, secs = [], n = 28, up = D.cls === 'fighter' ? 0 : 0.55 * Rr;
@@ -387,7 +442,8 @@ function buildFuselage(f) {
     const ring = []; for (let j = 0; j < n; j++) { const a = 2 * Math.PI * j / n; ring.push([x, r * Math.cos(a), zc + r * Math.sin(a) * (D.cls === 'fighter' ? 0.85 : 1)]); }
     secs.push(ring);
   }
-  addMesh(loft(secs), body());
+  const useCp = view.cp && !view.xray, cpB = useCp ? cpBody(f) : null;
+  addMesh(loft(secs, useCp ? cpB.map(cpColor) : null), useCp ? (view.holo ? M.holoVF : M.solidV) : body());
   // cockpit glazing and cabin windows (airliners and business jets)
   const ck = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), view.holo ? M.holoDim : M.dark);
   ck.scale.set(f.nose * L * 0.35, Rr * 0.32, Rr * 0.55);
@@ -466,8 +522,8 @@ function rebuild3D() {
   const f = D.fus, w = D.wing, wst = R.wst, b2 = w.span / 2, camber = D.cls === 'fighter' ? 0 : 0.02;
   if (f.on) buildFuselage(f);
   const bwb = D.cls === 'bwb';
-  buildWing(wst, e => bwb ? (e < w.eta_k ? 0.17 + (w.tc - 0.17) * (e / w.eta_k) : w.tc) : w.tc * (1 - 0.2 * e), camber, view.lift);
-  if (D.ht.on && R.hst) buildWing(R.hst, () => 0.1, 0, false);
+  buildWing(wst, e => bwb ? (e < w.eta_k ? 0.17 + (w.tc - 0.17) * (e / w.eta_k) : w.tc) : w.tc * (1 - 0.2 * e), camber, view.lift && !view.cp);
+  if (D.ht.on && R.hst) buildWing(R.hst, () => 0.1, 0, false, false);
   const fz = f.on ? f.D * 0.3 : (bwb ? 0.08 * w.cr : 0);
   if (D.vt.n === 1) buildFin(D.vt.x_le, 0, fz, D.vt.height, D.vt.cr, D.vt.ct, D.vt.sweep);
   if (D.vt.n === 2) for (const s of [1, -1]) buildFin(D.vt.x_le, s * D.vt.y, fz, D.vt.height, D.vt.cr, D.vt.ct, D.vt.sweep);
@@ -887,7 +943,10 @@ $('export').onclick = async () => {
   say(`Exported ${name}: opens in Blender, Fusion 360 or any CAD viewer.`);
 };
 const toggle = (id, key) => { $(id).onclick = () => { view[key] = !view[key]; $(id).setAttribute('aria-pressed', view[key]); rebuild3D(); }; };
-toggle('vHolo', 'holo'); toggle('vLift', 'lift'); toggle('vFlow', 'flow');
+toggle('vHolo', 'holo'); toggle('vFlow', 'flow');
+const syncLegend = () => { $('legend').innerHTML = view.cp ? `pressure Cp ${CP_LO} <i class="cp"></i> +${CP_HI}<br>${D.mach >= 4 ? 'Newtonian (hypersonic)' : D.mach > 1.05 ? 'linear supersonic theory' : 'thin-airfoil + vortex lattice + slender body'}, cruise` : 'local lift <i></i> high<br>airflow streaks are illustrative'; };
+$('vLift').onclick = () => { view.lift = !view.lift; if (view.lift) { view.cp = false; $('vCp').setAttribute('aria-pressed', false); } $('vLift').setAttribute('aria-pressed', view.lift); syncLegend(); rebuild3D(); };
+$('vCp').onclick = () => { view.cp = !view.cp; if (view.cp) { view.lift = false; $('vLift').setAttribute('aria-pressed', false); } $('vCp').setAttribute('aria-pressed', view.cp); syncLegend(); rebuild3D(); };
 $('vTop').onclick = () => frame('top'); $('vSide').onclick = () => frame('side'); $('v3q').onclick = () => frame('3q');
 document.querySelector('.mobileTabs').addEventListener('click', e => { const t = e.target.dataset.t; if (!t) return; $('app').dataset.tab = t; document.querySelectorAll('.mobileTabs .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); });
 $('params').addEventListener('input', onParam); $('params').addEventListener('change', onParam);
@@ -1153,7 +1212,7 @@ function cfdOpen(opts = {}) {
     try {
       CFD.lab = new FlowLab($('cfdCanvas'));
       const small = matchMedia('(max-width: 900px)').matches;
-      const nx = small ? 384 : 512, ny = nx / 2; $('cfdCanvas').width = nx * 2; $('cfdCanvas').height = ny * 2;
+      const nx = small ? 384 : 640, ny = nx / 2; $('cfdCanvas').width = nx * 2; $('cfdCanvas').height = ny * 2;
       CFD.lab.size(nx, ny);
     } catch (e) { $('cfdNote').textContent = 'This device cannot run the GPU solver: ' + e.message; return; }
     $('cfdModes').innerHTML = CFD_MODES.map(([t, m]) => `<button class="chip" data-m="${m}" aria-pressed="${m === CFD.mode}">${t}</button>`).join('');
@@ -1170,7 +1229,7 @@ function cfdSet(k, v) { CFD.lab.set(k, v); cfdSync(); }
 function cfdMode(m) { CFD.mode = m; document.querySelectorAll('#cfdModes .chip').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m)); cfdLegend(); }
 function cfdFromWing() {
   const tc = Math.min(0.2, Math.max(0.04, D.wing.tc)), camber = D.cls === 'fighter' || D.cls === 'hypersonic' ? 0 : D.cls === 'light' || D.cls === 'turboprop' ? 0.02 : 0.02;
-  CFD.lab.set('tc', tc); CFD.lab.set('camber', camber); CFD.lab.set('alpha', 4); CFD.lab.set('re', 20000); CFD.lab.reset(); CFD.polar = []; cfdSync(); cfdPolar();
+  CFD.lab.set('tc', tc); CFD.lab.set('camber', camber); CFD.lab.set('alpha', 4); CFD.lab.set('re', 6000); CFD.lab.reset(); CFD.polar = []; cfdSync(); cfdPolar();
 }
 function cfdSync() {
   const P = CFD.lab.p;
@@ -1208,7 +1267,7 @@ function cfdFigs() {
     .map(([l, v]) => `<div class="fig"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
   cfdCp();
   $('cfdNote').textContent = CFD.sweep ? `Sweep: ${CFD.sweep.label}` : (D.mach > 0.7 ? `Your design cruises at Mach ${D.mach.toFixed(2)}; this tunnel is low-speed (incompressible), so read it as the take-off and landing flow. ` : '') +
-    'Reynolds numbers here are 1,000–50,000 (a real wing flies at millions), so expect lower lift and higher drag than the full-size aircraft, and earlier stall. For publishable numbers use the OpenFOAM export.';
+    'This is a low-Reynolds-number tunnel (500–20,000; a real wing flies at millions): thick boundary layers mean less lift and more drag than the full-size wing, the way a small model behaves. Use it to see stall, separation, vortex shedding and pressure; for numbers you would publish use the OpenFOAM export.';
 }
 function cfdCp() {
   const s = $('cfdCp'), W = s.clientWidth || 300, H = s.clientHeight || 170, pts = CFD.lab.cp; if (!pts.length) { s.innerHTML = ''; return; }

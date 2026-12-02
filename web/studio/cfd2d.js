@@ -12,8 +12,9 @@
  * from a formula. Surface pressure Cp is read from the density next to the wall
  * (p = rho / 3 in lattice units).
  *
- * Limits: incompressible (lattice Mach about 0.17), two-dimensional, Reynolds number
- * up to ~5e4 on this grid (real wings fly at 1e6 to 1e8). Use it to see separation,
+ * Limits: incompressible (lattice Mach about 0.17), two-dimensional, and the wall
+ * boundary layer is only a few cells thick, so the flow behaves like a low Reynolds
+ * number (1e3 to 2e4); real wings fly at 1e6 to 1e8 and keep more lift. Use it to see separation,
  * stall, vortex shedding and pressure distributions; use the OpenFOAM pipeline for
  * numbers you would publish.
  */
@@ -88,7 +89,7 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec3 m = macro2(p);
   vec2 src = (gl_FragCoord.xy - m.yz * 1.0) / vec2(N);
-  float d = texture(D, src).r * 0.9995;
+  float d = texture(D, src).r * 0.99995;
   if (p.x < 3) { float y = float(p.y) / float(N.y) * lanes; d = step(abs(fract(y) - 0.5), 0.09); }
   if (solid(p)) d = 0.;
   o = vec4(d, 0., 0., 1.);
@@ -115,7 +116,7 @@ void main() {
     col = v > 0. ? mix(vec3(0.04, 0.07, 0.12), vec3(1., 0.25, 0.2), v) : mix(vec3(0.04, 0.07, 0.12), vec3(0.2, 0.55, 1.), -v);
   }
   else if (mode == 2) { float cp = (m.x - 1.) / 3. / (0.5 * u0 * u0); col = rainbow(0.5 + cp / 3.); }
-  else { float d = texture(D, (vec2(p) + 0.5) / vec2(N)).r; col = mix(vec3(0.03, 0.06, 0.11), vec3(0.75, 0.95, 1.), d) + 0.25 * rainbow(length(m.yz) / u0 / 1.8) * (1. - d); }
+  else { float d = texture(D, (vec2(p) + 0.5) / vec2(N)).r; col = mix(vec3(0.02, 0.04, 0.08) + 0.12 * rainbow(length(m.yz) / u0 / 1.8), vec3(0.8, 0.96, 1.), d); }
   o = vec4(col, 1.);
 }`;
 
@@ -171,7 +172,7 @@ class FlowLab {
   }
   geometry() {
     const [nx, ny] = this.N, gl = this.gl, P = this.p;
-    const c = Math.round(nx * 0.19), x0 = Math.round(nx * 0.24), y0 = ny / 2, a = P.alpha * Math.PI / 180;
+    const c = Math.round(nx * (this.cfrac || 0.16)), x0 = Math.round(nx * (this.xfrac || 0.27)), y0 = ny / 2, a = P.alpha * Math.PI / 180;
     const { yt, yc } = naca(P.tc, P.camber);
     const mask = new Uint8Array(nx * ny), ca = Math.cos(a), sa = Math.sin(a);
     // airfoil rotated nose-up about the quarter chord: transform each cell centre into the airfoil frame
