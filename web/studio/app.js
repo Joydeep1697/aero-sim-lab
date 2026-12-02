@@ -3,7 +3,11 @@
 const A = window.AeroCore, $ = id => document.getElementById(id), D2R = Math.PI / 180;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let D = A.clone(A.PRESETS.narrowbody), R = null, presetKey = 'narrowbody', committed = A.clone(D);
-const undoStack = [], view = { holo: true, lift: true, flow: true };
+const undoStack = [], view = { holo: true, lift: true, flow: true, xray: false, sys: 'all' };
+A.ensureInt(D); committed = A.clone(D);
+let RI = null, WX = null;
+const stress = { on: false, key: 'monsoon', wx: A.clone(A.WEATHER.monsoon) };
+const MATS = Object.entries(A.MATERIALS).map(([k, v]) => [k, v.label]);
 
 /* ================= parameter panel ================= */
 const isJet = () => A.CLASS[D.cls].jet;
@@ -22,6 +26,12 @@ const GROUPS = [
     ['vt.n', 'Fins', 'select', [[0, 'None'], [1, 'One'], [2, 'Twin']]], ['vt.height', 'Fin height', 'm', 1], ['vt.cr', 'Fin root chord', 'm', 2], ['vt.ct', 'Fin tip chord', 'm', 2], ['vt.sweep', 'Fin sweep', '°', 1], ['vt.x_le', 'Fin position', 'm', 1], ['vt.y', 'Twin-fin spacing', 'm', 1]]],
   ['Engines', [['eng.n', 'Number of engines', 'select', [[0, '0'], [1, '1'], [2, '2'], [3, '3'], [4, '4']]], ['eng.type', 'Engine type', 'select', [['turbofan', 'Turbofan'], ['turboprop', 'Turboprop'], ['piston', 'Piston + propeller'], ['internal', 'Buried jets (fighter)']]],
     ['eng.mount', 'Engine position', 'select', [['wing', 'Under / on the wing'], ['aft', 'Rear fuselage'], ['top', 'On top, rear'], ['nose', 'Nose'], ['internal', 'Inside fuselage']]]]],
+  ['Structure', [['int.mat_wing', 'Wing material', 'select', MATS], ['int.mat_fus', 'Fuselage material', 'select', MATS], ['int.spar_f', 'Front spar (share of chord)', '', 2], ['int.spar_r', 'Rear spar (share of chord)', '', 2],
+    ['int.rib_pitch', 'Rib spacing', 'm', 2], ['int.frame_pitch', 'Fuselage frame spacing', 'm', 2], ['int.stringer_pitch', 'Stringer spacing', 'm', 2]]],
+  ['Cabin', [['int.seat_pitch', 'Economy seat pitch', 'm', 2], ['int.premium_rows', 'Business-class rows', '', 0]]],
+  ['Fuel system', [['int.tank_span', 'Wing tanks reach (share of semi-span)', '', 2], ['int.centre_tank', 'Centre wing tank', 'bool'], ['int.aux_tank', 'Auxiliary fuselage tank', 'm³', 1]]],
+  ['Landing gear', [['int.gear_h', 'Gear height below the belly', 'm', 2], ['int.tipback', 'Tip-back angle', '°', 1]]],
+  ['Engine core', [['int.bpr', 'Bypass ratio (turbofan)', '', 1], ['int.opr', 'Overall pressure ratio', '', 0]]],
 ];
 const LIM = Object.assign({}, A.LIMITS, { tw: [0.03, 1.3, 0.005] });
 function buildParams() {
@@ -39,7 +49,8 @@ function syncParams() {
     const el = $('p_' + p.replace('.', '_')), v = A.get(D, p);
     if (unit === 'bool') el.checked = !!v;
     else if (unit === 'select') el.value = String(v);
-    else { el.value = v; $(el.id + '_o').textContent = (+v).toFixed(dec) + (unit ? ' ' + unit : ''); }
+    else if (v == null) { el.disabled = true; $(el.id + '_o').textContent = 'n/a'; }
+    else { el.disabled = false; el.value = v; $(el.id + '_o').textContent = (+v).toFixed(dec) + (unit ? ' ' + unit : ''); }
     if (typeof label === 'function') document.querySelector(`[data-lab="${p}"]`).textContent = label();
   }
 }
@@ -51,6 +62,7 @@ function onParam(e) {
   if (p === 'cls') { const C = A.CLASS[v]; if (!C.jet && D.tw > 0.3) D.tw = 0.1; if (C.jet && D.tw < 0.2) D.tw = 0.3; }
   if (p === 'eng.type' && v === 'internal') D.eng.mount = 'internal';
   if (p === 'eng.type' && v === 'piston') D.eng.mount = 'nose';
+  if (p === 'cls' || p === 'eng.type') A.ensureInt(D);
   if (e.type === 'change') commit();
   schedule();
 }
@@ -62,7 +74,8 @@ function schedule() { if (pending) return; pending = true; requestAnimationFrame
 /* ================= analysis panels ================= */
 const t1 = (v, d = 1) => (v / 1000).toFixed(d) + ' t';
 function run() {
-  R = A.analyse(D); syncParams(); renderAnalysis(); rebuild3D();
+  A.ensureInt(D); R = A.analyse(D); RI = A.internals(D, R); WX = A.weather(D, R, RI, stress.wx);
+  syncParams(); renderAnalysis(); rebuild3D();
 }
 function renderAnalysis() {
   const C = A.CLASS[D.cls];
@@ -89,14 +102,14 @@ function renderAnalysis() {
     ['Fuel per seat', D.pax > 1 ? R.perSeat.toFixed(2) + ' L/100 km' : '—'], [C.jet ? 'Thrust per engine' : 'Power per engine', eng], ['Wing loading', (R.WS).toFixed(0) + ' kg/m²'],
   ];
   $('figs').innerHTML = figs.map(([l, v]) => `<div class="fig"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
-  $('checks').innerHTML = R.checks.map(c => `<li class="${c.state}"><i></i><span>${esc(c.label)}</span><em>${esc(c.val)}</em></li>`).join('');
+  $('checks').innerHTML = R.checks.concat(RI.checks).map(c => `<li class="${c.state}"><i></i><span>${esc(c.label)}</span><em>${esc(c.val)}</em></li>`).join('');
   // drag bars
   const dragItems = R.comps.map(c => [c.name, c.cf * c.ff * c.Q * c.Swet / R.S * 1.06 * 1e4]).concat([['Induced (lift)', R.k * R.CLc * R.CLc * 1e4], ['Wave (compressibility)', R.CDw * 1e4]]).filter(x => x[1] > 0.5);
   const dmax = Math.max(...dragItems.map(x => x[1]));
   $('dragBars').innerHTML = dragItems.map(([n, v]) => `<div><span>${esc(n)}</span><u style="width:${(v / dmax * 100).toFixed(1)}%"></u><b>${v.toFixed(0)} ct</b></div>`).join('');
   const wmax = Math.max(...R.groups.map(g => g.m));
   $('wtBars').innerHTML = R.groups.map(g => `<div><span>${esc(g.name)}</span><u style="width:${(g.m / wmax * 100).toFixed(1)}%;background:${g.name === 'Fuel' ? '#ffc04d' : g.name === 'Payload' ? '#3ddc97' : 'var(--holo)'}"></u><b>${t1(g.m)}</b></div>`).join('');
-  drawSpan(); renderGauges();
+  drawSpan(); renderGauges(); renderInside(); renderStress();
   document.querySelectorAll('#presets .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === presetKey));
 }
 function drawSpan() {
@@ -113,9 +126,87 @@ function drawSpan() {
     + `<text x="${m.l}" y="${H - 5}">left tip</text><text x="${W - m.r}" y="${H - 5}" text-anchor="end">right tip</text><text x="${W / 2}" y="${H - 5}" text-anchor="middle">span efficiency e = ${R.e.toFixed(2)}</text>`;
 }
 
+/* ================= inside + stress panels ================= */
+const SUBS = [['all', 'Everything'], ['structure', 'Structure'], ['cabin', 'Cabin'], ['fuel', 'Fuel'], ['gear', 'Landing gear'], ['engine', 'Engine core']];
+function setSys(k) { view.sys = k; if (!view.xray) { view.xray = true; $('vXray').setAttribute('aria-pressed', true); } renderInside(); syncXray(); rebuild3D(); focusSys(k); }
+function focusSys(k) {
+  const f = D.fus, g = RI.gear, L = f.on ? f.L : R.wst[0].c;
+  let p = null, dist = sizeRef * 1.1, dir = [-0.9, 0.55, 0.85];
+  if (k === 'engine' && anchors.engine) { p = anchors.engine; dist = Math.max(6, (R.nacelle ? R.nacelle.ln : 4) * 2.6); dir = [-0.6, 0.35, 1]; }
+  else if (k === 'gear') { p = [g.xm - 1, g.ym * 0.6, g.zg + 1]; dist = Math.max(8, (g.zBot - g.zg) * 6 + 6); dir = [-0.7, 0.18, 1]; }
+  else if (k === 'cabin') { p = f.on ? [L * 0.45, 0, 0] : [R.wst[0].x + 0.4 * R.wst[0].c, 0, 0]; dist = L * 0.75; dir = [-0.35, 1, 0.55]; }
+  else if (k === 'fuel' || k === 'structure') { p = [R.xmacLE + 0.4 * R.cbar, D.wing.span * 0.2, R.wst[0].z]; dist = D.wing.span * 0.85; dir = [-0.5, 0.9, 0.6]; }
+  if (!p) { frame('3q'); return; }
+  tmpV.set(...P3(...p)); craft.localToWorld(tmpV);
+  const d = new THREE.Vector3(...dir).normalize().multiplyScalar(dist);
+  controls.target.copy(tmpV); camera.position.copy(tmpV).add(d); controls.update();
+}
+function syncXray() {
+  $('sysbar').hidden = !view.xray;
+  const chips = SUBS.map(([k, l]) => `<button class="chip" data-sys="${k}" aria-pressed="${view.sys === k}">${l}</button>`).join('');
+  $('sysbar').innerHTML = chips; $('subTabs').innerHTML = chips;
+}
+function renderInside() {
+  const S = RI.struct, F = RI.fus, C = RI.cabin, Fu = RI.fuel, Gr = RI.gear, E = RI.engine, k = view.sys;
+  const mm = v => (v * 1000).toFixed(1) + ' mm', items = [];
+  if (k === 'all' || k === 'structure') items.push(['Root bending moment', (S.rootM / 1e6).toFixed(1) + ' MN·m'], ['Root skin + spar caps', mm(S.tRoot)], ['Wing box material', t1(S.wingStruct)], ['Ribs per aircraft', S.ribs],
+    ['Tip deflection at 1 g', S.tipDefl.toFixed(2) + ' m'], ['Design load', `${S.nLim} g limit · ${S.nUlt.toFixed(2)} g ultimate`], ...(D.fus.on ? [['Fuselage skin (pressure)', mm(F.tFus)], ['Frames / stringers', `${F.frames} / ${F.stringers}`]] : []));
+  if ((k === 'all' || k === 'cabin') && C.kind === 'tube') items.push(['Seats abreast', `${C.abreast} · ${C.aisles} aisle${C.aisles === 1 ? '' : 's'}`], ['Rows', `${C.premRows ? C.premRows + ' business + ' : ''}${C.econRows} economy`],
+    ['Cabin length used', `${C.need.toFixed(1)} of ${C.avail.toFixed(1)} m`], ['Exit pairs', C.exitPairs], ...(C.cargo != null ? [['Cargo holds', C.cargo.toFixed(0) + ' m³']] : []), ['Lavatories · galleys', `${C.lavs} · ${C.galleys}`]);
+  if ((k === 'all' || k === 'cabin') && C.kind === 'bwb') items.push(['Seats placed in centre-body', `${C.placed} of ${D.pax}`]);
+  if (k === 'all' || k === 'fuel') items.push(['Fuel capacity', t1(Fu.cap)], ['Mission fuel', t1(Fu.need)], ['Wing tanks', (Fu.Vw).toFixed(1) + ' m³'], ['Centre + aux tanks', (Fu.Vc + Fu.Vaux).toFixed(1) + ' m³']);
+  if (k === 'all' || k === 'gear') items.push(['Main wheels', `${Gr.wheels} on ${Gr.struts} legs`], ['Nose-wheel load', (Gr.noseShare * 100).toFixed(0) + ' %'], ['Tail-strike angle', Gr.strike.toFixed(1) + '°'], ...(Gr.engClear != null ? [['Engine ground clearance', Gr.engClear.toFixed(2) + ' m']] : []));
+  if ((k === 'all' || k === 'engine') && E.bpr != null) items.push(['Bypass ratio', E.bpr.toFixed(1)], ['Pressure ratio', E.opr.toFixed(0)], ['Cruise fuel burn (TSFC)', E.sfc.toFixed(3) + ' /h'], ['Fan diameter', E.fanD.toFixed(2) + ' m'],
+    ['Stages: LPC · HPC · HPT · LPT', `${E.stages.lpc} · ${E.stages.hpc} · ${E.stages.hpt} · ${E.stages.lpt}`]);
+  if ((k === 'engine') && E.bpr == null) items.push(['Engine', D.eng.type], ['Cruise fuel burn', E.sfc.toFixed(3) + ' /h']);
+  $('insideFigs').innerHTML = items.map(([l, v]) => `<div class="fig"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  drawSeatMap();
+  syncXray();
+}
+function drawSeatMap() {
+  const s = $('seatSvg'), wrap = $('seatWrap'), C = RI.cabin;
+  const show = (view.sys === 'all' || view.sys === 'cabin') && C.seats && C.seats.length;
+  wrap.style.display = show ? '' : 'none'; if (!show) return;
+  const W = s.clientWidth || 300, H = s.clientHeight || 170, seats = C.seats;
+  const xs = seats.map(p => p.x), ys = seats.map(p => p.y), x0 = Math.min(...xs) - 1.5, x1 = Math.max(...xs) + 1.5, yh = Math.max(...ys.map(Math.abs)) + 0.6;
+  const sx = Math.min((W - 12) / (x1 - x0), (H - 20) / (2 * yh) * 1.0), ox = (W - (x1 - x0) * sx) / 2, oy = H / 2;
+  const X = x => ox + (x - x0) * sx, Y = y => oy + y * sx;
+  let g = `<rect x="${X(x0)}" y="${Y(-yh)}" width="${(x1 - x0) * sx}" height="${2 * yh * sx}" rx="${yh * sx}" fill="rgba(90,215,255,.06)" stroke="rgba(90,215,255,.45)"/>`;
+  g += seats.map(p => `<rect class="${p.prem ? 'p' : 's'}" x="${X(p.x) - 0.2 * sx}" y="${Y(p.y) - 0.2 * sx}" width="${0.4 * sx}" height="${0.4 * sx}" rx="1"/>`).join('');
+  if (C.exits) g += C.exits.map(x => `<rect x="${X(x) - 0.5 * sx}" y="${Y(-yh) - 3}" width="${sx}" height="4" fill="#ff7a59"/><rect x="${X(x) - 0.5 * sx}" y="${Y(yh) - 1}" width="${sx}" height="4" fill="#ff7a59"/>`).join('');
+  g += `<text x="6" y="${H - 4}">nose ←</text><text x="${W - 6}" y="${H - 4}" text-anchor="end">${seats.length} seats · exits in orange</text>`;
+  s.innerHTML = g;
+}
+const WXCTL = [['elev', 'Airport elevation', 'm', 0, 0, 4500, 10], ['dT', 'Temperature vs standard', '°C', 0, -45, 45, 1], ['wind', 'Cruise wind (− headwind / + tailwind)', 'm/s', 0, -90, 60, 1],
+  ['xwind', 'Crosswind at landing', 'm/s', 1, 0, 30, 0.5], ['gust', 'Gust velocity', 'm/s', 1, 0, 26, 0.1], ['rwy', 'Runway length', 'm', 0, 800, 4500, 50]];
+function buildStressCtl() {
+  $('wxChips').innerHTML = Object.entries(A.WEATHER).map(([k, w]) => `<button class="chip" data-wx="${k}">${esc(w.name)}</button>`).join('') + `<button class="chip primary" id="wxGo">Run test</button>`;
+  $('wxCtl').innerHTML = WXCTL.map(([k, l, u, dec, lo, hi, st]) => `<div class="row"><label for="wx_${k}">${l}</label><output id="wx_${k}_o"></output><input type="range" id="wx_${k}" data-wx-k="${k}" min="${lo}" max="${hi}" step="${st}"></div>`).join('')
+    + `<div class="row"><label for="wx_runway">Runway surface</label><select id="wx_runway" data-wx-k="runway"><option value="dry">Dry</option><option value="wet">Wet</option><option value="snow">Snow / slush</option></select></div>`
+    + `<div class="row"><label for="wx_icing">Ice on the wings</label><input type="checkbox" id="wx_icing" data-wx-k="icing"></div>`;
+}
+function renderStress() {
+  const wx = stress.wx;
+  for (const [k, , u, dec] of WXCTL) { const el = $('wx_' + k); if (!el) continue; el.value = wx[k]; let t = (+wx[k]).toFixed(dec) + ' ' + u;
+    if (k === 'dT') t = `${(A.isa(wx.elev).T + wx.dT - 273.15).toFixed(0)} °C (ISA${wx.dT >= 0 ? '+' : ''}${wx.dT})`; if (k === 'wind') t = wx.wind < 0 ? `${-wx.wind} m/s head` : wx.wind > 0 ? `${wx.wind} m/s tail` : 'calm'; $('wx_' + k + '_o').textContent = t; }
+  $('wx_runway').value = wx.runway; $('wx_icing').checked = !!wx.icing;
+  document.querySelectorAll('#wxChips [data-wx]').forEach(b => b.setAttribute('aria-pressed', b.dataset.wx === stress.key));
+  $('wxGo').textContent = stress.on ? 'Stop test' : 'Run test';
+  $('wxFigs').innerHTML = [['Peak gust load', WX.nGust.toFixed(2) + ' g'], ['Strength margin', (WX.margin * 100).toFixed(0) + ' %'], ['Take-off distance', Math.round(WX.tofl) + ' m'], ['Landing distance', Math.round(WX.lfl) + ' m'],
+    ['Max take-off weight here', t1(WX.wAllow)], ['Crosswind limit', (WX.xlim * 1.944).toFixed(0) + ' kt']].map(([l, v]) => `<div class="fig"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  $('wxRes').innerHTML = WX.res.map(c => `<li class="${c.state}"><i></i><span>${esc(c.label)}</span><em>${esc(c.val)}</em></li>`).join('');
+  $('livegBox').hidden = !stress.on; $('wxName').textContent = stress.on ? `${wx.name || 'Custom weather'} · wing flex true scale` : '';
+  $('vStress').setAttribute('aria-pressed', stress.on);
+}
+function setStress(on, key) {
+  if (key && A.WEATHER[key]) { stress.key = key; stress.wx = A.clone(A.WEATHER[key]); }
+  if (on != null) stress.on = on;
+  WX = A.weather(D, R, RI, stress.wx); renderStress(); buildWeatherFx();
+}
+
 /* ================= 3D ================= */
 const view3d = $('view');
-const U = { time: { value: 0 }, sweep: { value: -1e4 }, sweepW: { value: 1 }, lines: { value: 1 } };
+const U = { time: { value: 0 }, sweep: { value: -1e4 }, sweepW: { value: 1 }, lines: { value: 1 }, flex: { value: 0 }, b2: { value: 10 } };
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setClearColor(0x060d18);
@@ -169,14 +260,18 @@ let craft = new THREE.Group(); scene.add(craft);
 const props = [];
 let flow = null, flowData = null, sizeRef = 40, centre = new THREE.Vector3();
 
-const HV = `varying vec3 vN; varying vec3 vV; varying vec3 vW; varying vec3 vC;
+const HV = `varying vec3 vN; varying vec3 vV; varying vec3 vW; varying vec3 vC; uniform float uFlex; uniform float uB2;
 void main(){
+  vec3 p = position;
+#ifdef FLEX
+  float sp = clamp(abs(p.z) / uB2, 0.0, 1.0); p.y += uFlex * sp * sp;
+#endif
 #ifdef USE_COLOR
   vC = color;
 #else
   vC = vec3(1.0);
 #endif
-  vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz;
+  vec4 wp = modelMatrix * vec4(p, 1.0); vW = wp.xyz;
   vec4 mv = viewMatrix * wp; vV = -mv.xyz; vN = normalize(normalMatrix * normal);
   gl_Position = projectionMatrix * mv; }`;
 const HF = `uniform vec3 uColor; uniform float uTime; uniform float uSweep; uniform float uSweepW; uniform float uLines; uniform float uGain;
@@ -190,12 +285,20 @@ void main(){
   vec3 col = base * (0.12 + 0.95 * fr) * scan + vec3(0.65, 0.95, 1.0) * band * 0.6;
   float a = clamp(0.10 + 0.8 * fr + band * 0.45, 0.0, 1.0) * uGain;
   gl_FragColor = vec4(col * 1.5, a); }`;
-function holoMat(vcol, color = 0x5ad7ff, gain = 1) {
-  return new THREE.ShaderMaterial({ uniforms: { uColor: { value: new THREE.Color(color) }, uTime: U.time, uSweep: U.sweep, uSweepW: U.sweepW, uLines: U.lines, uGain: { value: gain } },
-    vertexShader: HV, fragmentShader: HF, vertexColors: vcol, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+function holoMat(vcol, color = 0x5ad7ff, gain = 1, flex = false) {
+  return new THREE.ShaderMaterial({ uniforms: { uColor: { value: new THREE.Color(color) }, uTime: U.time, uSweep: U.sweep, uSweepW: U.sweepW, uLines: U.lines, uGain: { value: gain }, uFlex: U.flex, uB2: U.b2 },
+    defines: flex ? { FLEX: '' } : {}, vertexShader: HV, fragmentShader: HF, vertexColors: vcol, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
 }
 const M = {
   holo: holoMat(false), holoV: holoMat(true, 0xffffff, 1.1), holoDim: holoMat(false, 0x5ad7ff, 0.6),
+  holoF: holoMat(false, 0x5ad7ff, 1, true), holoVF: holoMat(true, 0xffffff, 1.1, true), ghost: holoMat(false, 0x5ad7ff, 0.22), ghostF: holoMat(false, 0x5ad7ff, 0.22, true),
+  spar: holoMat(true, 0xffffff, 1.3, true), rib: holoMat(false, 0x9feeff, 0.9, true), tank: holoMat(false, 0xffa62b, 1.1, true), tankC: holoMat(false, 0xffa62b, 1.1),
+  floor: holoMat(false, 0x5ad7ff, 0.5), cargo: holoMat(false, 0x3ddc97, 0.8), sys: holoMat(false, 0xffd24d, 1.0), exit: new THREE.MeshBasicMaterial({ color: 0xff7a59, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
+  gear: holoMat(false, 0x9feeff, 1.1), gearS: new THREE.MeshStandardMaterial({ color: 0x3a4655, metalness: 0.6, roughness: 0.35 }), tyre: new THREE.MeshStandardMaterial({ color: 0x111418, roughness: 0.9 }),
+  tyreH: new THREE.MeshBasicMaterial({ color: 0x0b1724 }),
+  fan: new THREE.MeshBasicMaterial({ color: 0x5ad7ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+  frame: new THREE.LineBasicMaterial({ color: 0x5ad7ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }),
+  hot: holoMat(false, 0xff6a2b, 1.4), core: holoMat(false, 0xbfe9ff, 1.2), blade: new THREE.MeshBasicMaterial({ color: 0x9feeff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
   solid: new THREE.MeshStandardMaterial({ color: 0xe3e9f0, metalness: 0.3, roughness: 0.45, side: THREE.DoubleSide }),
   solidV: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.2, roughness: 0.5, side: THREE.DoubleSide }),
   dark: new THREE.MeshStandardMaterial({ color: 0x0d1724, metalness: 0.4, roughness: 0.4, side: THREE.DoubleSide }),
@@ -237,10 +340,10 @@ function rampColor(t) {
 }
 function addMesh(geo, mat, edges = true) {
   const m = new THREE.Mesh(geo, mat); craft.add(m);
-  if (edges && view.holo) craft.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), M.edge));
+  if (edges && view.holo && !view.xray) craft.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), M.edge));
   return m;
 }
-const body = () => view.holo ? M.holo : M.solid;
+const body = () => view.xray ? M.ghost : view.holo ? M.holo : M.solid;
 
 function buildWing(st, tcFn, camber, mapLift) {
   const b2 = st[st.length - 1].y, af = airfoil(1, 0);
@@ -255,7 +358,7 @@ function buildWing(st, tcFn, camber, mapLift) {
       secs.push(sec.map(([xc, zc]) => [p.x + xc * p.c, s * y, p.z + zc * p.c]));
       cols.push(rampColor(clAt(s * y) / clMax));
     }
-    addMesh(loft(secs, mapLift ? cols : null), mapLift ? (view.holo ? M.holoV : M.solidV) : body());
+    addMesh(loft(secs, mapLift && !view.xray ? cols : null), view.xray ? M.ghostF : mapLift ? (view.holo ? M.holoVF : M.solidV) : (view.holo ? M.holoF : M.solid));
   }
 }
 function buildFin(x0, y0, z0, height, cr, ct, sweep, tc = 0.1) {
@@ -304,6 +407,7 @@ function nacelle(x, y, z, dn, ln, kind) {
   anchors.engine = anchors.engine || [x + 0.3 * ln, y, z];
   if (kind === 'fan') { const fan = new THREE.Mesh(new THREE.CircleGeometry(rr * 0.82, 24), view.holo ? M.holoDim : M.dark); fan.position.set(...P3(x + 0.12 * ln, y, z)); fan.rotation.y = Math.PI / 2; craft.add(fan); }
   if (kind === 'prop') propeller(x - 0.08 * ln, y, z, rr * 3.4, D.cls === 'light' ? 2 : 6);
+  if (kind === 'fan' && view.xray && (view.sys === 'all' || view.sys === 'engine')) cutaway(x, y, z, dn, ln);
 }
 function propeller(x, y, z, diam, blades) {
   const g = new THREE.Group();
@@ -347,7 +451,7 @@ function rebuild3D() {
     if (D.eng.mount === 'wing') {
       const ys = n === 1 ? [0] : n === 2 ? [0.34] : n === 3 ? [0.34] : [0.3, 0.6];
       for (const e of ys) for (const s of (e === 0 ? [1] : [1, -1])) {
-        const y = e * b2, p = A.interp(wst, y), zlow = p.z - (kind === 'fan' ? 0.75 * dn : (w.z > 0 ? 0.15 * dn : 0.1 * dn));
+        const y = e * b2, p = A.interp(wst, y), zlow = p.z - (kind === 'fan' ? 0.55 * dn : (w.z > 0 ? 0.15 * dn : 0.1 * dn));
         const x = kind === 'fan' ? p.x - 0.55 * ln : p.x - 0.3 * ln;
         nacelle(x, s * y, zlow, dn, ln, kind);
         if (kind === 'fan') pylon(x + 0.35 * ln, s * y, zlow + dn * 0.4, p.z, ln * 0.7);
@@ -377,6 +481,8 @@ function rebuild3D() {
     craft.add(new THREE.LineSegments(lineGeo([[0, 0, zl], [f.L, 0, zl], [0, 0, zl - tk], [0, 0, zl + tk], [f.L, 0, zl - tk], [f.L, 0, zl + tk]]), M.dimLine));
     anchors.dimLen = [f.L / 2, 0, zl];
   }
+  drawGear();
+  if (view.xray) drawInternals();
   // CG and neutral point
   const zc = f.on ? 0 : wst[0].z, rr = Math.max(0.25, (f.on ? f.L : wst[0].c) * 0.012);
   const cg = new THREE.Mesh(new THREE.SphereGeometry(rr, 16, 12), M.cg); cg.position.set(...P3(R.xcg, 0, zc + rr * 2)); craft.add(cg);
@@ -386,11 +492,11 @@ function rebuild3D() {
   const box = new THREE.Box3().setFromObject(craft), size = box.getSize(new THREE.Vector3());
   box.getCenter(centre);
   const s = Math.max(size.x, size.z);
-  craft.position.set(-centre.x, -box.min.y + s * 0.26, -centre.z);
+  craft.position.set(-centre.x, -box.min.y, -centre.z);
   if (Math.abs(s - sizeRef) / sizeRef > 0.25 || !rebuild3D.init) { sizeRef = s; frame('3q'); rebuild3D.init = true; }
   grid.scale.setScalar(Math.max(s / 60, 0.2)); grid2.scale.copy(grid.scale);
-  const hover = craft.position.y + (f.on ? 0 : wst[0].z);
-  pad.scale.set(s * 0.42, 1, s * 0.42); padA.scale.setScalar(1); beam.scale.set(1, hover, 1); beam.position.y = hover / 2;
+  const hover = size.y * 1.15;
+  pad.scale.set(s * 0.42, 1, s * 0.42); padA.scale.setScalar(1); beam.scale.set(1, hover, 1); beam.position.y = hover / 2; U.b2.value = b2;
   dust.material.size = s * 0.004; pad.userData = { hover };
   U.lines.value = 55 / s; U.sweepW.value = s * 0.02;
   craft.userData.box = new THREE.Box3().setFromObject(craft);
@@ -398,7 +504,191 @@ function rebuild3D() {
   bloom && (bloom.strength = view.holo ? 1.05 : 0.3);
   scene.fog.near = s * 2.5; scene.fog.far = s * 9;
   buildFlow(s, size);
+  if (stress.on && !fx.group.children.length) buildWeatherFx();
 }
+/* ================= inside the aircraft (X-ray) ================= */
+const showSys = k => view.sys === 'all' || view.sys === k;
+function afAt(frac, tc, camber) { // normalized airfoil upper/lower z at chord fraction
+  const x = frac, yt = 5 * tc * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
+  const yc = camber ? (x < 0.4 ? camber / 0.16 * (0.8 * x - x * x) : camber / 0.36 * (0.2 + 0.8 * x - x * x)) : 0;
+  return { up: yc + yt, lo: yc - yt };
+}
+const wingTc = y => { const w = D.wing, b2 = w.span / 2; return w.tc * (1 + 0.25 * (1 - y / b2)) * (D.cls === 'bwb' && y < w.eta_k * b2 ? 1.4 : 1); };
+function triGeo(pos, col) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g; }
+function pushQuad(arr, a, b, c, d) { arr.push(...P3(...a), ...P3(...b), ...P3(...c), ...P3(...b), ...P3(...d), ...P3(...c)); }
+function lineGeo(segs) { const a = []; segs.forEach(p => a.push(...P3(...p))); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); return g; }
+function box(x0, x1, y0, y1, z0, z1, mat) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(z1 - z0), Math.abs(y1 - y0)), mat);
+  m.position.set(...P3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)); craft.add(m); return m;
+}
+function drawInternals() {
+  const I = D.int, w = D.wing, f = D.fus, wst = R.wst, b2 = w.span / 2, cam = D.cls === 'fighter' ? 0 : 0.02, ysob = f.on ? f.D / 2 : 0;
+  const S = RI.struct, tMax = Math.max(...S.stations.map(s => s.t));
+  /* ---- wing structure: spars coloured by required skin thickness, ribs ---- */
+  if (showSys('structure')) {
+    const fr = D.cls === 'bwb' ? [I.spar_f, 0.4, I.spar_r] : [I.spar_f, I.spar_r];
+    for (const sd of [1, -1]) {
+      const pos = [], col = [];
+      for (const fx of fr) for (let i = 0; i < 28; i++) {
+        const ya = ysob + (b2 - ysob) * i / 28, yb = ysob + (b2 - ysob) * (i + 1) / 28, A0 = A.interp(wst, ya), B0 = A.interp(wst, yb);
+        const aa = afAt(fx, wingTc(ya), cam), bb = afAt(fx, wingTc(yb), cam);
+        const pa = [A0.x + fx * A0.c, sd * ya], pb = [B0.x + fx * B0.c, sd * yb];
+        pushQuad(pos, [...pa, A0.z + aa.up * A0.c], [...pb, B0.z + bb.up * B0.c], [...pa, A0.z + aa.lo * A0.c], [...pb, B0.z + bb.lo * B0.c]);
+        const ta = S.stations[Math.min(40, Math.round(i / 28 * 40))].t / tMax, tb = S.stations[Math.min(40, Math.round((i + 1) / 28 * 40))].t / tMax;
+        const ca = rampColor(ta), cb = rampColor(tb);
+        [ca, cb, ca, cb, cb, ca].forEach(c => col.push(c.r, c.g, c.b));
+      }
+      craft.add(new THREE.Mesh(triGeo(pos, col), M.spar));
+      const rp = [];
+      for (let y = ysob + I.rib_pitch, n = 0; y < b2 && n < 90; y += I.rib_pitch, n++) {
+        const st = A.interp(wst, y), tc = wingTc(y);
+        for (let k = 0; k < 8; k++) {
+          const f0 = I.spar_f + (I.spar_r - I.spar_f) * k / 8, f1 = I.spar_f + (I.spar_r - I.spar_f) * (k + 1) / 8, a0 = afAt(f0, tc, cam), a1 = afAt(f1, tc, cam);
+          pushQuad(rp, [st.x + f0 * st.c, sd * y, st.z + a0.up * st.c], [st.x + f1 * st.c, sd * y, st.z + a1.up * st.c], [st.x + f0 * st.c, sd * y, st.z + a0.lo * st.c], [st.x + f1 * st.c, sd * y, st.z + a1.lo * st.c]);
+        }
+      }
+      if (rp.length) craft.add(new THREE.Mesh(triGeo(rp), M.rib));
+    }
+    /* fuselage frames, stringers, floor, pressure bulkheads */
+    if (f.on) {
+      const segs = [], nr = 26;
+      for (let x = I.frame_pitch; x < f.L; x += I.frame_pitch) {
+        const p = A.fusProfile(D, x);
+        for (let j = 0; j < nr; j++) { const a0 = 2 * Math.PI * j / nr, a1 = 2 * Math.PI * (j + 1) / nr; segs.push([x, p.r * Math.cos(a0) * 0.99, p.zc + p.r * Math.sin(a0) * 0.99], [x, p.r * Math.cos(a1) * 0.99, p.zc + p.r * Math.sin(a1) * 0.99]); }
+      }
+      const ns = Math.min(RI.fus.stringers, 44);
+      for (let j = 0; j < ns; j++) { const a = 2 * Math.PI * j / ns; let prev = null;
+        for (let x = 0.3; x <= f.L; x += 0.6) { const p = A.fusProfile(D, x), pt = [x, p.r * Math.cos(a) * 0.995, p.zc + p.r * Math.sin(a) * 0.995]; if (prev) segs.push(prev, pt); prev = pt; } }
+      craft.add(new THREE.LineSegments(lineGeo(segs), M.frame));
+      const fz = RI.fus.floorZ, c = RI.cabin;
+      if (c.kind === 'tube') {
+        const half = Math.sqrt(Math.max(0, (f.D / 2) ** 2 - fz * fz)) * 0.97;
+        box(c.x0 - 0.3, Math.min(c.xEnd + 0.5, f.L * (1 - 0.5 * f.tail)), -half, half, fz - 0.04, fz, M.floor);
+        if (RI.fus.press) for (const xb of [c.x0 - 0.5, Math.min(c.xEnd + 0.8, f.L * (1 - 0.45 * f.tail))]) {
+          const p = A.fusProfile(D, xb), d = new THREE.Mesh(new THREE.CircleGeometry(p.r * 0.98, 28), M.rib); d.rotation.y = Math.PI / 2; d.position.set(...P3(xb, 0, p.zc)); craft.add(d);
+        }
+      }
+    }
+  }
+  /* ---- fuel tanks ---- */
+  if (showSys('fuel')) {
+    const F = RI.fuel, y0 = Math.max(F.y0, ysob), y1 = I.tank_span * b2;
+    for (const sd of [1, -1]) {
+      const secs = [];
+      for (let i = 0; i <= 12; i++) {
+        const y = y0 + (y1 - y0) * i / 12, st = A.interp(wst, y), tc = wingTc(y), ring = [];
+        const xs = [0, 1, 2, 3].map(k => I.spar_f + 0.01 + (I.spar_r - I.spar_f - 0.02) * k / 3);
+        xs.forEach(fx => { const a = afAt(fx, tc, cam); ring.push([st.x + fx * st.c, sd * y, st.z + a.up * st.c * 0.86]); });
+        xs.slice().reverse().forEach(fx => { const a = afAt(fx, tc, cam); ring.push([st.x + fx * st.c, sd * y, st.z + a.lo * st.c * 0.86]); });
+        secs.push(ring);
+      }
+      craft.add(new THREE.Mesh(loft(secs), M.tank));
+    }
+    if (F.Vc > 0) { const st = wst[0], a = afAt(0.4, wingTc(0), cam); box(st.x + I.spar_f * st.c, st.x + I.spar_r * st.c, -ysob, ysob, st.z + a.lo * st.c * 0.86, st.z + a.up * st.c * 0.86, M.tankC); }
+    if (F.Vaux > 0 && f.on) { const r = f.D / 2, len = Math.min(F.Vaux / (0.9 * r * r), f.L * 0.25), x0 = wst[0].x + wst[0].c + 0.6; box(x0, x0 + len, -0.6 * r, 0.6 * r, -0.85 * r, -0.3 * r, M.tankC); }
+  }
+  /* ---- cabin: seats, exits, cargo, cockpit/avionics/APU ---- */
+  if (showSys('cabin') && RI.cabin.seats) {
+    const c = RI.cabin, fz = f.on ? RI.fus.floorZ : RI.gear.zBot + 0.9, seats = c.seats.slice(0, 900);
+    if (seats.length) {
+      const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.45, 0.8, 0.42), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }), seats.length);
+      const m4 = new THREE.Matrix4(), cp = new THREE.Color(0xff5ad7), ce = new THREE.Color(0x5ad7ff);
+      seats.forEach((st, i) => { m4.makeTranslation(...P3(st.x, st.y, fz + 0.45)); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, st.prem ? cp : ce); });
+      craft.add(mesh);
+    }
+    if (c.kind === 'tube') {
+      const r = f.D / 2;
+      for (const xe of c.exits) for (const sd of [1, -1]) box(xe - 0.5, xe + 0.5, sd * r * 0.96, sd * r * 1.01, fz + 0.1, fz + 1.9, M.exit);
+      if (D.cls !== 'light') {
+        const wx0 = wst[0].x - 0.5, wx1 = wst[0].x + wst[0].c + 2.5;
+        if (wx0 - (c.x0 + 1) > 1) box(c.x0 + 1, wx0, -0.62 * r, 0.62 * r, -0.82 * r, fz - 0.1, M.cargo);
+        if (c.xEnd - 1 - wx1 > 1) box(wx1, c.xEnd - 1, -0.62 * r, 0.62 * r, -0.82 * r, fz - 0.1, M.cargo);
+        box(Math.max(0.4, c.x0 - 2.4), c.x0 - 0.6, -0.4 * r, 0.4 * r, -0.7 * r, fz - 0.1, M.sys);               // avionics bay
+        box(f.L * 0.93, f.L * 0.97, -0.25 * r, 0.25 * r, 0.25 * r, 0.6 * r, M.sys);                          // APU in tail cone
+      }
+      box(Math.max(0.3, c.x0 - 2.2), c.x0 - 0.6, -0.55 * r, 0.55 * r, fz, fz + 0.9, M.sys);                      // cockpit seats / panel
+    }
+  }
+}
+function cutaway(x, y, z, dn, ln) {
+  const E = RI.engine, g = new THREE.Group(), r = dn / 2;
+  const hub = new THREE.Mesh(new THREE.ConeGeometry(r * 0.28, r * 0.6, 20), M.core); hub.rotation.z = Math.PI / 2; hub.position.x = -0.02 * ln; g.add(hub);
+  const nb = 22, blades = new THREE.InstancedMesh(new THREE.BoxGeometry(0.01 * dn, r * 0.6, r * 0.13), M.fan, nb), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  for (let i = 0; i < nb; i++) { const a = 2 * Math.PI * i / nb; e.set(a, 0, 0); q.setFromEuler(e); const pp = new THREE.Vector3(0.12 * ln, Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55); m4.compose(pp, q, new THREE.Vector3(1, 1, 1)); m4.multiply(new THREE.Matrix4().makeRotationY(0.5)); blades.setMatrixAt(i, m4); }
+  g.add(blades);
+  const disc = (xx, rr, mat, th = 0.015) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, th * ln, 24), mat); m.rotation.z = Math.PI / 2; m.position.x = xx; g.add(m); return m; };
+  const st = E.stages || { lpc: 3, hpc: 9, hpt: 2, lpt: 6 };
+  for (let i = 0; i < st.lpc; i++) disc(0.24 * ln + i * 0.035 * ln, r * 0.34, M.core);
+  for (let i = 0; i < st.hpc; i++) disc(0.38 * ln + i * (0.17 * ln / st.hpc), r * (0.28 - 0.1 * i / st.hpc), M.core);
+  const comb = new THREE.Mesh(new THREE.TorusGeometry(r * 0.2, r * 0.06, 10, 28), M.hot); comb.rotation.y = Math.PI / 2; comb.position.x = 0.6 * ln; g.add(comb);
+  for (let i = 0; i < st.hpt; i++) disc(0.67 * ln + i * 0.03 * ln, r * 0.2, M.hot);
+  for (let i = 0; i < st.lpt; i++) disc(0.74 * ln + i * (0.12 * ln / st.lpt), r * (0.24 + 0.08 * i / st.lpt), M.hot);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.05, r * 0.05, 0.85 * ln, 10), M.core); shaft.rotation.z = Math.PI / 2; shaft.position.x = 0.45 * ln; g.add(shaft);
+  const noz = new THREE.Mesh(new THREE.ConeGeometry(r * 0.2, 0.18 * ln, 18), M.core); noz.rotation.z = -Math.PI / 2; noz.position.x = 0.96 * ln; g.add(noz);
+  g.position.set(...P3(x, y, z)); craft.add(g); props.push(g);
+}
+/* ---- landing gear (always drawn: the aircraft stands on it) ---- */
+function drawGear() {
+  const g = RI.gear, f = D.fus, wst = R.wst, perWheel = R.W0 / g.wheels / 1000;
+  const rw = Math.max(0.2, Math.min(0.75, 0.2 + 0.09 * Math.sqrt(perWheel)));
+  const hl = view.xray && view.sys === 'gear', mat = view.holo ? (hl ? M.exit : M.blade) : M.gearS, tyre = view.holo ? M.tyreH : M.tyre;
+  const leg = (x, y, zTop, nW) => {
+    const zA = g.zg + rw, h = Math.max(zTop - zA, 0.2);
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(rw * 0.16, rw * 0.2, h, 10), mat); s.position.set(...P3(x, y, zA + h / 2)); craft.add(s);
+    const pairs = Math.max(1, Math.ceil(nW / 2));
+    for (let k = 0; k < pairs; k++) for (const sd of (nW === 1 ? [0] : [1, -1])) {
+      const wh = new THREE.Mesh(new THREE.CylinderGeometry(rw, rw, rw * 0.55, 18), tyre); wh.rotation.x = Math.PI / 2;
+      wh.position.set(...P3(x + (k - (pairs - 1) / 2) * rw * 2.25, y + sd * rw * 0.45, zA)); craft.add(wh);
+      if (view.holo) for (const off of [-0.29, 0.29]) { const rim = new THREE.Mesh(new THREE.TorusGeometry(rw * 0.98, rw * 0.05, 6, 24), hl ? M.exit : M.blade); rim.position.copy(wh.position); rim.position.z += off * rw; craft.add(rim); }
+    }
+    if (pairs > 1) box(x - (pairs - 1) * rw * 1.15, x + (pairs - 1) * rw * 1.15, y - 0.08, y + 0.08, zA - 0.06, zA + 0.06, mat);
+  };
+  const perStrut = Math.max(1, Math.round(g.wheels / g.struts));
+  const ys = g.struts === 4 ? [g.ym, -g.ym, g.ym * 0.45, -g.ym * 0.45] : [g.ym, -g.ym];
+  ys.forEach((y, i) => {
+    const wingTop = A.interp(wst, Math.abs(y)), zTop = Math.abs(y) > (f.on ? f.D / 2 : 0) ? wingTop.z : g.zBot;
+    leg(g.xm + (i >= 2 ? 1.8 * rw : 0), y, zTop, perStrut);
+  });
+  leg(g.xn, 0, g.zBot + 0.2, D.cls === 'light' ? 1 : 2);
+}
+/* ---- weather effects ---- */
+const fx = { group: new THREE.Group(), rain: null, snow: null, bolt: null, flash: 0, next: 3 };
+scene.add(fx.group);
+function buildWeatherFx() {
+  fx.group.clear(); fx.rain = fx.snow = fx.bolt = null;
+  if (!stress.on) { scene.fog.color.set(0x060d18); return; }
+  const s = sizeRef, wx = stress.wx;
+  if (wx.rain) { const n = 1400, a = new Float32Array(n * 6), seed = []; for (let i = 0; i < n; i++) seed.push([(Math.random() - 0.5) * s * 2.4, Math.random() * s, (Math.random() - 0.5) * s * 2.4]);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(a, 3));
+    fx.rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x9fd6ff, transparent: true, opacity: 0.35 })); fx.rain.userData.seed = seed; fx.group.add(fx.rain); }
+  if (wx.snow) { const n = 1600, a = new Float32Array(n * 3), seed = []; for (let i = 0; i < n; i++) seed.push([(Math.random() - 0.5) * s * 2.4, Math.random() * s, (Math.random() - 0.5) * s * 2.4, Math.random() * 6.28]);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(a, 3));
+    fx.snow = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: s * 0.006, transparent: true, opacity: 0.85 })); fx.snow.userData.seed = seed; fx.group.add(fx.snow); }
+  if (wx.lightning) { fx.bolt = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0 })); fx.group.add(fx.bolt); }
+}
+function stepWeather(t, dt) {
+  if (!stress.on) { U.flex.value = 0; return; }
+  const s = sizeRef, wx = stress.wx, windX = -(wx.wind || 0) * 0.02 * s / 10 + 0.15 * s;
+  if (fx.rain) { const a = fx.rain.geometry.attributes.position.array; fx.rain.userData.seed.forEach((p, i) => { p[1] -= dt * s * 1.4; p[0] += dt * windX * 0.3; if (p[1] < 0) { p[1] = s; p[0] = (Math.random() - 0.5) * s * 2.4; }
+      a.set([p[0], p[1], p[2], p[0] + 0.012 * s, p[1] + 0.05 * s, p[2]], i * 6); }); fx.rain.geometry.attributes.position.needsUpdate = true; }
+  if (fx.snow) { const a = fx.snow.geometry.attributes.position.array; fx.snow.userData.seed.forEach((p, i) => { p[1] -= dt * s * 0.08; p[3] += dt; if (p[1] < 0) p[1] = s;
+      a.set([p[0] + Math.sin(p[3]) * 0.01 * s, p[1], p[2] + Math.cos(p[3] * 0.7) * 0.01 * s], i * 3); }); fx.snow.geometry.attributes.position.needsUpdate = true; }
+  if (fx.bolt) {
+    fx.next -= dt;
+    if (fx.next <= 0) { fx.next = 2.5 + Math.random() * 5; fx.flash = 0.35;
+      const pts = []; let x = (Math.random() - 0.5) * s * 1.6, y = s * 1.1, z = -s * 0.8 - Math.random() * s * 0.3;
+      while (y > s * 0.1) { const nx = x + (Math.random() - 0.5) * s * 0.12, ny = y - s * (0.05 + Math.random() * 0.07); pts.push(x, y, z, nx, ny, z); x = nx; y = ny; }
+      fx.bolt.geometry.dispose(); fx.bolt.geometry = new THREE.BufferGeometry(); fx.bolt.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); }
+    fx.flash = Math.max(0, fx.flash - dt); fx.bolt.material.opacity = fx.flash > 0 ? 1 : 0;
+    renderer.setClearColor(fx.flash > 0.2 ? 0x2a3a55 : 0x060d18); if (bloom) bloom.strength = (view.holo ? 1.05 : 0.3) + fx.flash * 3;
+  }
+  // gust encounter: 1-cosine gust every ~4 s, wing flexes with load factor (true scale)
+  const ph = (t / 4000) % 1, pulse = ph < 0.35 ? 0.5 * (1 - Math.cos(2 * Math.PI * ph / 0.35)) : 0;
+  const n = 1 + (WX.nGust - 1) * pulse;
+  U.flex.value = RI.struct.tipDefl * n; stress.n = n;
+  const el = $('liveG'); if (el) el.textContent = n.toFixed(2) + ' g';
+}
+
 function frame(kind) {
   const s = sizeRef, target = new THREE.Vector3(0, s * 0.22, 0);
   const pos = kind === 'top' ? [0.001, s * 1.5, 0] : kind === 'side' ? [0, s * 0.25, s * 1.45] : [-s * 0.95, s * 0.62, s * 0.88];
@@ -498,7 +788,7 @@ function loop(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t;
   controls.update();
   props.forEach(p => p.rotation.x += dt * 25);
-  stepFlow(dt);
+  stepFlow(dt); stepWeather(t, dt);
   U.time.value = t / 1000;
   const bx = craft.userData.box;
   if (bx) { const span = bx.max.x - bx.min.x, ph = (t / 3200) % 1.6; U.sweep.value = ph < 1 ? bx.min.x - span * 0.1 + ph * span * 1.2 : -1e4; }
@@ -506,7 +796,6 @@ function loop(t) {
   const hv = (pad.userData.hover || 5), sc = pad.scale.x;
   for (let i = 0; i < dustN; i++) { const [a, r, ph] = dustSeed[i], y = ((ph + t / 9000) % 1); dustPos.set([Math.cos(a + t / 7000) * r * 0.9, y * hv / 1, Math.sin(a + t / 7000) * r * 0.9], i * 3); }
   dust.scale.set(1, 1, 1); dustGeo.attributes.position.needsUpdate = true;
-  craft.position.y += Math.sin(t / 900) * sc * 0.00025;
   if (composer) composer.render(); else renderer.render(scene, camera);
   placeCallouts();
   if (craft.userData.cg) {
@@ -522,7 +811,7 @@ new ResizeObserver(resize).observe(view3d);
 /* ================= presets, undo, optimise, save, export ================= */
 function loadPreset(k) {
   if (!A.PRESETS[k]) return false;
-  commit(); undoStack.push(A.clone(D)); D = A.clone(A.PRESETS[k]); presetKey = k; committed = A.clone(D); rebuild3D.init = false; run(); return true;
+  commit(); undoStack.push(A.clone(D)); D = A.ensureInt(A.clone(A.PRESETS[k])); presetKey = k; committed = A.clone(D); rebuild3D.init = false; run(); return true;
 }
 $('presets').innerHTML = Object.entries(A.PRESETS).map(([k, p]) => `<button class="chip" data-k="${k}">${esc(p.name)}</button>`).join('');
 $('presets').addEventListener('click', e => { const k = e.target.dataset.k; if (k) loadPreset(k); });
@@ -579,11 +868,14 @@ function summary() {
     name: D.name, class: A.CLASS[D.cls].label, mtow_t: +(R.W0 / 1000).toFixed(1), fuel_t: +(R.Wf / 1000).toFixed(1), empty_t: +(R.We / 1000).toFixed(1),
     cruise_LD: +R.LD.toFixed(1), wing_area_m2: +R.S.toFixed(0), aspect_ratio: +R.AR.toFixed(1), drag_divergence_mach: +R.Mdd.toFixed(3), static_margin_pct: +(R.SM * 100).toFixed(1),
     takeoff_field_m: Math.round(R.tofl), approach_speed_ms: +R.Vapp.toFixed(1), fuel_L_per_seat_100km: +R.perSeat.toFixed(2), design_closes: R.feasible,
-    checks: R.checks.map(c => `${c.state.toUpperCase()}: ${c.label} (${c.val})`),
+    checks: R.checks.concat(RI.checks).map(c => `${c.state.toUpperCase()}: ${c.label} (${c.val})`),
+    inside: { wing_root_bending_MNm: +(RI.struct.rootM / 1e6).toFixed(1), root_skin_mm: +(RI.struct.tRoot * 1000).toFixed(1), wing_material: RI.struct.mat, tip_deflection_1g_m: +RI.struct.tipDefl.toFixed(2),
+      seats_abreast: RI.cabin.abreast, fuel_capacity_t: +(RI.fuel.cap / 1000).toFixed(1), main_wheels: RI.gear.wheels, tail_strike_deg: +RI.gear.strike.toFixed(1), engine: RI.engine.bpr != null ? { bpr: RI.engine.bpr, opr: RI.engine.opr, tsfc: +RI.engine.sfc.toFixed(3) } : D.eng.type },
+    weather: { active: stress.on, condition: stress.wx.name || 'custom', gust_load_g: +WX.nGust.toFixed(2), takeoff_m: Math.round(WX.tofl), landing_m: Math.round(WX.lfl), results: WX.res.map(c => `${c.state.toUpperCase()}: ${c.label} (${c.val})`) },
   };
 }
-const ENUMS = { cls: Object.keys(A.CLASS), 'eng.type': ['turbofan', 'turboprop', 'piston', 'internal'], 'eng.mount': ['wing', 'aft', 'top', 'nose', 'internal'] };
-const BOOLS = ['composite', 'fus.on', 'ht.on', 'ht.ttail'];
+const ENUMS = { cls: Object.keys(A.CLASS), 'eng.type': ['turbofan', 'turboprop', 'piston', 'internal'], 'eng.mount': ['wing', 'aft', 'top', 'nose', 'internal'], 'int.mat_wing': Object.keys(A.MATERIALS), 'int.mat_fus': Object.keys(A.MATERIALS) };
+const BOOLS = ['composite', 'fus.on', 'ht.on', 'ht.ttail', 'int.centre_tank'];
 function applyChanges(changes) {
   commit(); undoStack.push(A.clone(D)); const done = [];
   for (const { path, value } of changes || []) {
@@ -592,12 +884,14 @@ function applyChanges(changes) {
     if (A.LIMITS[path] || path === 'tw' || path === 'eng.n' || path === 'vt.n') { const v = +value; if (isFinite(v)) { A.set(D, path, v); done.push(path); } }
   }
   if (D.eng.type === 'internal') D.eng.mount = 'internal';
+  A.ensureInt(D);
   D.name = baseName() + ' (modified)';
   committed = A.clone(D); run(); return done;
 }
 const PARAM_DOC = Object.entries(A.LIMITS).map(([k, [lo, hi]]) => `${k} [${lo}..${hi}]`).join(', ')
   + `; tw (jets: thrust/weight 0.2-1.3; propeller classes: hp/lb 0.03-0.2); cls one of ${ENUMS.cls.join('/')}; eng.type ${ENUMS['eng.type'].join('/')}; eng.mount ${ENUMS['eng.mount'].join('/')}; booleans ${BOOLS.join(', ')}. Units: metres, degrees, km for range_km, metres for alt. wing.z: -1 low, 0 mid, 1 high. All x positions are metres from the nose.`;
-const SYSTEM = `You are VEDA, the AI in an aircraft conceptual-design studio (like the advanced-design office at a major airframer). The engineer is Joydeep, an aeronautical engineer. Speak briefly (at most 3 short sentences unless asked for detail), confident, a little dry wit, technically exact. Use the tools to read and change the design; never invent numbers, quote only what tool results return. When you change something, say what you changed and the key effect (MTOW, fuel, L/D, any failed checks), and name the trade-off. For a new aircraft concept, start from the closest preset then adjust. Respect physics: explain why when a request is unrealistic. Parameters (path [min..max]): ${PARAM_DOC}. Presets: ${Object.keys(A.PRESETS).join(', ')}.`;
+const SYSTEM_EXTRA = ` Internal design parameters (int.*) cover structure (materials: ${Object.keys(A.MATERIALS).join('/')}, spar positions, rib/frame/stringer spacing), cabin (seat pitch m, business rows), fuel (tank reach, centre tank, aux tank m3), landing gear (height below belly, tip-back angle) and engine core (bpr, opr). Weather tests: use stress_test; explain results like a certification engineer (gust loads per Pratt formula vs limit load, hot-and-high runway-limited weight, wet/snow landing distance, crosswind limit). Use show_inside to show systems in X-ray.`;
+const SYSTEM = `You are VEDA, the AI in an aircraft conceptual-design studio (like the advanced-design office at a major airframer). The engineer is Joydeep, an aeronautical engineer. Speak briefly (at most 3 short sentences unless asked for detail), confident, a little dry wit, technically exact. Use the tools to read and change the design; never invent numbers, quote only what tool results return. When you change something, say what you changed and the key effect (MTOW, fuel, L/D, any failed checks), and name the trade-off. For a new aircraft concept, start from the closest preset then adjust. Respect physics: explain why when a request is unrealistic. Parameters (path [min..max]): ${PARAM_DOC}. Presets: ${Object.keys(A.PRESETS).join(', ')}.` + SYSTEM_EXTRA;
 const TOOLS = [
   { name: 'get_design', description: 'Current design parameters and analysis results.', inputSchema: { type: 'object', properties: {} }, execute: () => ({ design: D, results: summary() }) },
   { name: 'set_parameters', description: 'Change design parameters. Values are clamped to limits. Returns the new analysis.', inputSchema: { type: 'object', properties: { changes: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, value: {} }, required: ['path', 'value'] } } }, required: ['changes'] },
@@ -606,6 +900,11 @@ const TOOLS = [
     execute: ({ name }) => { if (!loadPreset(name)) throw new Error('unknown preset'); return { results: summary() }; } },
   { name: 'optimise_wing', description: 'Run the optimiser on wing span, chord, sweep, thickness and position. goal: fuel, mtow or ld.', inputSchema: { type: 'object', properties: { goal: { type: 'string', enum: ['fuel', 'mtow', 'ld'] } } },
     execute: ({ goal }) => { const r = doOptimise(goal || 'fuel'); return { evaluations: r.evals, before: { mtow_t: +(r.before.W0 / 1000).toFixed(1), fuel_t: +(r.before.Wf / 1000).toFixed(1) }, after: summary() }; } },
+  { name: 'stress_test', description: 'Run or stop a weather stress test. preset: ' + Object.keys(A.WEATHER).join(', ') + '. Optional overrides: elev (m), dT (deg C vs ISA), wind (m/s, negative = headwind), xwind, gust (m/s), rwy (m), runway (dry/wet/snow), icing (bool).',
+    inputSchema: { type: 'object', properties: { on: { type: 'boolean' }, preset: { type: 'string' }, overrides: { type: 'object' } } },
+    execute: ({ on = true, preset, overrides }) => { if (preset && !A.WEATHER[preset]) throw new Error('unknown preset'); setStress(on, preset); if (overrides) { Object.assign(stress.wx, overrides); stress.key = 'custom'; setStress(on); } return { weather: summary().weather }; } },
+  { name: 'show_inside', description: 'X-ray view of a system: all, structure, cabin, fuel, gear, engine. Use xray=false for the exterior.', inputSchema: { type: 'object', properties: { system: { type: 'string', enum: SUBS.map(s => s[0]) }, xray: { type: 'boolean' } } },
+    execute: ({ system = 'all', xray = true }) => { if (!xray) { view.xray = false; $('vXray').setAttribute('aria-pressed', false); syncXray(); rebuild3D(); frame('3q'); } else setSys(system); return { inside: summary().inside }; } },
   { name: 'set_view', description: 'Camera: top, side or 3q.', inputSchema: { type: 'object', properties: { view: { type: 'string', enum: ['top', 'side', '3q'] } } }, execute: ({ view: v }) => { frame(v || '3q'); return { ok: true }; } },
 ];
 async function askClaude(q) {
@@ -624,7 +923,7 @@ const WORDN = { one: 1, two: 2, three: 3, four: 4, single: 1, twin: 2, zero: 0, 
 const ALIASES = [
   [/wing ?span|span/, 'wing.span'], [/sweep/, 'wing.sweep_out'], [/passengers?|pax|seats?/, 'pax'], [/range/, 'range_km'], [/mach|speed/, 'mach'],
   [/altitude|ceiling/, 'alt'], [/fuselage length|length/, 'fus.L'], [/diameter|fuselage width|width/, 'fus.D'], [/engines?/, 'eng.n'], [/thickness|t\/c/, 'wing.tc'],
-  [/dihedral/, 'wing.dihedral'], [/root chord/, 'wing.cr'], [/tip chord/, 'wing.ct'], [/thrust|t\/w/, 'tw'], [/wing position|move the wing|wing x/, 'wing.x_le'], [/tail ?plane|horizontal tail/, 'ht.span'], [/fin|vertical tail/, 'vt.height'],
+  [/dihedral/, 'wing.dihedral'], [/root chord/, 'wing.cr'], [/tip chord/, 'wing.ct'], [/thrust|t\/w/, 'tw'], [/wing position|move the wing|wing x/, 'wing.x_le'], [/tail ?plane|horizontal tail/, 'ht.span'], [/fin|vertical tail/, 'vt.height'], [/seat pitch|pitch/, 'int.seat_pitch'], [/business rows?|business class/, 'int.premium_rows'], [/bypass( ratio)?|bpr/, 'int.bpr'], [/pressure ratio|opr/, 'int.opr'], [/gear height|landing gear height/, 'int.gear_h'], [/rib spacing|rib pitch/, 'int.rib_pitch'], [/aux(iliary)? tank/, 'int.aux_tank'],
 ];
 function local(q) {
   const s = q.toLowerCase();
@@ -632,6 +931,15 @@ function local(q) {
     if (/make|load|start|build|design|give|create|switch|show|new/.test(s) || s.trim().split(/\s+/).length <= 3) { loadPreset(k); return `Loaded the ${A.PRESETS[k].name}: ${t1(R.W0)} take-off weight, cruise L/D ${R.LD.toFixed(1)}.`; }
   }
   if (/undo/.test(s)) { $('undo').click(); return 'Reverted the last change.'; }
+  const wxMap = [[/monsoon|storm|thunder|rain/, 'monsoon'], [/hot|high altitude airport|leh|mountain/, 'hothigh'], [/ic(e|ing)|snow|winter|cold/, 'icing'], [/jet ?stream|headwind/, 'jetstream'], [/standard day|normal weather|calm/, 'standard']];
+  if (/stop (the )?(stress|test|weather)/.test(s)) { setStress(false); return 'Stress test stopped.'; }
+  for (const [re, k] of wxMap) if (re.test(s) && /test|stress|weather|fly|try|run|in |simulate/.test(s)) { setStress(true, k);
+    const bad = WX.res.filter(c => c.state !== 'ok'); return `${A.WEATHER[k].name}: peak gust ${WX.nGust.toFixed(2)} g (limit ${RI.struct.nLim} g), take-off ${Math.round(WX.tofl)} m, landing ${Math.round(WX.lfl)} m. ` + (bad.length ? 'Concerns: ' + bad.map(c => `${c.label} (${c.val})`).join('; ') + '.' : 'The aircraft passes every check.'); }
+  const sysMap = [[/engine (core|inside|cutaway)|inside the engine|turbine|compressor/, 'engine'], [/landing gear|wheels|undercarriage/, 'gear'], [/fuel tank|tanks/, 'fuel'], [/cabin|seats|seat map|interior/, 'cabin'], [/structure|spars?|ribs?|frames|skeleton/, 'structure'], [/x-?ray|inside|internal/, 'all']];
+  for (const [re, k] of sysMap) if (re.test(s) && !/\d/.test(s)) { setSys(k); return `X-ray: ${SUBS.find(x => x[0] === k)[1].toLowerCase()}. The panel on the right has the numbers.`; }
+  for (const [mk] of Object.entries(A.MATERIALS)) { const lab = A.MATERIALS[mk].label.toLowerCase(); if ((s.includes(mk) || s.includes(lab.split(' ')[0]) || (mk === 'cfrp' && /carbon/.test(s)) || (mk === 'ti' && /titanium/.test(s))) && /wing|fuselage|material|make|build/.test(s) && /carbon|titanium|alumin|lithium|cfrp/.test(s)) {
+    const part = /fuselage|body/.test(s) ? 'int.mat_fus' : 'int.mat_wing'; const b = RI.struct.wingStruct; applyChanges([{ path: part, value: mk }]);
+    return `${part === 'int.mat_wing' ? 'Wing' : 'Fuselage'} now ${A.MATERIALS[mk].label}. Wing box material ${t1(b)} → ${t1(RI.struct.wingStruct)}, root skin ${(RI.struct.tRoot * 1000).toFixed(1)} mm.`; } }
   if (/optimi[sz]e/.test(s)) { const g = /weight|mtow/.test(s) ? 'mtow' : /l\/d|efficien/.test(s) ? 'ld' : 'fuel'; const r = doOptimise(g); return `Optimised for ${g === 'ld' ? 'lift-to-drag' : g === 'mtow' ? 'take-off weight' : 'fuel'}: MTOW ${t1(r.before.W0)} → ${t1(r.after.W0)}, fuel ${t1(r.before.Wf)} → ${t1(r.after.Wf)}.`; }
   if (/top view/.test(s)) { frame('top'); return 'Top view.'; } if (/side view/.test(s)) { frame('side'); return 'Side view.'; }
   if (/t-?tail/.test(s)) { applyChanges([{ path: 'ht.ttail', value: !/no t-?tail|remove/.test(s) }]); return 'T-tail ' + (D.ht.ttail ? 'fitted.' : 'removed.'); }
@@ -660,7 +968,7 @@ function local(q) {
     const bad = R.checks.filter(c => c.state === 'fail').map(c => c.label);
     return `Done. MTOW ${t1(b.W0)} → ${t1(R.W0)}, fuel ${t1(b.Wf)} → ${t1(R.Wf)}, cruise L/D ${b.LD.toFixed(1)} → ${R.LD.toFixed(1)}.` + (bad.length ? ` Watch: ${bad.join('; ')}.` : ' All checks hold.');
   }
-  return 'Offline mode understands commands like “span to 40”, “4 engines”, “increase sweep by 5”, “range 12000 km”, “make it a blended wing body”, “optimise for fuel”, “T-tail”, “undo”. Open the studio inside Claude for full conversation.';
+  return 'Offline mode understands commands like “x-ray”, “show the landing gear”, “stress test in monsoon”, “carbon fibre wing”, “bypass ratio 12”,  “span to 40”, “4 engines”, “increase sweep by 5”, “range 12000 km”, “make it a blended wing body”, “optimise for fuel”, “T-tail”, “undo”. Open the studio inside Claude for full conversation.';
 }
 $('ask').addEventListener('submit', async e => {
   e.preventDefault(); const q = $('q').value.trim(); if (!q) return; $('q').value = ''; say(q, 'you');
@@ -676,8 +984,19 @@ $('ask').addEventListener('submit', async e => {
 });
 $('voice').onclick = () => { voiceOn = !voiceOn; $('voice').setAttribute('aria-pressed', voiceOn); $('voice').textContent = voiceOn ? 'Voice on' : 'Voice off'; if (!voiceOn && tts) tts.stop(); };
 
+$('vXray').onclick = () => { view.xray = !view.xray; $('vXray').setAttribute('aria-pressed', view.xray); syncXray(); rebuild3D(); };
+$('vStress').onclick = () => setStress(!stress.on);
+$('sysbar').addEventListener('click', e => { const k = e.target.dataset.sys; if (k) setSys(k); });
+$('subTabs').addEventListener('click', e => { const k = e.target.dataset.sys; if (k) setSys(k); });
+$('wxChips').addEventListener('click', e => { if (e.target.id === 'wxGo') return setStress(!stress.on); const k = e.target.dataset.wx; if (k) setStress(true, k); });
+const onWx = e => { const k = e.target.dataset.wxK; if (!k) return; stress.key = 'custom'; stress.wx.name = 'Custom weather';
+  stress.wx[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.tagName === 'SELECT' ? e.target.value : +e.target.value;
+  if (k === 'icing') stress.wx.snow = e.target.checked ? 1 : 0; if (k === 'gust' || k === 'runway') stress.wx.rain = stress.wx.runway === 'wet' ? 1 : stress.wx.rain;
+  WX = A.weather(D, R, RI, stress.wx); renderStress(); if (e.type === 'change') buildWeatherFx(); };
+$('wxCtl').addEventListener('input', onWx); $('wxCtl').addEventListener('change', onWx);
+
 /* ================= boot ================= */
-buildParams(); resize(); run(); renderSaved(); requestAnimationFrame(loop);
+buildParams(); buildStressCtl(); resize(); run(); renderSaved(); requestAnimationFrame(loop);
 (() => { const boot = $('boot'), lines = [...boot.querySelectorAll('p')], quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (quick) { boot.remove(); return; }
   lines.forEach((p, i) => setTimeout(() => p.classList.add('on'), 250 + i * 320));

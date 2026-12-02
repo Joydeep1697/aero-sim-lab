@@ -50,7 +50,7 @@ const PRESETS = {
     ht: { on: true, span: 12.5, cr: 3.9, ct: 1.3, sweep: 31, x_le: 31.6, z: 0.6, ttail: false },
     vt: { n: 1, height: 6.3, cr: 5.7, ct: 1.7, sweep: 37, x_le: 29.4, y: 0 },
     eng: { n: 2, type: 'turbofan', mount: 'wing' } },
-  widebody: { name: 'Long-range widebody', cls: 'transport', pax: 300, crew: 12, range_km: 13500, mach: 0.85, alt: 11800, tw: 0.28, clmax: 2.5, composite: true,
+  widebody: { name: 'Long-range widebody', cls: 'transport', pax: 300, crew: 12, range_km: 13500, mach: 0.85, alt: 11800, tw: 0.29, clmax: 2.5, composite: true,
     fus: { on: true, L: 60, D: 5.9, nose: 0.11, tail: 0.24 },
     wing: { span: 60, cr: 13, eta_k: 0.32, ck: 6.8, ct: 1.9, sweep_in: 34, sweep_out: 33.5, dihedral: 6, x_le: 15.5, z: -1, tc: 0.11 },
     ht: { on: true, span: 19.5, cr: 6.2, ct: 2.0, sweep: 35, x_le: 50.5, z: 1.0, ttail: false },
@@ -269,7 +269,11 @@ function analyse(d) {
   const korn = CL => kappa / Math.cos(lamQ) - w.tc / Math.cos(lamQ) ** 2 - CL / (10 * Math.cos(lamQ) ** 3);
 
   // ---- propulsion ----
-  const sfc = () => C.jet ? C.sfc : C.cbhp * (V * FT) / (550 * 0.82);       // 1/h
+  // cruise TSFC: from the engine's bypass and pressure ratio when set (empirical fit to
+  // CFM56 / GEnx / LEAP / low-bypass military engines), else the class value
+  const eI = d.int || {};
+  const sfc = () => C.jet ? (eI.bpr != null && d.eng.type === 'turbofan' ? 0.47 + 0.47 * Math.exp(-0.22 * eI.bpr) + 0.0015 * (35 - (eI.opr || 35)) : C.sfc)
+    : C.cbhp * (V * FT) / (550 * 0.82);       // 1/h
 
   // ---- sizing: find W0 such that W0 = Wpay / (1 - We/W0 - Wf/W0) ----
   const Wpay = d.pax * 95 + d.crew * 90 + (d.cls === 'fighter' ? 2000 : 0);  // fighter: pilot + weapons
@@ -280,7 +284,8 @@ function analyse(d) {
     const nEng = Math.max(d.eng.n, d.eng.type === 'internal' ? 1 : 0);
     const Teng_kN = nEng ? Tn / nEng / 1000 : 0;
     const Peng_MW = !C.jet && nEng ? d.tw * W0 * LB * 0.7457 / nEng / 1000 : 0;
-    const nacelle = d.eng.type === 'turbofan' ? { dn: Math.min(4.5, 0.19 * Math.sqrt(Math.max(Teng_kN, 5))), ln: 0 }
+    const bprK = eI.bpr != null ? Math.sqrt((1 + eI.bpr) / 10) : 1;   // fan diameter grows with bypass ratio (BPR 9 reference)
+    const nacelle = d.eng.type === 'turbofan' ? { dn: Math.min(4.8, 0.19 * Math.sqrt(Math.max(Teng_kN, 5)) * bprK), ln: 0 }
       : d.eng.type === 'turboprop' ? { dn: 0.95 * Math.pow(Math.max(Peng_MW, 0.2), 0.3), ln: 0 } : null;
     if (nacelle) nacelle.ln = (d.eng.type === 'turbofan' ? 1.7 : 3.2) * nacelle.dn;
     const cs = comps.slice();
@@ -368,7 +373,7 @@ function analyse(d) {
   else if (d.eng.mount === 'nose') engX = 0.06 * fx;
   else if (d.eng.mount === 'internal') engX = 0.72 * fx;
   else if (d.eng.mount === 'wing') { const st = interp(wst, 0.34 * b / 2); engX = st.x - 0.25 * (out.nacelle ? out.nacelle.ln : 2) + 0.1 * st.c; }
-  add('Engines', C.eng * W0, engX);
+  add('Engines', C.eng * W0 * (eI.bpr != null && d.eng.type === 'turbofan' ? 1 + 0.03 * (eI.bpr - 9) : 1), engX);
   add('Landing gear', 0.04 * W0, xw + 0.05 * cbar);
   const fixed = WeKg - groups.reduce((s, g) => s + g.m, 0);
   const sysX = f.on ? (d.cls === 'light' ? 0.32 : 0.45) * f.L : wst[0].x + 0.45 * wst[0].c;
@@ -422,6 +427,7 @@ function analyse(d) {
     W0, We: out.We * W0, Wf: out.Wf * W0, Wpay, WS, TW: d.tw, Tn: d.tw * W0 * G, Teng_kN: out.Teng_kN,
     S, AR, b, cbar, xmacLE, lamLE: lamLE / D2R, lamQ: lamQ / D2R, e: oswald, CD0: out.CD0, CLc: out.CLc, LD: out.LD, LDmax: out.LDmax, Mdd: out.Mdd, CDw: out.CDw, k: out.k,
     V, q, atm, CLa, xnp, xcg, SM, VH, VV, tofl, lfl, Vs, Vapp, groups, comps: out.cs, nacelle: out.nacelle, load: v.load, vlmPanels: v.panels,
+    sfc: sfc(), Wland,
     perSeat, fuelTrip, checks, wst, hst, vtX, feasible: out.feasible, maxRange, rangeUsed: rangeKm, cls: C,
   };
 }

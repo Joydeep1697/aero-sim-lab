@@ -50,6 +50,16 @@ aside{overflow:auto;padding:12px;background:var(--glass);backdrop-filter:blur(6p
 #banner{position:absolute;left:50%;top:92px;transform:translateX(-50%);width:min(560px,86%);z-index:4;padding:10px 14px 11px;border:1px solid rgba(255,93,115,.6);border-left:3px solid var(--fail);background:rgba(40,8,18,.82);backdrop-filter:blur(4px);font-size:13px;color:#ffe1e6;line-height:1.45}
 #banner b{display:block;font:700 11px Orbitron,sans-serif;letter-spacing:.12em;color:var(--fail);margin-bottom:3px}
 #banner[hidden]{display:none}
+.sysbar{position:absolute;top:60px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:3;flex-wrap:wrap;justify-content:center;max-width:90%}
+.sysbar[hidden],.liveg[hidden]{display:none}
+.liveg{position:absolute;left:44px;top:128px;z-index:3;text-align:left;pointer-events:none}
+.liveg span{display:block;font:700 10px Orbitron,sans-serif;letter-spacing:.14em;color:var(--warn)}
+.liveg b{display:block;font:900 30px Orbitron,sans-serif;color:#fff;text-shadow:0 0 16px rgba(255,192,77,.9)}
+.liveg em{font-style:normal;font-size:12px;color:var(--mute)}
+.wxchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.wxchips .chip{min-height:32px;padding:6px 10px;font-size:12px}
+.seat{height:170px;margin-top:8px}
+.seat svg rect.s{fill:#5ad7ff}.seat svg rect.p{fill:#ff5ad7}
 #boot{position:absolute;inset:0;z-index:5;background:radial-gradient(circle,rgba(10,40,70,.92),rgba(6,13,24,.97));display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;font:500 13px Orbitron,sans-serif;color:var(--holo);letter-spacing:.08em;transition:opacity .6s}
 #boot .logo{font:900 34px Orbitron,sans-serif;color:#fff;text-shadow:0 0 24px var(--holo);margin-bottom:10px;letter-spacing:.2em}
 #boot p{margin:0;opacity:0;transition:opacity .25s}
@@ -130,7 +140,7 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
  .hudTop .cls{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){.orb.busy,.orb::before{animation:none}}
-@media(max-width:900px){.gauges,.callout,#leaders{display:none!important}.corner{width:18px;height:18px}}
+@media(max-width:900px){.legend{display:none}.liveg{top:96px;left:24px}.liveg b{font-size:22px}.gauges,.callout,#leaders{display:none!important}.corner{width:18px;height:18px}}
 </style>
 </head>
 <body>
@@ -158,11 +168,15 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
  <svg id="leaders"></svg><div id="callouts"></div>
  <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
  <div class="gauges" id="gauges"></div>
+ <div class="sysbar" id="sysbar" hidden></div>
+ <div class="liveg" id="livegBox" hidden><span>LIVE LOAD</span><b id="liveG">1.00 g</b><em id="wxName"></em></div>
  <div id="boot"><div class="logo">VEDA</div><p>Aerodynamic core · vortex lattice online</p><p>Sizing engine · Raymer + Breguet online</p><p>Stability analysis online</p><p>Holographic projector online</p></div>
  <div class="viewbar">
   <button class="btn" id="vHolo" aria-pressed="true">Hologram</button>
   <button class="btn" id="vLift" aria-pressed="true">Lift map</button>
   <button class="btn" id="vFlow" aria-pressed="true">Airflow</button>
+  <button class="btn" id="vXray" aria-pressed="false">X-ray</button>
+  <button class="btn" id="vStress" aria-pressed="false">Stress test</button>
   <button class="btn" id="vTop">Top</button><button class="btn" id="vSide">Side</button><button class="btn" id="v3q">3/4</button>
  </div>
  <div class="legend">local lift <i></i> high<br>airflow streaks are illustrative</div>
@@ -170,6 +184,15 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
 
 <aside id="right" aria-label="Analysis">
  <div class="figs" id="figs"></div>
+ <h2>Weather stress test</h2>
+ <div class="wxchips" id="wxChips"></div>
+ <div id="wxCtl" class="grp" style="padding:0"></div>
+ <div class="figs" id="wxFigs"></div>
+ <ul class="checks" id="wxRes"></ul>
+ <h2>Inside the aircraft</h2>
+ <div class="wxchips" id="subTabs"></div>
+ <div class="figs" id="insideFigs"></div>
+ <div class="chart seat" id="seatWrap"><svg id="seatSvg"></svg></div>
  <h2>Design checks</h2><ul class="checks" id="checks"></ul>
  <h2>Spanwise lift (vortex lattice vs ideal ellipse)</h2><div class="chart"><svg id="spanSvg"></svg></div>
  <h2>Where the drag comes from</h2><div class="bars" id="dragBars"></div>
@@ -198,6 +221,7 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script src="core.js"></script>
+<script src="inside.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

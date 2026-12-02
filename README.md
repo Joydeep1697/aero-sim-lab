@@ -122,6 +122,15 @@ A browser design table for whole aircraft. Pick a class (narrowbody, widebody, b
 - **Stability and performance:** component centre of gravity, static margin, tail volumes, take-off field length, approach speed, cruise thrust and airport gate span limits.
 - **Optimiser:** pattern search on span, chord, sweep, thickness and wing position under all the checks. For example, it stretches a widebody's span to the 65 m gate limit.
 
+**Inside the aircraft (X-ray mode):**
+- **Structure:** wing box sized from the ultimate bending moment (limit load factor × 1.5) for the chosen material (Al 2024/7075, Al-Li, CFRP, titanium), with spars coloured by required skin thickness, ribs at your spacing, fuselage frames and stringers, floor, pressure bulkheads, hoop-stress skin thickness and 1 g wing-tip deflection.
+- **Cabin:** seats abreast from cabin width, rows × pitch, business rows, lavatories, galleys, exit pairs (CS-25.807 capacities), whether the cabin fits the fuselage, and underfloor cargo volume, plus a seat map.
+- **Fuel:** usable volume between the spars (wing, centre and auxiliary tanks) against the mission fuel.
+- **Landing gear:** main gear placed from the aft CG and tip-back angle, wheel count from weight, nose-wheel load share, tail-strike angle and engine ground clearance.
+- **Engine core:** bypass and pressure ratio set cruise TSFC (empirical fit to CFM56/GEnx/LEAP-class engines), fan diameter and engine weight, all fed back into sizing, plus a fan/compressor/combustor/turbine cutaway.
+
+**Weather stress tests:** monsoon storm, hot & high airport, winter icing, jet-stream headwind or custom (elevation, temperature, wind, crosswind, gust, runway length and surface, icing). Checks gust load factor with the Pratt-Walker formula against the wing design limit, runway-limited take-off weight in thin hot air, wet/snow landing distance, crosswind limit from fin authority, and range in wind. The 3D view adds rain, snow or lightning, and the wing flexes at true scale under the gust load.
+
 Calibration against real aircraft classes, take-off weight: narrowbody 73.6 t (A320 class 73.5–78 t), widebody 240 t at 13,500 km (787-9: 254 t), business jet 44.5 t (G650 class 45 t), turboprop 26.8 t (ATR 72 class 23 t), light aircraft 1.1 t (C172: 1.1 t). The presets are generic class examples, not any manufacturer's design.
 
 VEDA: on GitHub Pages it understands typed commands ("span to 40", "4 engines", "make it a blended wing body", "optimise for fuel"). Opened inside Claude it becomes a full assistant that reads and changes the design and can speak.
