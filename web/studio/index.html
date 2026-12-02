@@ -47,6 +47,9 @@ aside{overflow:auto;padding:12px;background:var(--glass);backdrop-filter:blur(6p
 .gauge svg{width:96px;height:64px;display:block}
 .gauge b{display:block;font:700 13px Orbitron,sans-serif;color:#fff;margin-top:-30px;text-shadow:0 0 8px rgba(90,215,255,.8)}
 .gauge span{display:block;font:600 9px Orbitron,sans-serif;color:var(--mute);margin-top:16px;letter-spacing:.06em}
+#banner{position:absolute;left:50%;top:92px;transform:translateX(-50%);width:min(560px,86%);z-index:4;padding:10px 14px 11px;border:1px solid rgba(255,93,115,.6);border-left:3px solid var(--fail);background:rgba(40,8,18,.82);backdrop-filter:blur(4px);font-size:13px;color:#ffe1e6;line-height:1.45}
+#banner b{display:block;font:700 11px Orbitron,sans-serif;letter-spacing:.12em;color:var(--fail);margin-bottom:3px}
+#banner[hidden]{display:none}
 #boot{position:absolute;inset:0;z-index:5;background:radial-gradient(circle,rgba(10,40,70,.92),rgba(6,13,24,.97));display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;font:500 13px Orbitron,sans-serif;color:var(--holo);letter-spacing:.08em;transition:opacity .6s}
 #boot .logo{font:900 34px Orbitron,sans-serif;color:#fff;text-shadow:0 0 24px var(--holo);margin-bottom:10px;letter-spacing:.2em}
 #boot p{margin:0;opacity:0;transition:opacity .25s}
@@ -149,7 +152,8 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
 
 <main id="view" aria-label="3D aircraft">
  <div class="hudTop"><div class="name" id="hudName"></div><div class="cls" id="hudCls"></div></div>
- <div class="hudBig"><b id="hudW0">—</b><span>maximum take-off weight</span></div>
+ <div class="hudBig"><b id="hudW0">—</b><span id="hudW0lab">maximum take-off weight</span></div>
+ <div id="banner" hidden><b>Range out of reach</b><span id="banTxt"></span></div>
  <div id="cgTag" class="overlay">CG</div><div id="npTag" class="overlay">Neutral point</div>
  <svg id="leaders"></svg><div id="callouts"></div>
  <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>

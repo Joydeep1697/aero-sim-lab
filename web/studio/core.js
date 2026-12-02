@@ -273,13 +273,14 @@ function analyse(d) {
 
   // ---- sizing: find W0 such that W0 = Wpay / (1 - We/W0 - Wf/W0) ----
   const Wpay = d.pax * 95 + d.crew * 90 + (d.cls === 'fighter' ? 2000 : 0);  // fighter: pilot + weapons
+  let rangeKm = d.range_km;
   function sizeAt(W0) {
     const WS = W0 / S;
     const Tn = C.jet ? d.tw * W0 * G : 0;
     const nEng = Math.max(d.eng.n, d.eng.type === 'internal' ? 1 : 0);
     const Teng_kN = nEng ? Tn / nEng / 1000 : 0;
     const Peng_MW = !C.jet && nEng ? d.tw * W0 * LB * 0.7457 / nEng / 1000 : 0;
-    const nacelle = d.eng.type === 'turbofan' ? { dn: 0.19 * Math.sqrt(Math.max(Teng_kN, 5)), ln: 0 }
+    const nacelle = d.eng.type === 'turbofan' ? { dn: Math.min(4.5, 0.19 * Math.sqrt(Math.max(Teng_kN, 5))), ln: 0 }
       : d.eng.type === 'turboprop' ? { dn: 0.95 * Math.pow(Math.max(Peng_MW, 0.2), 0.3), ln: 0 } : null;
     if (nacelle) nacelle.ln = (d.eng.type === 'turbofan' ? 1.7 : 3.2) * nacelle.dn;
     const cs = comps.slice();
@@ -291,7 +292,7 @@ function analyse(d) {
     const Mdd = korn(CLc), Mcrit = Mdd - Math.cbrt(0.1 / 80);
     const CDw = d.mach > Mcrit ? 20 * (d.mach - Mcrit) ** 4 : 0;
     const k = 1 / (Math.PI * AR * oswald), CD = CD0 + k * CLc * CLc + CDw, LD = CLc / CD, LDmax = 0.5 / Math.sqrt(CD0 * k);
-    const c = sfc() / 3600, R = d.range_km * 1000;
+    const c = sfc() / 3600, R = rangeKm * 1000;
     const cruise = Math.exp(-R * c / (V * LD));
     const reserve = Math.exp(-1800 * c * 0.9 / LDmax);                                // 30 min hold
     const div = C.jet && d.cls !== 'fighter' ? Math.exp(-370e3 * c / (V * 0.85 * LD)) : 1; // 200 nm alternate
@@ -307,17 +308,29 @@ function analyse(d) {
     return { W0, Wreq: Wpay / Math.max(1 - We - Wf, 1e-3), We, Wf, CD0, CLc, LD, LDmax, Mdd, CDw, k, cs, nacelle, Teng_kN, Peng_MW, feasible: 1 - We - Wf > 0.03 };
   }
   // scan upward for the first closure point, then bisect
-  let lo = Wpay * 1.05, out = sizeAt(lo), found = false;
-  for (let W = lo; W < Wpay * 400 && W < 3e6; W *= 1.15) {
-    const r = sizeAt(W);
-    if (r.feasible && r.Wreq <= W) {
-      let a = W / 1.15, b = W;
-      for (let i = 0; i < 50; i++) { const m = 0.5 * (a + b), rm = sizeAt(m); if (rm.feasible && rm.Wreq <= m) b = m; else a = m; }
-      out = sizeAt(b); found = true; break;
+  function close() {
+    for (let W = Wpay * 1.05; W < Wpay * 400 && W < 3e6; W *= 1.15) {
+      const r = sizeAt(W);
+      if (r.feasible && r.Wreq <= W) {
+        let a = W / 1.15, b = W;
+        for (let i = 0; i < 50; i++) { const m = 0.5 * (a + b), rm = sizeAt(m); if (rm.feasible && rm.Wreq <= m) b = m; else a = m; }
+        return sizeAt(b);
+      }
     }
-    out = r;
+    return null;
   }
-  out.feasible = found;
+  let out = close(), maxRange = null;
+  if (!out) {
+    // the mission is impossible for this airframe: find the longest range it can fly,
+    // and report the aircraft sized for that range so every number stays physical
+    let lo = 0, hi = d.range_km;
+    rangeKm = 200; const ok = close();
+    if (ok) {
+      for (let i = 0; i < 22; i++) { rangeKm = 0.5 * (lo + hi); if (close()) lo = rangeKm; else hi = rangeKm; }
+      maxRange = Math.floor(lo / 50) * 50; rangeKm = Math.max(maxRange, 200); out = close();
+    } else { maxRange = 0; rangeKm = 200; out = sizeAt(Wpay * 3); }
+  }
+  out.feasible = maxRange === null;
   let W0 = out.W0;
   const WS = W0 / S;
 
@@ -387,13 +400,13 @@ function analyse(d) {
   const VV = vtS ? vtS * (vtX - (wp.xmac + 0.25 * cbar)) / (S * b) : 0;
 
   // economics-ish
-  const fuelTrip = W0 * (1 - 0.97 * 0.985 * Math.exp(-d.range_km * 1000 * (sfc() / 3600) / (V * out.LD)));
-  const perSeat = d.pax > 0 ? fuelTrip / 0.8 / (d.pax * d.range_km / 100) : 0;  // litres per seat per 100 km
+  const fuelTrip = W0 * (1 - 0.97 * 0.985 * Math.exp(-rangeKm * 1000 * (sfc() / 3600) / (V * out.LD)));
+  const perSeat = d.pax > 0 ? fuelTrip / 0.8 / (d.pax * rangeKm / 100) : 0;  // litres per seat per 100 km
 
   // ---- checks ----
   const checks = [];
   const chk = (ok, warn, label, val) => checks.push({ state: ok ? 'ok' : warn ? 'warn' : 'fail', label, val });
-  chk(out.feasible, false, 'Design closes (weights converge)', out.feasible ? 'yes' : 'no: fuel + structure exceed take-off weight');
+  chk(out.feasible, false, out.feasible ? 'Design closes (weights converge)' : `Mission range not reachable: max ${maxRange.toLocaleString()} km with this airframe`, out.feasible ? 'yes' : `${d.range_km.toLocaleString()} km asked`);
   const spanLim = d.cls === 'transport' ? (d.pax <= 230 ? 36 : 65) : C.span, code = spanLim === 36 ? ' (airport gate code C)' : spanLim === 65 ? ' (gate code E)' : '';
   chk(b <= spanLim, b <= spanLim * 1.03, `Span ≤ ${spanLim} m${code}`, `${b.toFixed(1)} m`);
   chk(SM >= C.sm[0] && SM <= C.sm[1], SM > C.sm[0] - 0.05 && SM < C.sm[1] + 0.08, `Static margin ${Math.round(C.sm[0] * 100)}–${Math.round(C.sm[1] * 100)} % MAC`, `${(SM * 100).toFixed(1)} %`);
@@ -409,7 +422,7 @@ function analyse(d) {
     W0, We: out.We * W0, Wf: out.Wf * W0, Wpay, WS, TW: d.tw, Tn: d.tw * W0 * G, Teng_kN: out.Teng_kN,
     S, AR, b, cbar, xmacLE, lamLE: lamLE / D2R, lamQ: lamQ / D2R, e: oswald, CD0: out.CD0, CLc: out.CLc, LD: out.LD, LDmax: out.LDmax, Mdd: out.Mdd, CDw: out.CDw, k: out.k,
     V, q, atm, CLa, xnp, xcg, SM, VH, VV, tofl, lfl, Vs, Vapp, groups, comps: out.cs, nacelle: out.nacelle, load: v.load, vlmPanels: v.panels,
-    perSeat, fuelTrip, checks, wst, hst, vtX, feasible: out.feasible, cls: C,
+    perSeat, fuelTrip, checks, wst, hst, vtX, feasible: out.feasible, maxRange, rangeUsed: rangeKm, cls: C,
   };
 }
 

@@ -67,14 +67,23 @@ function run() {
 function renderAnalysis() {
   const C = A.CLASS[D.cls];
   $('hudName').textContent = D.name || 'Custom design';
-  $('hudCls').textContent = `${C.label} · ${D.pax} seat${D.pax === 1 ? '' : 's'} · ${D.range_km.toLocaleString()} km at Mach ${D.mach.toFixed(2)}`;
-  if (!R.feasible) $('hudW0').textContent = 'does not close';
-  else { const from = renderAnalysis.w || R.W0 * 0.6, to = R.W0, t0 = performance.now(); renderAnalysis.w = to;
+  $('hudCls').textContent = `${C.label} · ${D.pax} seat${D.pax === 1 ? '' : 's'} · ${(R.feasible ? D.range_km : R.maxRange).toLocaleString()} km at Mach ${D.mach.toFixed(2)}`;
+  const ban = $('banner');
+  if (!R.feasible) {
+    $('hudW0').textContent = R.maxRange ? `${R.maxRange.toLocaleString()} km` : 'no range';
+    $('hudW0lab').textContent = 'maximum range of this airframe';
+    ban.hidden = false;
+    $('banTxt').textContent = R.maxRange
+      ? `${D.range_km.toLocaleString()} km is out of reach: fuel plus structure would weigh more than the aircraft itself. This design tops out at ${R.maxRange.toLocaleString()} km, and the numbers shown are for that range (MTOW ${t1(R.W0)}). To go further: fewer seats, a bigger wing or span, composite structure, a lower cruise Mach, or start from the long-range widebody.`
+      : 'This airframe cannot carry its payload any useful distance. Reduce payload or enlarge the wing.';
+    if (renderAnalysis.lastBad !== D.range_km + ':' + D.pax) { renderAnalysis.lastBad = D.range_km + ':' + D.pax; say(R.maxRange ? `That range is beyond this airframe. Its maximum is ${R.maxRange.toLocaleString()} km; I am showing the aircraft sized for that. Try fewer seats, composite structure or the widebody preset.` : 'This payload cannot be carried with this wing.'); }
+  } else { ban.hidden = true; $('hudW0lab').textContent = 'maximum take-off weight'; renderAnalysis.lastBad = null; }
+  if (R.feasible) { const from = renderAnalysis.w || R.W0 * 0.6, to = R.W0, t0 = performance.now(); renderAnalysis.w = to;
     const tick = now => { const f = Math.min(1, (now - t0) / 500), e = 1 - (1 - f) ** 3; $('hudW0').textContent = t1(from + (to - from) * e); if (f < 1 && renderAnalysis.w === to) requestAnimationFrame(tick); };
     requestAnimationFrame(tick); }
   const eng = C.jet ? (R.Teng_kN ? `${R.Teng_kN.toFixed(0)} kN` : '—') : `${Math.round(D.tw * R.W0 * 2.20462 * 0.7457 / Math.max(D.eng.n, 1))} kW`;
   const figs = [
-    ['Fuel for the mission', t1(R.Wf)], ['Empty weight', t1(R.We)], ['Cruise L/D', R.LD.toFixed(1)], ['Best L/D', R.LDmax.toFixed(1)],
+    [R.feasible ? 'Fuel for the mission' : `Fuel at max range`, t1(R.Wf)], [R.feasible ? 'Take-off weight' : 'Take-off weight at max range', t1(R.W0)], ['Empty weight', t1(R.We)], ['Cruise L/D', R.LD.toFixed(1)], ['Best L/D', R.LDmax.toFixed(1)],
     ['Wing area', R.S.toFixed(0) + ' m²'], ['Aspect ratio', R.AR.toFixed(1)], ['Zero-lift drag', (R.CD0 * 1e4).toFixed(0) + ' counts'], ['Drag-rise Mach', R.Mdd.toFixed(3)],
     ['Static margin', (R.SM * 100).toFixed(1) + ' % MAC'], ['Take-off field', Math.round(R.tofl) + ' m'], [`Approach, ${(R.Vapp * 1.944).toFixed(0)} kt`, R.Vapp.toFixed(0) + ' m/s'],
     ['Fuel per seat', D.pax > 1 ? R.perSeat.toFixed(2) + ' L/100 km' : '—'], [C.jet ? 'Thrust per engine' : 'Power per engine', eng], ['Wing loading', (R.WS).toFixed(0) + ' kg/m²'],
@@ -405,7 +414,7 @@ function buildCallouts() {
     ['wing', 'WING', `${R.S.toFixed(0)} m² · AR ${R.AR.toFixed(1)}`, `sweep ${R.lamQ.toFixed(0)}° · t/c ${D.wing.tc.toFixed(2)}`],
     ['engine', 'PROPULSION', eng, D.eng.type],
     ['tail', 'STABILITY', `SM ${(R.SM * 100).toFixed(1)} %`, R.VH ? `tail volume ${R.VH.toFixed(2)}` : 'tailless'],
-    ['nose', 'MISSION', `${D.pax} seat${D.pax === 1 ? '' : 's'} · ${D.range_km.toLocaleString()} km`, `Mach ${D.mach.toFixed(2)} at ${(D.alt / 1000).toFixed(1)} km`],
+    ['nose', 'MISSION', `${D.pax} seat${D.pax === 1 ? '' : 's'} · ${(R.feasible ? D.range_km : R.maxRange).toLocaleString()} km${R.feasible ? '' : ' max'}`, `Mach ${D.mach.toFixed(2)} at ${(D.alt / 1000).toFixed(1)} km`],
   ].filter(it => anchors[it[0]]);
   $('callouts').innerHTML = items.map(([k, t, v, sub]) => `<div class="callout" data-k="${k}"><b>${esc(t)}</b><i>${esc(v)}</i>${esc(sub)}</div>`).join('')
     + `<div class="dim" data-k="dimSpan">SPAN ${R.b.toFixed(1)} m</div>` + (anchors.dimLen ? `<div class="dim" data-k="dimLen">LENGTH ${D.fus.L.toFixed(1)} m</div>` : '');
@@ -426,7 +435,8 @@ function placeCallouts() {
     const [sx, sy] = OFFS[k] || [1, -1], ex = p.x + sx * (small ? 34 : 70), ey = p.y + sy * (small ? 26 : 46);
     const w = el.offsetWidth, h = el.offsetHeight;
     let lx = sx > 0 ? ex + 6 : ex - w - 6, ly = ey - h / 2;
-    lx = Math.max(8, Math.min(W - w - 8, lx)); ly = Math.max(small ? 90 : 120, Math.min(H - h - 130, ly));
+    lx = Math.max(8, Math.min(W - w - 8, lx)); const bn = $('banner'), top = bn.hidden ? (small ? 90 : 120) : bn.offsetTop + bn.offsetHeight + 10;
+    ly = Math.max(top, Math.min(H - h - 130, ly));
     for (let k2 = 0; k2 < 6; k2++) { const hit = placed.find(r => lx < r.x + r.w + 6 && lx + w + 6 > r.x && ly < r.y + r.h + 6 && ly + h + 6 > r.y); if (!hit) break; ly = hit.y + hit.h + 8; }
     placed.push({ x: lx, y: ly, w, h });
     el.style.left = lx + 'px'; el.style.top = ly + 'px'; el.style.display = p.vis ? '' : 'none';
@@ -646,6 +656,7 @@ function local(q) {
   }
   if (changes.length) {
     const b = R; applyChanges(changes);
+    if (!R.feasible) return null;   // the range warning was already posted
     const bad = R.checks.filter(c => c.state === 'fail').map(c => c.label);
     return `Done. MTOW ${t1(b.W0)} → ${t1(R.W0)}, fuel ${t1(b.Wf)} → ${t1(R.Wf)}, cruise L/D ${b.LD.toFixed(1)} → ${R.LD.toFixed(1)}.` + (bad.length ? ` Watch: ${bad.join('; ')}.` : ' All checks hold.');
   }
@@ -656,7 +667,7 @@ $('ask').addEventListener('submit', async e => {
   $('orb').classList.add('busy');
   try {
     if (sample) await askClaude(q);
-    else say(local(q));
+    else { const m = local(q); if (m) say(m); }
   } catch (err) {
     if (err && err.code === 'not_granted') { sample = null; $('jstatus').textContent = 'Claude access declined: VEDA is in offline command mode.'; say(local(q)); }
     else if (err && err.code === 'rate_limited') say('I need a moment; too many requests. Try again shortly.');
