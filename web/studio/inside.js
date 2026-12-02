@@ -15,13 +15,15 @@ const A = root.AeroCore || require('./core.js');
 const G = 9.80665, D2R = Math.PI / 180;
 
 const MATERIALS = {
-  al2024: { label: 'Aluminium 2024-T3', rho: 2780, sig: 290e6, hoop: 100e6, E: 73e9 },
-  al7075: { label: 'Aluminium 7075-T6', rho: 2810, sig: 360e6, hoop: 110e6, E: 72e9 },
-  alli:   { label: 'Aluminium-lithium 2099', rho: 2630, sig: 380e6, hoop: 120e6, E: 78e9 },
-  cfrp:   { label: 'Carbon fibre (CFRP)', rho: 1580, sig: 520e6, hoop: 170e6, E: 70e9 },
-  ti:     { label: 'Titanium Ti-6Al-4V', rho: 4430, sig: 650e6, hoop: 230e6, E: 114e9 },
+  al2024: { label: 'Aluminium 2024-T3', rho: 2780, sig: 290e6, hoop: 100e6, E: 73e9, Tmax: 420 },
+  al7075: { label: 'Aluminium 7075-T6', rho: 2810, sig: 360e6, hoop: 110e6, E: 72e9, Tmax: 400 },
+  alli:   { label: 'Aluminium-lithium 2099', rho: 2630, sig: 380e6, hoop: 120e6, E: 78e9, Tmax: 410 },
+  cfrp:   { label: 'Carbon fibre (CFRP)', rho: 1580, sig: 520e6, hoop: 170e6, E: 70e9, Tmax: 450 },
+  ti:     { label: 'Titanium Ti-6Al-4V', rho: 4430, sig: 650e6, hoop: 230e6, E: 114e9, Tmax: 800 },
+  inconel:{ label: 'Nickel superalloy (Inconel 718)', rho: 8190, sig: 900e6, hoop: 300e6, E: 200e9, Tmax: 1250 },
+  cmc:    { label: 'Ceramic composite (C/SiC)', rho: 2100, sig: 300e6, hoop: 100e6, E: 90e9, Tmax: 1900 },
 };
-const NLIMIT = { transport: 2.5, bwb: 2.5, bizjet: 2.5, turboprop: 2.5, light: 3.8, fighter: 7.0 };
+const NLIMIT = { transport: 2.5, bwb: 2.5, bizjet: 2.5, turboprop: 2.5, light: 3.8, fighter: 7.0, hypersonic: 3.0 };
 
 function defaults(d) {
   const c = d.cls, comp = d.composite;
@@ -31,7 +33,8 @@ function defaults(d) {
     frame_pitch: c === 'light' ? 0.4 : 0.53, stringer_pitch: 0.19,
     seat_pitch: c === 'bizjet' ? 1.3 : c === 'turboprop' ? 0.76 : c === 'light' ? 0.95 : 0.74, premium_rows: c === 'transport' && d.pax > 250 ? 6 : c === 'bizjet' ? 0 : 0,
     tank_span: c === 'fighter' ? 0.7 : c === 'bizjet' ? 0.93 : 0.85, centre_tank: c !== 'light' && c !== 'bwb', aux_tank: c === 'bizjet' ? 8 : 0,
-    gear_h: c === 'transport' ? (d.pax > 250 ? 3.2 : 1.85) : ({ bwb: 2.2, bizjet: 1.1, turboprop: 1.2, light: 0.4, fighter: 1.15 }[c] ?? 1.5),
+    gear_h: c === 'transport' ? (d.pax > 250 ? 3.2 : 1.85) : ({ bwb: 2.2, bizjet: 1.1, turboprop: 1.2, light: 0.4, fighter: 1.15, hypersonic: 1.7 }[c] ?? 1.5),
+    fuel: 'jet',
     tipback: 15,
     bpr: d.eng.type === 'turbofan' ? (c === 'bizjet' ? 5.5 : 10) : null, opr: d.eng.type === 'turbofan' ? (c === 'bizjet' ? 40 : 50) : null,
   };
@@ -111,7 +114,7 @@ function internals(d, R) {
 
   /* ---------- cabin ---------- */
   const cab = { ok: true };
-  if (d.cls === 'fighter') { cab.kind = 'cockpit'; cab.abreast = 1; cab.rows = 1; cab.seats = []; }
+  if (d.cls === 'fighter' || (d.cls === 'hypersonic' && d.pax <= 8)) { cab.kind = 'cockpit'; cab.abreast = 1; cab.rows = 1; cab.seats = []; }
   else if (d.cls === 'bwb') {
     const yIn = w.eta_k * b2 * 0.82, x0 = wst[0].x + 0.12 * wst[0].c, x1 = wst[0].x + 0.62 * wst[0].c;
     const area = 2 * yIn * (x1 - x0) * 0.62, need = d.pax * (I.seat_pitch * 0.5 + 0.18) + 0.25 * d.pax;
@@ -173,8 +176,12 @@ function internals(d, R) {
   }
   Vw *= 2;
   const Vc = I.centre_tank ? (I.spar_r - I.spar_f) * w.cr * 0.88 * tcAt(0) * w.cr * 0.85 * (f.on ? f.D : 0.1 * w.span) : 0;
-  const Vaux = I.aux_tank || 0, cap = (Vw + Vc + Vaux) * 800, needF = R.Wf;
-  out.fuel = { Vw, Vc, Vaux, cap, need: needF, y0: yT0 };
+  // slender hypersonic bodies carry most fuel in integral fuselage tanks (aft of the cockpit, around the engine bay)
+  let Vfus = 0;
+  if (d.cls === 'hypersonic' && f.on) { for (let i = 0; i < 60; i++) { const x = f.L * (0.18 + 0.72 * (i + 0.5) / 60), r = fusProfile(d, x).r; Vfus += Math.PI * r * r * f.L * 0.72 / 60; } Vfus *= 0.6; }
+  const rhoF = I.fuel === 'h2' ? 71 : 800;
+  const Vaux = I.aux_tank || 0, cap = (Vw + Vc + Vaux + Vfus) * rhoF, needF = R.Wf;
+  out.fuel = { Vw, Vc, Vaux, Vfus, cap, need: needF, y0: yT0, rho: rhoF, kind: I.fuel === 'h2' ? 'Liquid hydrogen' : 'Kerosene / JP-7' };
   chk(cap >= needF, cap >= 0.92 * needF, 'Tanks hold the mission fuel', `${(cap / 1000).toFixed(1)} t for ${(needF / 1000).toFixed(1)} t`, 'fuel');
 
   /* ---------- landing gear ---------- */
@@ -208,7 +215,14 @@ function internals(d, R) {
   if (d.eng.type === 'turbofan') {
     const bpr = I.bpr, opr = I.opr;
     out.engine = { bpr, opr, sfc: R.sfc, fanD: R.nacelle ? R.nacelle.dn * 0.86 : 0, thrust: R.Teng_kN, stages: { lpc: opr > 30 ? 3 : 2, hpc: Math.round(Math.max(5, Math.min(11, opr / 4.5))), hpt: opr > 30 ? 2 : 1, lpt: Math.round(Math.max(1, Math.min(7, bpr * 0.6))) } };
-  } else out.engine = { type: d.eng.type, sfc: R.sfc };
+  } else out.engine = { type: d.eng.type, label: R.engine ? R.engine.label : d.eng.type, sfc: R.sfc, isp: R.isp, mode: R.mode, fuel: I.fuel };
+
+  /* ---------- heating ---------- */
+  out.heat = { Trec: R.Trec, Tstag: R.Tstag, wingMax: mw.Tmax, fusMax: mf.Tmax };
+  if (d.mach >= 1.5) {
+    chk(R.Tstag <= mw.Tmax, R.Tstag <= mw.Tmax * 1.08, `Leading edges survive heating (${mw.label})`, `${Math.round(R.Tstag - 273)} °C vs ${Math.round(mw.Tmax - 273)} °C limit`, 'structure');
+    chk(R.Trec <= mf.Tmax, R.Trec <= mf.Tmax * 1.08, `Fuselage skin survives heating (${mf.label})`, `${Math.round(R.Trec - 273)} °C vs ${Math.round(mf.Tmax - 273)} °C limit`, 'structure');
+  }
 
   return out;
 }
@@ -238,7 +252,8 @@ function weather(d, R, I, wx) {
   const tofl = sg * (C.jet ? 1.66 : 1.35) + (C.jet ? 150 : 60);
   const fix = C.jet ? 150 : 60, k = C.jet ? 1.66 : 1.35;
   const wAllow = tofl <= wx.rwy ? R.W0 : R.W0 * Math.sqrt(Math.max(wx.rwy - fix, 10) / Math.max(tofl - fix, 10));
-  chk(tofl <= wx.rwy, tofl <= wx.rwy * 1.1, `Take-off on a ${wx.rwy} m runway`, tofl <= wx.rwy ? `${Math.round(tofl)} m needed` : `${Math.round(tofl)} m: limit weight ${(wAllow / 1000).toFixed(1)} t`);
+  if (R.selfTO === false) res.push({ state: 'ok', label: 'Take-off', val: d.eng.boost ? 'air-launched with a rocket booster' : 'no static thrust: needs a booster' });
+  else chk(tofl <= wx.rwy, tofl <= wx.rwy * 1.1, `Take-off on a ${wx.rwy} m runway`, tofl <= wx.rwy ? `${Math.round(tofl)} m needed` : `${Math.round(tofl)} m: limit weight ${(wAllow / 1000).toFixed(1)} t`);
   // landing
   const Vs = Math.sqrt(2 * R.Wland * G / (rho * R.S * clmax)), Vapp = 1.23 * Vs;
   const wsl = R.Wland / R.S * 2.20462 / (3.28084 ** 2);

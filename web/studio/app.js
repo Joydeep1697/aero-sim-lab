@@ -11,6 +11,7 @@ const MATS = Object.entries(A.MATERIALS).map(([k, v]) => [k, v.label]);
 
 /* ================= parameter panel ================= */
 const isJet = () => A.CLASS[D.cls].jet;
+const HS = ['ramjet', 'scramjet', 'ramscram', 'tbcc'];
 const GROUPS = [
   ['Mission', [
     ['cls', 'Aircraft class', 'select', Object.keys(A.CLASS).map(k => [k, A.CLASS[k].label])],
@@ -24,12 +25,13 @@ const GROUPS = [
   ['Tails', [['ht.on', 'Horizontal tail', 'bool'], ['ht.ttail', 'T-tail (on top of the fin)', 'bool'], ['ht.span', 'Tailplane span', 'm', 1], ['ht.cr', 'Tailplane root chord', 'm', 2], ['ht.ct', 'Tailplane tip chord', 'm', 2],
     ['ht.sweep', 'Tailplane sweep', '°', 1], ['ht.x_le', 'Tailplane position', 'm', 1], ['ht.z', 'Tailplane height', 'm', 1],
     ['vt.n', 'Fins', 'select', [[0, 'None'], [1, 'One'], [2, 'Twin']]], ['vt.height', 'Fin height', 'm', 1], ['vt.cr', 'Fin root chord', 'm', 2], ['vt.ct', 'Fin tip chord', 'm', 2], ['vt.sweep', 'Fin sweep', '°', 1], ['vt.x_le', 'Fin position', 'm', 1], ['vt.y', 'Twin-fin spacing', 'm', 1]]],
-  ['Engines', [['eng.n', 'Number of engines', 'select', [[0, '0'], [1, '1'], [2, '2'], [3, '3'], [4, '4']]], ['eng.type', 'Engine type', 'select', [['turbofan', 'Turbofan'], ['turboprop', 'Turboprop'], ['piston', 'Piston + propeller'], ['internal', 'Buried jets (fighter)']]],
-    ['eng.mount', 'Engine position', 'select', [['wing', 'Under / on the wing'], ['aft', 'Rear fuselage'], ['top', 'On top, rear'], ['nose', 'Nose'], ['internal', 'Inside fuselage']]]]],
+  ['Engines', [['eng.n', 'Number of engines', 'select', [[0, '0'], [1, '1'], [2, '2'], [3, '3'], [4, '4']]], ['eng.type', 'Engine type', 'select', Object.entries(A.ENGINES).map(([k, e]) => [k, e.label])],
+    ['eng.mount', 'Engine position', 'select', [['wing', 'Under / on the wing'], ['aft', 'Rear fuselage'], ['top', 'On top, rear'], ['nose', 'Nose'], ['internal', 'Inside fuselage'], ['belly', 'Under the body (air-breathing inlet)']]],
+    ['eng.boost', 'Rocket booster / carrier drop (ramjet, scramjet)', 'bool']]],
   ['Structure', [['int.mat_wing', 'Wing material', 'select', MATS], ['int.mat_fus', 'Fuselage material', 'select', MATS], ['int.spar_f', 'Front spar (share of chord)', '', 2], ['int.spar_r', 'Rear spar (share of chord)', '', 2],
     ['int.rib_pitch', 'Rib spacing', 'm', 2], ['int.frame_pitch', 'Fuselage frame spacing', 'm', 2], ['int.stringer_pitch', 'Stringer spacing', 'm', 2]]],
   ['Cabin', [['int.seat_pitch', 'Economy seat pitch', 'm', 2], ['int.premium_rows', 'Business-class rows', '', 0]]],
-  ['Fuel system', [['int.tank_span', 'Wing tanks reach (share of semi-span)', '', 2], ['int.centre_tank', 'Centre wing tank', 'bool'], ['int.aux_tank', 'Auxiliary fuselage tank', 'm³', 1]]],
+  ['Fuel system', [['int.fuel', 'Fuel', 'select', [['jet', 'Kerosene / JP-7'], ['h2', 'Liquid hydrogen']]], ['int.tank_span', 'Wing tanks reach (share of semi-span)', '', 2], ['int.centre_tank', 'Centre wing tank', 'bool'], ['int.aux_tank', 'Auxiliary fuselage tank', 'm³', 1]]],
   ['Landing gear', [['int.gear_h', 'Gear height below the belly', 'm', 2], ['int.tipback', 'Tip-back angle', '°', 1]]],
   ['Engine core', [['int.bpr', 'Bypass ratio (turbofan)', '', 1], ['int.opr', 'Overall pressure ratio', '', 0]]],
 ];
@@ -62,6 +64,8 @@ function onParam(e) {
   if (p === 'cls') { const C = A.CLASS[v]; if (!C.jet && D.tw > 0.3) D.tw = 0.1; if (C.jet && D.tw < 0.2) D.tw = 0.3; }
   if (p === 'eng.type' && v === 'internal') D.eng.mount = 'internal';
   if (p === 'eng.type' && v === 'piston') D.eng.mount = 'nose';
+  if (p === 'eng.type' && HS.includes(v)) { D.eng.mount = 'belly'; if (D.mach < A.ENGINES[v].lo) D.mach = Math.min(A.ENGINES[v].hi, Math.max(A.ENGINES[v].lo + 0.5, 5)); }
+  if (p === 'eng.type' && !HS.includes(v) && D.eng.mount === 'belly') D.eng.mount = v === 'internal' ? 'internal' : 'wing';
   if (p === 'cls' || p === 'eng.type') A.ensureInt(D);
   if (e.type === 'change') commit();
   schedule();
@@ -98,7 +102,7 @@ function renderAnalysis() {
   const figs = [
     [R.feasible ? 'Fuel for the mission' : `Fuel at max range`, t1(R.Wf)], [R.feasible ? 'Take-off weight' : 'Take-off weight at max range', t1(R.W0)], ['Empty weight', t1(R.We)], ['Cruise L/D', R.LD.toFixed(1)], ['Best L/D', R.LDmax.toFixed(1)],
     ['Wing area', R.S.toFixed(0) + ' m²'], ['Aspect ratio', R.AR.toFixed(1)], ['Zero-lift drag', (R.CD0 * 1e4).toFixed(0) + ' counts'], ['Drag-rise Mach', R.Mdd.toFixed(3)],
-    ['Static margin', (R.SM * 100).toFixed(1) + ' % MAC'], ['Take-off field', Math.round(R.tofl) + ' m'], [`Approach, ${(R.Vapp * 1.944).toFixed(0)} kt`, R.Vapp.toFixed(0) + ' m/s'],
+    ['Static margin', (R.SM * 100).toFixed(1) + ' % MAC'], ['Take-off field', isFinite(R.tofl) ? Math.round(R.tofl) + ' m' : (D.eng.boost ? 'air launch' : 'no static thrust')], [`Approach, ${(R.Vapp * 1.944).toFixed(0)} kt`, R.Vapp.toFixed(0) + ' m/s'],
     ['Fuel per seat', D.pax > 1 ? R.perSeat.toFixed(2) + ' L/100 km' : '—'], [C.jet ? 'Thrust per engine' : 'Power per engine', eng], ['Wing loading', (R.WS).toFixed(0) + ' kg/m²'],
   ];
   $('figs').innerHTML = figs.map(([l, v]) => `<div class="fig"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
@@ -154,11 +158,13 @@ function renderInside() {
   if ((k === 'all' || k === 'cabin') && C.kind === 'tube') items.push(['Seats abreast', `${C.abreast} · ${C.aisles} aisle${C.aisles === 1 ? '' : 's'}`], ['Rows', `${C.premRows ? C.premRows + ' business + ' : ''}${C.econRows} economy`],
     ['Cabin length used', `${C.need.toFixed(1)} of ${C.avail.toFixed(1)} m`], ['Exit pairs', C.exitPairs], ...(C.cargo != null ? [['Cargo holds', C.cargo.toFixed(0) + ' m³']] : []), ['Lavatories · galleys', `${C.lavs} · ${C.galleys}`]);
   if ((k === 'all' || k === 'cabin') && C.kind === 'bwb') items.push(['Seats placed in centre-body', `${C.placed} of ${D.pax}`]);
-  if (k === 'all' || k === 'fuel') items.push(['Fuel capacity', t1(Fu.cap)], ['Mission fuel', t1(Fu.need)], ['Wing tanks', (Fu.Vw).toFixed(1) + ' m³'], ['Centre + aux tanks', (Fu.Vc + Fu.Vaux).toFixed(1) + ' m³']);
+  if (k === 'all' || k === 'fuel') items.push(['Fuel capacity', t1(Fu.cap)], ['Mission fuel', t1(Fu.need)], ['Wing tanks', (Fu.Vw).toFixed(1) + ' m³'], ['Centre + aux tanks', (Fu.Vc + Fu.Vaux).toFixed(1) + ' m³'], ...(Fu.Vfus ? [['Fuselage tanks', Fu.Vfus.toFixed(1) + ' m³']] : []), ['Fuel', Fu.kind]);
   if (k === 'all' || k === 'gear') items.push(['Main wheels', `${Gr.wheels} on ${Gr.struts} legs`], ['Nose-wheel load', (Gr.noseShare * 100).toFixed(0) + ' %'], ['Tail-strike angle', Gr.strike.toFixed(1) + '°'], ...(Gr.engClear != null ? [['Engine ground clearance', Gr.engClear.toFixed(2) + ' m']] : []));
   if ((k === 'all' || k === 'engine') && E.bpr != null) items.push(['Bypass ratio', E.bpr.toFixed(1)], ['Pressure ratio', E.opr.toFixed(0)], ['Cruise fuel burn (TSFC)', E.sfc.toFixed(3) + ' /h'], ['Fan diameter', E.fanD.toFixed(2) + ' m'],
     ['Stages: LPC · HPC · HPT · LPT', `${E.stages.lpc} · ${E.stages.hpc} · ${E.stages.hpt} · ${E.stages.lpt}`]);
-  if ((k === 'engine') && E.bpr == null) items.push(['Engine', D.eng.type], ['Cruise fuel burn', E.sfc.toFixed(3) + ' /h']);
+  if ((k === 'all' || k === 'engine') && HS.includes(D.eng.type)) items.push(['Engine', E.label], ['Mode at cruise', `${E.mode} · Mach ${D.mach.toFixed(1)}`], ['Specific impulse', Math.round(E.isp) + ' s'], ['Fuel', Fu.kind],
+    ['Skin temperature', Math.round(RI.heat.Trec - 273) + ' °C'], ['Leading-edge temperature', Math.round(RI.heat.Tstag - 273) + ' °C'], ...(R.selfTO ? [] : [['Launch', D.eng.boost ? `rocket booster ≈ ${t1(R.boostM)}` : 'needs a booster']]));
+  else if ((k === 'engine') && E.bpr == null) items.push(['Engine', E.label || D.eng.type], ['Cruise fuel burn', E.sfc.toFixed(3) + ' /h'], ...(D.mach >= 1.5 ? [['Skin temperature', Math.round(RI.heat.Trec - 273) + ' °C']] : []));
   $('insideFigs').innerHTML = items.map(([l, v]) => `<div class="fig"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
   drawSeatMap();
   syncXray();
@@ -192,7 +198,7 @@ function renderStress() {
   $('wx_runway').value = wx.runway; $('wx_icing').checked = !!wx.icing;
   document.querySelectorAll('#wxChips [data-wx]').forEach(b => b.setAttribute('aria-pressed', b.dataset.wx === stress.key));
   $('wxGo').textContent = stress.on ? 'Stop test' : 'Run test';
-  $('wxFigs').innerHTML = [['Peak gust load', WX.nGust.toFixed(2) + ' g'], ['Strength margin', (WX.margin * 100).toFixed(0) + ' %'], ['Take-off distance', Math.round(WX.tofl) + ' m'], ['Landing distance', Math.round(WX.lfl) + ' m'],
+  $('wxFigs').innerHTML = [['Peak gust load', WX.nGust.toFixed(2) + ' g'], ['Strength margin', (WX.margin * 100).toFixed(0) + ' %'], ['Take-off distance', R.selfTO === false ? 'air launch' : Math.round(WX.tofl) + ' m'], ['Landing distance', Math.round(WX.lfl) + ' m'],
     ['Max take-off weight here', t1(WX.wAllow)], ['Crosswind limit', (WX.xlim * 1.944).toFixed(0) + ' kt']].map(([l, v]) => `<div class="fig"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
   $('wxRes').innerHTML = WX.res.map(c => `<li class="${c.state}"><i></i><span>${esc(c.label)}</span><em>${esc(c.val)}</em></li>`).join('');
   $('livegBox').hidden = !stress.on; $('wxName').textContent = stress.on ? `${wx.name || 'Custom weather'} · wing flex true scale` : '';
@@ -409,6 +415,33 @@ function nacelle(x, y, z, dn, ln, kind) {
   if (kind === 'prop') propeller(x - 0.08 * ln, y, z, rr * 3.4, D.cls === 'light' ? 2 : 6);
   if (kind === 'fan' && view.xray && (view.sys === 'all' || view.sys === 'engine')) cutaway(x, y, z, dn, ln);
 }
+// air-breathing hypersonic flowpath under the body: forebody ramp -> cowl lip -> isolator -> combustor -> expansion nozzle
+let hotMat = null;
+function bellyEngines(f, n) {
+  const L = f.L, wEach = Math.min(f.D * 0.42, f.D * 0.9 / n), h = f.D * 0.22, gap = 0.04 * f.D;
+  const xs = { ramp: 0.22 * L, lip: 0.42 * L, iso: 0.52 * L, comb: 0.62 * L, noz: 0.8 * L, end: 0.99 * L };
+  const zb = x => { const p = A.fusProfile(D, x); return p.zc - p.r * 0.92; };
+  const totalW = n * wEach + (n - 1) * gap;
+  for (let i = 0; i < n; i++) {
+    const yc = -totalW / 2 + wEach / 2 + i * (wEach + gap), y0 = yc - wEach / 2, y1 = yc + wEach / 2;
+    const secs = [];
+    for (let t = 0; t <= 24; t++) {
+      const x = xs.ramp + (xs.end - xs.ramp) * t / 24, top = zb(x);
+      const depth = x < xs.lip ? h * (x - xs.ramp) / (xs.lip - xs.ramp) : x > xs.noz ? h * (1 - 0.65 * (x - xs.noz) / (xs.end - xs.noz)) : h;
+      const bot = top - Math.max(depth, 0.01);
+      secs.push([[x, y0, top], [x, y1, top], [x, y1, bot], [x, y0, bot]]);
+    }
+    addMesh(loft(secs), body());
+    anchors.engine = anchors.engine || [xs.comb, yc, zb(xs.comb) - h];
+    if (view.xray && (view.sys === 'all' || view.sys === 'engine')) {
+      hotMat = hotMat || new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+      const seg = (xa, xb, mat, k) => { const g = new THREE.Mesh(new THREE.BoxGeometry(xb - xa, h * k, wEach * 0.8), mat); g.position.set(...P3((xa + xb) / 2, yc, zb((xa + xb) / 2) - h * 0.5)); craft.add(g); };
+      seg(xs.lip, xs.iso, M.glow, 0.5);                         // isolator (shock train)
+      seg(xs.iso, xs.noz, hotMat, 0.6);                         // combustor
+      if (R.mode === 'turbine' || D.eng.type === 'tbcc') { const tj = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.32, h * 0.32, xs.noz - xs.lip, 16), M.glow); tj.rotation.z = Math.PI / 2; tj.position.set(...P3((xs.lip + xs.noz) / 2, yc, zb(xs.comb) + h * 0.35)); craft.add(tj); }
+    }
+  }
+}
 function propeller(x, y, z, diam, blades) {
   const g = new THREE.Group();
   anchors.engine = anchors.engine || [x, y, z];
@@ -440,7 +473,9 @@ function rebuild3D() {
   if (D.vt.n === 2) for (const s of [1, -1]) buildFin(D.vt.x_le, s * D.vt.y, fz, D.vt.height, D.vt.cr, D.vt.ct, D.vt.sweep);
   // engines
   const nac = R.nacelle, n = D.eng.n;
-  if (D.eng.type === 'internal' || D.eng.mount === 'internal') {
+  if (D.eng.mount === 'belly' && f.on && n > 0) {
+    bellyEngines(f, n);
+  } else if (D.eng.type === 'internal' || D.eng.mount === 'internal') {
     const nz = n >= 2 ? [-0.32, 0.32] : [0];
     for (const yy of nz) { const g = new THREE.Mesh(new THREE.CylinderGeometry(f.D * 0.22, f.D * 0.26, f.L * 0.06, 20, 1, true), darkOr()); anchors.engine = [f.L, yy * f.D, 0]; g.rotation.z = Math.PI / 2; g.position.set(...P3(f.L * 1.01, yy * f.D, 0)); craft.add(g); }
     for (const s of [1, -1]) { const box = new THREE.Mesh(new THREE.BoxGeometry(f.L * 0.16, f.D * 0.35, f.D * 0.28), body()); box.position.set(...P3(f.L * 0.34, s * f.D * 0.55, -0.05 * f.D)); craft.add(box); }
@@ -745,9 +780,10 @@ function gauge(label, val, lo, hi, txt, good) {
 }
 function renderGauges() {
   const C = A.CLASS[D.cls], mm = R.Mdd - D.mach;
-  $('gauges').innerHTML = gauge('CRUISE L/D', R.LD, 0, 25, R.LD.toFixed(1), R.LD > 10)
+  const sup = D.mach >= 1, tMax = RI && RI.heat ? RI.heat.fusMax - 273 : 400, tSk = R.Trec - 273;
+  $('gauges').innerHTML = gauge('CRUISE L/D', R.LD, 0, sup ? 12 : 25, R.LD.toFixed(1), sup ? R.LD > 0.7 * 4 * (D.mach + 3) / D.mach : R.LD > 10)
     + gauge('STATIC MARGIN', R.SM * 100, -10, 40, (R.SM * 100).toFixed(0) + '%', R.SM >= C.sm[0] && R.SM <= C.sm[1])
-    + (C.jet ? gauge('MACH MARGIN', mm, -0.1, 0.15, (mm >= 0 ? '+' : '') + mm.toFixed(2), mm >= -0.005) : gauge('FIELD', R.tofl, 0, C.tofl * 1.5, Math.round(R.tofl) + 'm', R.tofl <= C.tofl));
+    + (sup ? gauge('SKIN TEMP', tSk, 0, tMax * 1.3, Math.round(tSk) + '°C', tSk <= tMax) : C.jet ? gauge('MACH MARGIN', mm, -0.1, 0.15, (mm >= 0 ? '+' : '') + mm.toFixed(2), mm >= -0.005) : gauge('FIELD', R.tofl, 0, C.tofl * 1.5, Math.round(R.tofl) + 'm', R.tofl <= C.tofl));
 }
 
 /* ---- illustrative airflow streaks ---- */
@@ -870,12 +906,13 @@ function summary() {
     takeoff_field_m: Math.round(R.tofl), approach_speed_ms: +R.Vapp.toFixed(1), fuel_L_per_seat_100km: +R.perSeat.toFixed(2), design_closes: R.feasible,
     checks: R.checks.concat(RI.checks).map(c => `${c.state.toUpperCase()}: ${c.label} (${c.val})`),
     inside: { wing_root_bending_MNm: +(RI.struct.rootM / 1e6).toFixed(1), root_skin_mm: +(RI.struct.tRoot * 1000).toFixed(1), wing_material: RI.struct.mat, tip_deflection_1g_m: +RI.struct.tipDefl.toFixed(2),
-      seats_abreast: RI.cabin.abreast, fuel_capacity_t: +(RI.fuel.cap / 1000).toFixed(1), main_wheels: RI.gear.wheels, tail_strike_deg: +RI.gear.strike.toFixed(1), engine: RI.engine.bpr != null ? { bpr: RI.engine.bpr, opr: RI.engine.opr, tsfc: +RI.engine.sfc.toFixed(3) } : D.eng.type },
+      seats_abreast: RI.cabin.abreast, fuel_capacity_t: +(RI.fuel.cap / 1000).toFixed(1), main_wheels: RI.gear.wheels, tail_strike_deg: +RI.gear.strike.toFixed(1), engine: RI.engine.bpr != null ? { bpr: RI.engine.bpr, opr: RI.engine.opr, tsfc: +RI.engine.sfc.toFixed(3) } : { type: D.eng.type, mode: R.mode || undefined, isp_s: Math.round(R.isp), fuel: RI.fuel.kind, rocket_boost: D.eng.boost || undefined, booster_t: R.boostM ? +(R.boostM / 1000).toFixed(1) : undefined },
+      skin_temp_C: Math.round(R.Trec - 273), leading_edge_temp_C: Math.round(R.Tstag - 273), dynamic_pressure_kPa: +(R.q / 1000).toFixed(0) },
     weather: { active: stress.on, condition: stress.wx.name || 'custom', gust_load_g: +WX.nGust.toFixed(2), takeoff_m: Math.round(WX.tofl), landing_m: Math.round(WX.lfl), results: WX.res.map(c => `${c.state.toUpperCase()}: ${c.label} (${c.val})`) },
   };
 }
-const ENUMS = { cls: Object.keys(A.CLASS), 'eng.type': ['turbofan', 'turboprop', 'piston', 'internal'], 'eng.mount': ['wing', 'aft', 'top', 'nose', 'internal'], 'int.mat_wing': Object.keys(A.MATERIALS), 'int.mat_fus': Object.keys(A.MATERIALS) };
-const BOOLS = ['composite', 'fus.on', 'ht.on', 'ht.ttail', 'int.centre_tank'];
+const ENUMS = { cls: Object.keys(A.CLASS), 'eng.type': Object.keys(A.ENGINES), 'eng.mount': ['wing', 'aft', 'top', 'nose', 'internal', 'belly'], 'int.fuel': ['jet', 'h2'], 'int.mat_wing': Object.keys(A.MATERIALS), 'int.mat_fus': Object.keys(A.MATERIALS) };
+const BOOLS = ['composite', 'fus.on', 'ht.on', 'ht.ttail', 'int.centre_tank', 'eng.boost'];
 function applyChanges(changes) {
   commit(); undoStack.push(A.clone(D)); const done = [];
   for (const { path, value } of changes || []) {
@@ -884,13 +921,14 @@ function applyChanges(changes) {
     if (A.LIMITS[path] || path === 'tw' || path === 'eng.n' || path === 'vt.n') { const v = +value; if (isFinite(v)) { A.set(D, path, v); done.push(path); } }
   }
   if (D.eng.type === 'internal') D.eng.mount = 'internal';
+  if (HS.includes(D.eng.type)) D.eng.mount = 'belly'; else if (D.eng.mount === 'belly') D.eng.mount = D.eng.type === 'internal' ? 'internal' : 'wing';
   A.ensureInt(D);
   D.name = baseName() + ' (modified)';
   committed = A.clone(D); run(); return done;
 }
 const PARAM_DOC = Object.entries(A.LIMITS).map(([k, [lo, hi]]) => `${k} [${lo}..${hi}]`).join(', ')
   + `; int.mat_wing and int.mat_fus one of ${Object.keys(A.MATERIALS).map(k => k + ' (' + A.MATERIALS[k].label + ')').join(', ')}; tw (jets: thrust/weight 0.2-1.3; propeller classes: hp/lb 0.03-0.2); cls one of ${ENUMS.cls.join('/')}; eng.type ${ENUMS['eng.type'].join('/')}; eng.mount ${ENUMS['eng.mount'].join('/')}; booleans ${BOOLS.join(', ')}. Units: metres, degrees, km for range_km, metres for alt. wing.z: -1 low, 0 mid, 1 high. All x positions are metres from the nose.`;
-const SYSTEM_EXTRA = ` Internal design parameters (int.*) cover structure (materials: ${Object.keys(A.MATERIALS).join('/')}, spar positions, rib/frame/stringer spacing), cabin (seat pitch m, business rows), fuel (tank reach, centre tank, aux tank m3), landing gear (height below belly, tip-back angle) and engine core (bpr, opr). Weather tests: use stress_test; explain results like a certification engineer (gust loads per Pratt formula vs limit load; ultimate load is 1.5 x limit, so exceeding limit but staying under ultimate means permanent deformation risk and a needed redesign, not failure; hot-and-high runway-limited weight, wet/snow landing distance, crosswind limit). Use show_inside to show systems in X-ray.`;
+const SYSTEM_EXTRA = ` Internal design parameters (int.*) cover structure (materials: ${Object.keys(A.MATERIALS).join('/')}, spar positions, rib/frame/stringer spacing), cabin (seat pitch m, business rows), fuel (tank reach, centre tank, aux tank m3), landing gear (height below belly, tip-back angle) and engine core (bpr, opr). Weather tests: use stress_test; explain results like a certification engineer (gust loads per Pratt formula vs limit load; ultimate load is 1.5 x limit, so exceeding limit but staying under ultimate means permanent deformation risk and a needed redesign, not failure; hot-and-high runway-limited weight, wet/snow landing distance, crosswind limit). Use show_inside to show systems in X-ray. High speed: cruise Mach goes to 12 and altitude to 40 km. Engine types: ${Object.entries(A.ENGINES).map(([k, e]) => k + ' (' + e.label + ', Mach ' + e.lo + '-' + e.hi + ')').join(', ')}. Ramjets and scramjets give no static thrust: use tbcc (turbine + ramjet + scramjet) for runway take-off, or set eng.boost true for a rocket booster / carrier drop. Dual-mode (ramscram) runs as a ramjet below about Mach 5 and a scramjet above. int.fuel jet (JP-7) or h2 (liquid hydrogen: about 2.5x the Isp but 11x the tank volume and heavy insulated tanks). Above Mach 3 heating sizes the materials: titanium to about 530 C, Inconel to 980 C, C/SiC ceramic composite to 1630 C; leading edges run hottest. Keep dynamic pressure 20-95 kPa for air-breathers (fly higher as Mach rises). For a hypersonic design start from the hypersonic preset.`;
 const SYSTEM = `You are VEDA, the AI in an aircraft conceptual-design studio (like the advanced-design office at a major airframer). The engineer is Joydeep, an aeronautical engineer. Speak briefly (at most 3 short sentences unless asked for detail), confident, a little dry wit, technically exact. Use the tools to read and change the design; never invent numbers, quote only what tool results return. When you change something, say what you changed and the key effect (MTOW, fuel, L/D, any failed checks), and name the trade-off. For a new aircraft concept, start from the closest preset then adjust. Respect physics: explain why when a request is unrealistic. Parameters (path [min..max]): ${PARAM_DOC}. Presets: ${Object.keys(A.PRESETS).join(', ')}.` + SYSTEM_EXTRA;
 const TOOLS = [
   { name: 'get_design', description: 'Current design parameters and analysis results.', inputSchema: { type: 'object', properties: {} }, execute: () => ({ design: D, results: summary() }) },
@@ -1001,7 +1039,7 @@ const ALIASES = [
 ];
 function local(q) {
   const s = q.toLowerCase();
-  for (const k of Object.keys(A.PRESETS)) if (s.includes(k) || s.includes(A.PRESETS[k].name.toLowerCase()) || (k === 'bwb' && /blended|flying wing/.test(s)) || (k === 'light' && /cessna|trainer|light/.test(s)) || (k === 'fighter' && /fighter|jet fighter/.test(s))) {
+  for (const k of Object.keys(A.PRESETS)) if (s.includes(k) || s.includes(A.PRESETS[k].name.toLowerCase()) || (k === 'bwb' && /blended|flying wing/.test(s)) || (k === 'light' && /cessna|trainer|light/.test(s)) || (k === 'fighter' && /fighter|jet fighter/.test(s)) || (k === 'hypersonic' && /hypersonic|mach [5-9]|mach 1[0-2]/.test(s) && !/scram|ram ?jet|engine/.test(s))) {
     if (/make|load|start|build|design|give|create|switch|show|new/.test(s) || s.trim().split(/\s+/).length <= 3) { loadPreset(k); return `Loaded the ${A.PRESETS[k].name}: ${t1(R.W0)} take-off weight, cruise L/D ${R.LD.toFixed(1)}.`; }
   }
   if (/undo/.test(s)) { $('undo').click(); return 'Reverted the last change.'; }
@@ -1011,9 +1049,18 @@ function local(q) {
     const bad = WX.res.filter(c => c.state !== 'ok'); return `${A.WEATHER[k].name}: peak gust ${WX.nGust.toFixed(2)} g (limit ${RI.struct.nLim} g), take-off ${Math.round(WX.tofl)} m, landing ${Math.round(WX.lfl)} m. ` + (bad.length ? 'Concerns: ' + bad.map(c => `${c.label} (${c.val})`).join('; ') + '.' : 'The aircraft passes every check.'); }
   const sysMap = [[/engine (core|inside|cutaway)|inside the engine|turbine|compressor/, 'engine'], [/landing gear|wheels|undercarriage/, 'gear'], [/fuel tank|tanks/, 'fuel'], [/cabin|seats|seat map|interior/, 'cabin'], [/structure|spars?|ribs?|frames|skeleton/, 'structure'], [/x-?ray|inside|internal/, 'all']];
   for (const [re, k] of sysMap) if (re.test(s) && !/\d/.test(s)) { setSys(k); return `X-ray: ${SUBS.find(x => x[0] === k)[1].toLowerCase()}. The panel on the right has the numbers.`; }
-  for (const [mk] of Object.entries(A.MATERIALS)) { const lab = A.MATERIALS[mk].label.toLowerCase(); if ((s.includes(mk) || s.includes(lab.split(' ')[0]) || (mk === 'cfrp' && /carbon/.test(s)) || (mk === 'ti' && /titanium/.test(s))) && /wing|fuselage|material|make|build/.test(s) && /carbon|titanium|alumin|lithium|cfrp/.test(s)) {
+  for (const [mk] of Object.entries(A.MATERIALS)) { const lab = A.MATERIALS[mk].label.toLowerCase(); if ((s.includes(mk) || s.includes(lab.split(' ')[0]) || (mk === 'cfrp' && /carbon/.test(s)) || (mk === 'ti' && /titanium/.test(s)) || (mk === 'inconel' && /inconel|nickel|superalloy/.test(s)) || (mk === 'cmc' && /ceramic|c\/sic|cmc/.test(s))) && /wing|fuselage|material|make|build|skin/.test(s) && /carbon|titanium|alumin|lithium|cfrp|inconel|nickel|superalloy|ceramic|c\/sic|cmc/.test(s)) {
     const part = /fuselage|body/.test(s) ? 'int.mat_fus' : 'int.mat_wing'; const b = RI.struct.wingStruct; applyChanges([{ path: part, value: mk }]);
     return `${part === 'int.mat_wing' ? 'Wing' : 'Fuselage'} now ${A.MATERIALS[mk].label}. Wing box material ${t1(b)} → ${t1(RI.struct.wingStruct)}, root skin ${(RI.struct.tRoot * 1000).toFixed(1)} mm.`; } }
+  const engMap = [[/combined cycle|tbcc|turbine.*(ram|scram)|(ram|scram).*turbine/, 'tbcc'], [/dual[- ]mode|ram.*scram|scram.*ram/, 'ramscram'], [/scram ?jet|scramjet/, 'scramjet'], [/ram ?jet/, 'ramjet']];
+  for (const [re, k] of engMap) if (re.test(s) && /engine|use|fit|make|switch|put|give|design|build/.test(s)) {
+    if (D.cls !== 'hypersonic' && D.cls !== 'fighter') loadPreset('hypersonic');
+    const ch = [{ path: 'eng.type', value: k }]; if (!A.ENGINES[k].static) ch.push({ path: 'eng.boost', value: true });
+    const mm = s.match(/mach\s*(\d+(?:\.\d+)?)/); if (mm) ch.push({ path: 'mach', value: +mm[1] });
+    applyChanges(ch);
+    return `${A.ENGINES[k].label} fitted. Cruise Mach ${D.mach.toFixed(1)} in ${R.mode} mode, Isp ${Math.round(R.isp)} s, take-off weight ${t1(R.W0)}, skin ${Math.round(R.Trec - 273)} °C.` + (A.ENGINES[k].static ? '' : ` No static thrust, so it rides a rocket booster (≈ ${t1(R.boostM)}).`);
+  }
+  if (/hydrogen|lh2/.test(s)) { applyChanges([{ path: 'int.fuel', value: /no hydrogen|kerosene|jp-?7/.test(s) ? 'jet' : 'h2' }]); return `Fuel: ${RI.fuel.kind}. Isp ${Math.round(R.isp)} s, take-off weight ${t1(R.W0)}, tanks hold ${t1(RI.fuel.cap)} of ${t1(RI.fuel.need)} needed.`; }
   if (/optimi[sz]e/.test(s)) { const g = /weight|mtow/.test(s) ? 'mtow' : /l\/d|efficien/.test(s) ? 'ld' : 'fuel'; const r = doOptimise(g); return `Optimised for ${g === 'ld' ? 'lift-to-drag' : g === 'mtow' ? 'take-off weight' : 'fuel'}: MTOW ${t1(r.before.W0)} → ${t1(r.after.W0)}, fuel ${t1(r.before.Wf)} → ${t1(r.after.Wf)}.`; }
   if (/top view/.test(s)) { frame('top'); return 'Top view.'; } if (/side view/.test(s)) { frame('side'); return 'Side view.'; }
   if (/t-?tail/.test(s)) { applyChanges([{ path: 'ht.ttail', value: !/no t-?tail|remove/.test(s) }]); return 'T-tail ' + (D.ht.ttail ? 'fitted.' : 'removed.'); }
