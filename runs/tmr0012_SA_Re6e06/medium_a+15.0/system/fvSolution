@@ -1,0 +1,56 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      fvSolution;
+}
+
+solvers
+{
+    p
+    {
+        solver          GAMG;
+        smoother        GaussSeidel;
+        tolerance       1e-8;
+        relTol          0.05;
+    }
+    Phi
+    {
+        solver          GAMG;
+        smoother        GaussSeidel;
+        tolerance       1e-8;
+        relTol          0.01;
+    }
+    "(U|nuTilda)"
+    {
+        solver          smoothSolver;
+        smoother        symGaussSeidel;
+        tolerance       1e-10;
+        relTol          0.1;
+    }
+}
+SIMPLE
+{
+    nNonOrthogonalCorrectors 1;
+    consistent      yes;
+    residualControl
+    {
+        p               1e-6;
+        U               1e-7;
+        "(nuTilda)"  1e-7;
+    }
+}
+relaxationFactors
+{
+    equations
+    {
+        U               0.9;
+        "(nuTilda)" 0.8;
+    }
+}
+potentialFlow
+{
+    nNonOrthogonalCorrectors 5;
+}

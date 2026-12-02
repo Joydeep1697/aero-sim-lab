@@ -1,0 +1,135 @@
+/*---------------------------------------------------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2412                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+Build  : v2412 OPENFOAM=2412 version=v2412
+Arch   : "LSB;label=32;scalar=64"
+Exec   : blockMesh
+Date   : Dec 02 2026
+Time   : 13:35:21
+Host   : vm
+PID    : 16302
+I/O    : uncollated
+Case   : /tmp/v10
+nProcs : 1
+trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).
+fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 5, maxFileModificationPolls 20)
+allowSystemOperations : Allowing user-supplied system call operations
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+Create time
+
+Creating block mesh from "system/blockMeshDict"
+--> FOAM IOWarning :
+    Found [v1012] 'convertToMeters' entry instead of 'scale' in dictionary "system/blockMeshDict"
+
+    This keyword is 168 months old.
+
+Creating block edges
+No non-planar block faces defined
+Creating topology blocks
+
+Creating topology patches - from boundary section
+
+Creating block mesh topology
+
+Check topology
+
+	Basic statistics
+		Number of internal faces : 17
+		Number of boundary faces : 38
+		Number of defined boundary faces : 38
+		Number of undefined boundary faces : 0
+	Checking patch -> block consistency
+
+Creating block offsets
+Creating merge list (topological search)...
+
+Creating polyMesh from blockMesh
+Creating patches
+Creating cells
+Creating points with scale (1 1 1)
+    Block 0 cell size :
+        i : 0.0014994359 .. 0.019875076
+        j : 3.1198145e-06 .. 0.061829703
+        k : 0.1 .. 0.1
+
+    Block 1 cell size :
+        i : 0.019999698 .. 0.0025163129
+        j : 4.1917645e-06 .. 0.083074026
+        k : 0.1 .. 0.1
+
+    Block 2 cell size :
+        i : 0.0025 .. 5.013242
+        j : 4.4568779e-06 .. 0.088328147
+        k : 0.1 .. 0.1
+
+    Block 3 cell size :
+        i : 0.019875076 .. 0.0014994359
+        j : 4.1917645e-06 .. 0.083074026
+        k : 0.1 .. 0.1
+
+    Block 4 cell size :
+        i : 0.0025163129 .. 0.019999698
+        j : 4.4568779e-06 .. 0.088328147
+        k : 0.1 .. 0.1
+
+    Block 5 cell size :
+        i : 5.013242 .. 0.0025
+        j : 0.002 .. 0.025441225
+        k : 0.1 .. 0.1
+
+    Block 6 cell size :
+        i : 0.007443188 .. 0.098582816
+        j : 0.095501389 .. 4.3931483
+        k : 0.1 .. 0.1
+
+    Block 7 cell size :
+        i : 0.019914853 .. 0.0025065464
+        j : 0.096458558 .. 4.437179
+        k : 0.1 .. 0.1
+
+    Block 8 cell size :
+        i : 0.0025 .. 5.013242
+        j : 0.096885467 .. 4.4568171
+        k : 0.1 .. 0.1
+
+    Block 9 cell size :
+        i : 0.098582816 .. 0.0074431881
+        j : 0.096458558 .. 4.437179
+        k : 0.1 .. 0.1
+
+    Block 10 cell size :
+        i : 0.0025065464 .. 0.019914853
+        j : 0.096885467 .. 4.4568171
+        k : 0.1 .. 0.1
+
+    Block 11 cell size :
+        i : 5.013242 .. 0.0025
+        j : 0.026053167 .. 6.1338412
+        k : 0.1 .. 0.1
+
+No patch pairs to merge
+
+Writing polyMesh with 0 cellZones
+----------------
+Mesh Information
+----------------
+  boundingBox: (-49 -50 0) (51 50 0.1)
+  nPoints: 120954
+  nCells: 60000
+  nFaces: 240477
+  nInternalFaces: 119523
+----------------
+Patches
+----------------
+  patch 0 (start: 119523 size: 254) name: airfoil
+  patch 1 (start: 119777 size: 400) name: farfield
+  patch 2 (start: 120177 size: 300) name: outlet
+  patch 3 (start: 120477 size: 120000) name: frontAndBack
+
+End
+

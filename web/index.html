@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aero Simulation Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineer's test bench, dense and exact
+   IDEA a wind-tunnel control desk: one test article per bay, readouts beside it
+   PICTURE the live article drawn large: pressure arrows on the airfoil, span loading on the planform, blade loading on the rotor
+   COLOUR oxford blue band, white panels, suction blue / pressure red on the drawings, magenta for the result figure
+   TYPE Red Hat Display + Red Hat Text
+   LAYOUT laptop: picture 60% left, controls + readouts right; phone: title, picture, readouts, controls */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#070f26);--panel:light-dark(#ffffff,#0e1a3a);--ink:light-dark(#0b1f4b,#e8edf8);--mute:light-dark(#55618a,#9aa6c8);--line:light-dark(#d5dbea,#25345e);--band:#0b1f4b;--suc:light-dark(#1f5fe0,#6b9bff);--pre:light-dark(#d4243f,#ff6b81);--hot:light-dark(#e0115f,#ff4f93);--body:light-dark(#c9d1e6,#3a4a78)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em;line-height:1.05}
+header{background:var(--band);color:#fff;padding:22px max(4vw,16px) 0}
+header h1{margin:0;font-size:clamp(30px,4vw,44px);font-weight:700}
+header p{margin:6px 0 16px;color:#c6d0ee;max-width:70ch}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;color:#c6d0ee;text-decoration:none;padding:12px 16px;border-radius:10px 10px 0 0;font-weight:600;min-height:44px}
+nav a[aria-current]{background:var(--bg);color:var(--ink)}
+nav a:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+main{padding:20px max(4vw,16px) 40px;max-width:1320px;margin:0 auto}
+section{display:none}
+section.on{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.fig{position:relative;min-height:360px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.short{min-height:230px}
+.stack{display:grid;gap:18px;align-content:start}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px}
+.out div{border-left:2px solid var(--line);padding-left:10px}
+.out b{display:block;font:700 clamp(22px,2.4vw,30px)/1.1 "Red Hat Display",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.out .lead b{color:var(--hot);font-size:clamp(30px,3.4vw,42px)}
+.out span{color:var(--mute);font-size:13px}
+h2{font-size:20px;margin:0 0 10px}
+label{display:grid;grid-template-columns:8.5em minmax(0,1fr) 5.2em;align-items:center;gap:10px;margin:8px 0;font-size:15px}
+label output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--hot);height:28px}
+input[type=text],input[type=number],select{font:16px "Red Hat Text",sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+button{font:600 15px "Red Hat Text",sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--hot)}
+.note{color:var(--mute);font-size:13px;margin:8px 0 0}
+.wide{grid-column:1/-1}
+svg text{font:13px "Red Hat Text",sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+.scroll{overflow-x:auto}
+@media(max-width:860px){section.on{grid-template-columns:minmax(0,1fr)}.fig{min-height:300px}section.on>.stack{display:contents}section .card{order:5}section .o1{order:1}section .o2{order:2}section .o3{order:3}}
+@media(max-width:600px){label{grid-template-columns:7em minmax(0,1fr) 4.6em;font-size:14px}table{font-size:13px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:no-preference){.flow{animation:dash 1.2s linear infinite}@keyframes dash{to{stroke-dashoffset:-24}}}
+</style>
+</head>
+<body>
+<header>
+<h1>Aero Simulation Lab</h1>
+<p>Airfoils, wings, rotors and the atmosphere, solved live in your browser, plus OpenFOAM results checked against NASA reference data.</p>
+<nav id="nav"><a href="#airfoil">Airfoil</a><a href="#wing">Wing</a><a href="#rotor">Rotor</a><a href="#atmosphere">Atmosphere</a><a href="#cfd">CFD validation</a></nav>
+</header>
+<main>
+<section id="airfoil">
+ <div class="stack">
+  <div class="card o1"><div class="fig" id="afFig"><svg id="afSvg"></svg></div>
+  <p class="note">Arrows show surface pressure: blue for suction, red for pressure. Solved with a 2D linear-vortex panel method (inviscid, so no drag and no stall).</p></div>
+  <div class="card"><h2>Pressure distribution</h2><div class="fig short"><svg id="cpSvg"></svg></div></div>
+ </div>
+ <div class="stack">
+  <div class="card o2"><div class="out" id="afOut"></div></div>
+  <div class="card o3"><h2>Section</h2>
+   <label>NACA code<input type="text" id="afCode" value="2412" maxlength="5" inputmode="numeric"><span></span></label>
+   <label>Angle of attack<input type="range" id="afA" min="-8" max="14" step="0.5" value="5"><output id="afAo"></output></label>
+   <label>Mach number<input type="range" id="afM" min="0" max="0.75" step="0.01" value="0.2"><output id="afMo"></output></label>
+   <label>Panels<input type="range" id="afN" min="40" max="240" step="20" value="140"><output id="afNo"></output></label>
+   <div class="row" id="afPre"></div>
+   <p class="note" id="afErr"></p>
+  </div>
+  <div class="card"><h2>Lift curve</h2><div class="fig short"><svg id="lcSvg"></svg></div></div>
+ </div>
+</section>
+
+<section id="wing">
+ <div class="stack">
+  <div class="card o1"><div class="fig" id="wFig"><svg id="wSvg"></svg></div>
+  <p class="note">Planform (top) and spanwise lift loading (curve) against the ideal elliptic loading (dashed). Prandtl lifting-line theory with 40 Fourier terms.</p></div>
+ </div>
+ <div class="stack">
+  <div class="card o2"><div class="out" id="wOut"></div></div>
+  <div class="card o3"><h2>Planform</h2>
+   <label>Span<input type="range" id="wB" min="2" max="40" step="0.5" value="10"><output id="wBo"></output></label>
+   <label>Root chord<input type="range" id="wC" min="0.3" max="5" step="0.05" value="1.7"><output id="wCo"></output></label>
+   <label>Taper ratio<input type="range" id="wT" min="0.1" max="1" step="0.05" value="0.45"><output id="wTo"></output></label>
+   <label>Tip twist<input type="range" id="wTw" min="-6" max="4" step="0.5" value="0"><output id="wTwo"></output></label>
+   <label>Angle of attack<input type="range" id="wA" min="-4" max="12" step="0.5" value="5"><output id="wAo"></output></label>
+   <label>Zero-lift angle<input type="range" id="wL0" min="-5" max="0" step="0.1" value="-2.1"><output id="wL0o"></output></label>
+   <label>Airspeed<input type="range" id="wV" min="10" max="120" step="1" value="45"><output id="wVo"></output></label>
+   <p class="note">Section lift slope 2π per radian. Zero-lift angle −2.1° matches a NACA 2412.</p>
+  </div>
+ </div>
+</section>
+
+<section id="rotor">
+ <div class="stack">
+  <div class="card o1"><div class="fig" id="rFig"><svg id="rSvg"></svg></div>
+  <p class="note">One blade drawn to scale (chord exaggerated 3×), coloured by local thrust. Blade element momentum theory with Prandtl tip loss.</p></div>
+  <div class="card"><h2>Thrust and angle of attack along the blade</h2><div class="fig short"><svg id="rdSvg"></svg></div></div>
+ </div>
+ <div class="stack">
+  <div class="card o2"><div class="out" id="rOut"></div></div>
+  <div class="card o3"><h2>Propeller and vehicle</h2>
+   <label>Diameter<input type="range" id="rD" min="5" max="40" step="0.5" value="30"><output id="rDo"></output></label>
+   <label>Pitch<input type="range" id="rP" min="2" max="20" step="0.5" value="9.5"><output id="rPo"></output></label>
+   <label>Blades<input type="range" id="rN" min="2" max="5" step="1" value="2"><output id="rNo"></output></label>
+   <label>Take-off mass<input type="range" id="rM" min="0.5" max="60" step="0.5" value="25"><output id="rMo"></output></label>
+   <label>Rotors<input type="range" id="rK" min="1" max="8" step="1" value="6"><output id="rKo"></output></label>
+   <label>Altitude<input type="range" id="rH" min="0" max="4000" step="100" value="0"><output id="rHo"></output></label>
+   <label>Climb speed<input type="range" id="rV" min="0" max="15" step="0.5" value="0"><output id="rVo"></output></label>
+   <p class="note">Example: 25 kg agricultural hexacopter on 30×9.5 in props. Set your own airframe.</p>
+  </div>
+ </div>
+</section>
+
+<section id="atmosphere">
+ <div class="stack">
+  <div class="card o1"><div class="fig" id="atFig"><svg id="atSvg"></svg></div>
+  <p class="note">International Standard Atmosphere, 0 to 30 km, each curve as a fraction of its sea-level value.</p></div>
+ </div>
+ <div class="stack">
+  <div class="card o2"><div class="out" id="atOut"></div></div>
+  <div class="card o3"><h2>Flight condition</h2>
+   <label>Altitude<input type="range" id="atH" min="0" max="30000" step="250" value="11000"><output id="atHo"></output></label>
+   <label>ISA deviation<input type="range" id="atDT" min="-30" max="30" step="1" value="0"><output id="atDTo"></output></label>
+   <label>Airspeed<input type="range" id="atV" min="5" max="600" step="5" value="230"><output id="atVo"></output></label>
+   <label>Ref. length<input type="range" id="atL" min="0.05" max="10" step="0.05" value="3.5"><output id="atLo"></output></label>
+   <label>Target y+<input type="range" id="atY" min="0.5" max="100" step="0.5" value="1"><output id="atYo"></output></label>
+  </div>
+  <div class="card"><div class="out" id="atOut2"></div></div>
+ </div>
+</section>
+
+<section id="cfd">
+ <div class="stack">
+  <div class="card o1"><h2 id="cfdTitle">NACA 0012 at Re = 6 million</h2><div class="fig"><svg id="cfdSvg"></svg></div>
+  <p class="note">OpenFOAM v2412 simpleFoam, Spalart–Allmaras, 60,000-cell C-mesh generated by this lab, average y+ 0.44, far field at 50 chords. Reference: NASA Langley Turbulence Modeling Resource, case 2DN00 (CFL3D, FUN3D and NTS with SA on an 897×257 grid).</p></div>
+ </div>
+ <div class="stack">
+  <div class="card"><h2>Results</h2><div class="scroll"><table id="cfdTab"></table></div>
+  <p class="note" id="cfdNote"></p></div>
+  <div class="card"><h2>What the pipeline does</h2>
+   <p style="margin:0">Generates a two-layer structured C-mesh sized for a target y+, writes the case, initialises with potential flow, runs SIMPLEC to convergence, averages the forces over the last iterations and compares with reference data. Grid-independence studies (coarse, medium, fine) report Roache's GCI.</p></div>
+ </div>
+</section>
+</main>
+<script>
+window.CFD_RESULTS=[{a:0,cl:-0.0015,cd:0.00861},{a:10,cl:1.0526,cd:0.01594},{a:15,cl:1.4902,cd:0.02878}];
+window.CFD_NOTE='Lift is within 4% of NASA at every angle. Drag matches at 0° but runs 29–35% high at 10–15° (vs the mean of NASA's three codes): the leading-edge suction peak is under-resolved on this grid (Cp −10.4 vs about −12.7 inviscid at 15°), and the 50-chord far field adds a little. A fine-grid study is the next step.';
+</script>
+<script>
+{
+const $=id=>document.getElementById(id), R=Math.PI/180;
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt=(x,d=3)=>Number.isFinite(x)?x.toFixed(d):'—';
+
+/* ---------- ISA ---------- */
+const LAY=[[0,-0.0065],[11000,0],[20000,0.001],[32000,0.0028],[47000,0]];
+function isa(h,dT=0){let T=288.15,p=101325;for(let i=0;i<4;i++){const hb=LAY[i][0],L=LAY[i][1],ht=LAY[i+1][0],dh=Math.min(h,ht)-hb;if(dh<=0)break;
+ if(L===0)p*=Math.exp(-9.80665*dh/(287.05287*T));else{const Tn=T+L*dh;p*=Math.pow(Tn/T,-9.80665/(L*287.05287));T=Tn}if(h<=ht)break}
+ T+=dT;const rho=p/(287.05287*T),mu=1.716e-5*Math.pow(T/273.15,1.5)*(273.15+110.4)/(T+110.4);return{T,p,rho,a:Math.sqrt(1.4*287.05287*T),mu,nu:mu/rho}}
+
+/* ---------- NACA geometry ---------- */
+const C5={'210':[0.058,361.4],'220':[0.126,51.64],'230':[0.2025,15.957],'240':[0.29,6.643],'250':[0.391,3.23]};
+function naca(code,n){const x=[...Array(n)].map((_,i)=>0.5*(1-Math.cos(Math.PI*i/(n-1))));let t,cam;
+ if(/^\d{4}$/.test(code)){const m=+code[0]/100,p=+code[1]/10;t=+code.slice(2)/100;
+  cam=xi=>m===0||p===0?[0,0]:xi<p?[m/p/p*(2*p*xi-xi*xi),2*m/p/p*(p-xi)]:[m/(1-p)**2*(1-2*p+2*p*xi-xi*xi),2*m/(1-p)**2*(p-xi)]}
+ else if(/^\d{5}$/.test(code)&&C5[code.slice(0,3)]){const[m,k]=C5[code.slice(0,3)];t=+code.slice(3)/100;
+  cam=xi=>xi<m?[k/6*(xi**3-3*m*xi*xi+m*m*(3-m)*xi),k/6*(3*xi*xi-6*m*xi+m*m*(3-m))]:[k*m**3/6*(1-xi),-k*m**3/6]}
+ else throw new Error('Enter a 4-digit (e.g. 2412) or 5-digit (230xx, 210xx…250xx) NACA code.');
+ if(t<=0||t>0.4)throw new Error('Thickness must be 1–40%.');
+ const U=[],L=[];for(const xi of x){const yt=5*t*(0.2969*Math.sqrt(xi)-0.126*xi-0.3516*xi*xi+0.2843*xi**3-0.1036*xi**4),[yc,d]=cam(xi),th=Math.atan(d);
+  U.push([xi-yt*Math.sin(th),yc+yt*Math.cos(th)]);L.push([xi+yt*Math.sin(th),yc-yt*Math.cos(th)])}
+ return U.reverse().concat(L.slice(1))}
+
+/* ---------- linear vortex panel method (Kuethe & Chow) ---------- */
+function solveLin(A,b){const n=b.length;for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;
+ [A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];for(let r=i+1;r<n;r++){const f=A[r][i]/A[i][i];if(!f)continue;for(let c=i;c<n;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i]}}
+ const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let s=b[i];for(let c=i+1;c<n;c++)s-=A[i][c]*x[c];x[i]=s/A[i][i]}return x}
+function panel(P,aDeg){const pts=P.slice().reverse(),n=pts.length-1,a=aDeg*R,X=pts.map(p=>p[0]),Y=pts.map(p=>p[1]);
+ const xc=[],yc=[],S=[],th=[];for(let j=0;j<n;j++){xc.push((X[j]+X[j+1])/2);yc.push((Y[j]+Y[j+1])/2);S.push(Math.hypot(X[j+1]-X[j],Y[j+1]-Y[j]));th.push(Math.atan2(Y[j+1]-Y[j],X[j+1]-X[j]))}
+ const An=[...Array(n+1)].map(()=>Array(n+1).fill(0)),At=[...Array(n)].map(()=>Array(n+1).fill(0));
+ for(let i=0;i<n;i++){for(let j=0;j<n;j++){let cn1,cn2,ct1,ct2;if(i===j){cn1=-1;cn2=1;ct1=ct2=Math.PI/2}else{
+  const xi=xc[i]-X[j],yi=yc[i]-Y[j],A=-xi*Math.cos(th[j])-yi*Math.sin(th[j]),B=xi*xi+yi*yi,C=Math.sin(th[i]-th[j]),D=Math.cos(th[i]-th[j]),
+  E=xi*Math.sin(th[j])-yi*Math.cos(th[j]),F=Math.log(1+S[j]*(S[j]+2*A)/B),G=Math.atan2(E*S[j],B+A*S[j]),
+  Pp=xi*Math.sin(th[i]-2*th[j])+yi*Math.cos(th[i]-2*th[j]),Q=xi*Math.cos(th[i]-2*th[j])-yi*Math.sin(th[i]-2*th[j]);
+  cn2=D+0.5*Q*F/S[j]-(A*C+D*E)*G/S[j];cn1=0.5*D*F+C*G-cn2;ct2=C+0.5*Pp*F/S[j]+(A*D-C*E)*G/S[j];ct1=0.5*C*F-D*G-ct2}
+  An[i][j]+=cn1;An[i][j+1]+=cn2;At[i][j]+=ct1;At[i][j+1]+=ct2}}
+ An[n][0]=An[n][n]=1;const g=solveLin(An,[...th.map(t=>Math.sin(t-a)),0]);
+ const cp=th.map((t,i)=>{let v=Math.cos(t-a);for(let j=0;j<=n;j++)v+=At[i][j]*g[j];return 1-v*v});
+ let fx=0,fy=0,m=0;for(let i=0;i<n;i++){const nx=-Math.sin(th[i]),ny=Math.cos(th[i]);fx-=cp[i]*S[i]*nx;fy-=cp[i]*S[i]*ny;m+=cp[i]*S[i]*(-nx*yc[i]+ny*(xc[i]-0.25))}
+ return{cl:fy*Math.cos(a)-fx*Math.sin(a),cm:m,xc,yc,cp,th}}
+
+/* ---------- compressibility ---------- */
+const ktCp=(c,M)=>{const b=Math.sqrt(1-M*M);return c/(b+M*M/(1+b)*c/2)};
+const cpCrit=M=>2/(1.4*M*M)*(Math.pow((2+0.4*M*M)/2.4,3.5)-1);
+function mCrit(cpm){let lo=0.05,f=M=>ktCp(cpm,M)-cpCrit(M);for(let M=0.06;M<0.99;M+=0.005){if(f(lo)>0&&f(M)<=0){let a=lo,b=M;for(let k=0;k<40;k++){const c=(a+b)/2;f(c)>0?a=c:b=c}return(a+b)/2}lo=M}return NaN}
+
+/* ---------- lifting line ---------- */
+function llt(w,aDeg,N=40){const th=[...Array(N)].map((_,i)=>Math.PI*(i+0.5)/N),y=th.map(t=>-w.b/2*Math.cos(t)),
+ c=y.map(v=>w.c*(1-(1-w.tap)*Math.abs(2*v/w.b))),M=[],rhs=[];
+ th.forEach((t,i)=>{const mu=2*Math.PI*c[i]/(4*w.b),ae=(aDeg+w.tw*Math.abs(2*y[i]/w.b)-w.l0)*R;M.push([...Array(N)].map((_,k)=>Math.sin((k+1)*t)*(mu*(k+1)+Math.sin(t))));rhs.push(mu*ae*Math.sin(t))});
+ const A=solveLin(M,rhs),S=w.b*w.c*(1+w.tap)/2,AR=w.b*w.b/S,CL=Math.PI*AR*A[0],CDi=Math.PI*AR*A.reduce((s,v,k)=>s+(k+1)*v*v,0);
+ const gam=th.map(t=>2*w.b*A.reduce((s,v,k)=>s+v*Math.sin((k+1)*t),0));
+ return{CL,CDi,e:CL*CL/(Math.PI*AR*CDi),S,AR,y,c,cl:gam.map((g,i)=>2*g/c[i]),gam}}
+
+/* ---------- BEMT ---------- */
+function polar(a){const lin=5.7*(a+2*R),cl=Math.max(-0.8,Math.min(1.2,lin));let cd=0.012+0.012*(cl-0.3)**2;if(lin!==cl)cd+=1.8*Math.sin(Math.abs(a))**2;return[cl,cd]}
+function bemt(p,rpm,V,rho,ne=40){const Rr=p.D/2,B=p.B,om=rpm*Math.PI/30,h=0.15*Rr,c0=0.11*Rr;let T=0,Q=0;const r=[],dT=[],al=[];
+ for(let i=0;i<ne;i++){const r0=h+(0.999*Rr-h)*i/ne,r1=h+(0.999*Rr-h)*(i+1)/ne,ri=(r0+r1)/2,dr=r1-r0,c=c0*(1-0.4*(ri-h)/(Rr-h)),th=Math.atan(p.P/(2*Math.PI*ri)),Ut=om*ri;
+  const parts=v=>{const Up=V+v,phi=Math.atan2(Up,Ut),a=th-phi,[cl,cd]=polar(a),W2=Up*Up+Ut*Ut,s=Math.max(Math.sin(phi),1e-6),F=2/Math.PI*Math.acos(Math.min(1,Math.exp(-B/2*(Rr-ri)/(ri*s))));
+   return[0.5*rho*W2*B*c*(cl*Math.cos(phi)-cd*Math.sin(phi)),4*Math.PI*rho*ri*F*Up*v,0.5*rho*W2*B*c*(cl*Math.sin(phi)+cd*Math.cos(phi))*ri,a]};
+  const g=v=>{const q=parts(v);return q[0]-q[1]};let v=0;if(g(0)>0){let a=0,b=Ut+V+1;for(let k=0;k<60;k++){const m=(a+b)/2;g(m)>0?a=m:b=m}v=(a+b)/2}
+  const q=parts(v);T+=q[0]*dr;Q+=q[2]*dr;r.push(ri/Rr);dT.push(q[0]);al.push(q[3]/R)}
+ const P=Q*om,A=Math.PI*Rr*Rr;return{T,Q,P,FM:V===0&&P>0&&T>0?Math.pow(T,1.5)/Math.sqrt(2*rho*A)/P:NaN,r,dT,al,tipM:om*Rr}}
+function rpmFor(p,T,V,rho){let a=200,b=40000;for(let k=0;k<50;k++){const m=(a+b)/2;bemt(p,m,V,rho,24).T>T?b=m:a=m}return(a+b)/2}
+
+/* ---------- drawing helpers ---------- */
+const box=s=>({W:s.clientWidth,H:s.clientHeight});
+function axes(s,o){const{W,H}=box(s),m={l:52,r:16,t:14,b:36},sx=v=>m.l+(v-o.x0)/(o.x1-o.x0)*(W-m.l-m.r),sy=v=>H-m.b-(v-o.y0)/(o.y1-o.y0)*(H-m.t-m.b);
+ const tk=(a,b,n)=>{const st=Math.pow(10,Math.floor(Math.log10((b-a)/n))),u=[1,2,5,10].map(k=>k*st).find(k=>(b-a)/k<=n);const out=[];for(let v=Math.ceil(a/u)*u;v<=b+1e-9;v+=u)out.push(+v.toFixed(10));return out};
+ const nx=W<520?4:7;let g='';for(const v of tk(o.x0,o.x1,nx))g+=`<line x1="${sx(v)}" x2="${sx(v)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--line)"/><text x="${sx(v)}" y="${H-m.b+18}" text-anchor="middle">${v}</text>`;
+ for(const v of tk(o.y0,o.y1,5))g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--line)"/><text x="${m.l-8}" y="${sy(v)+4}" text-anchor="end">${v}</text>`;
+ g+=`<text x="${W-m.r}" y="${H-4}" text-anchor="end">${o.xl}</text><text x="${m.l+4}" y="${m.t+12}">${o.yl}</text>`;return{sx,sy,g,W,H,m}}
+const path=(xs,ys,sx,sy)=>xs.map((x,i)=>(i?'L':'M')+sx(x).toFixed(1)+','+sy(ys[i]).toFixed(1)).join('');
+const val=(id,d=0,u='')=>{const v=+$(id).value;$(id+'o').textContent=v.toFixed(d)+u;return v};
+const out=(id,items)=>$(id).innerHTML=items.map(([l,v,s,lead])=>`<div class="${lead?'lead':''}"><b>${v}</b><span>${l}${s?` · ${s}`:''}</span></div>`).join('');
+
+/* ---------- airfoil bay ---------- */
+let afGeom=null,afKey='';
+function airfoil(){const a=val('afA',1,'°'),M=val('afM',2),n=val('afN');const code=$('afCode').value.trim();
+ try{const k=code+n;if(k!==afKey){afGeom=naca(code,n/2+1);afKey=k}$('afErr').textContent=''}catch(e){$('afErr').textContent=e.message;return}
+ const r=panel(afGeom,a),b=Math.sqrt(1-M*M),cpm=Math.min(...r.cp),mc=mCrit(panel(afGeom,0).cp.reduce((x,y)=>Math.min(x,y))),clc=r.cl/b;
+ out('afOut',[['Lift coefficient Cl',fmt(clc),M>0?`incompressible ${fmt(r.cl)}`:'',1],['Moment Cm c/4',fmt(r.cm,4)],['Suction peak Cp',fmt(ktCp(cpm,M),2)],['Critical Mach at 0°',fmt(mc,3)]]);
+ // big picture
+ const s=$('afSvg'),{W,H}=box(s),sc=Math.min(W*0.8,H*2.4),ox=(W-sc)/2,oy=H*0.6,X=x=>ox+x*sc,Y=y=>oy-y*sc,ak=Math.min(0.09,0.05*4/Math.max(1,Math.max(...r.cp.filter((_,i)=>r.xc[i]<=0.97).map(Math.abs))));
+ let g=`<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0L8,4L0,8z" fill="context-stroke"/></marker></defs>`;
+ for(let k=0;k<7;k++){const yy=H*(0.12+0.12*k);g+=`<line class="flow" x1="8" x2="${ox*0.75}" y1="${yy}" y2="${yy+Math.tan(a*R)*-1*0}" stroke="var(--line)" stroke-width="2" stroke-dasharray="14 10" transform="rotate(${-a} ${ox*0.4} ${yy})"/>`}
+ for(let i=0;i<r.cp.length;i+=1){if(r.xc[i]>0.97)continue;const nx=-Math.sin(r.th[i]),ny=Math.cos(r.th[i]),L=r.cp[i]*ak*sc*(-1),x0=X(r.xc[i]),y0=Y(r.yc[i]),x1=x0+nx*L,y1=y0-ny*L;
+  const col=r.cp[i]<0?'var(--suc)':'var(--pre)';g+=r.cp[i]<0?`<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${col}" stroke-width="1.6" marker-end="url(#ah)"/>`:`<line x1="${x0-nx*Math.abs(L)}" y1="${y0+ny*Math.abs(L)}" x2="${x0}" y2="${y0}" stroke="${col}" stroke-width="1.6" marker-end="url(#ah)"/>`}
+ g+=`<path d="${afGeom.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join('')}Z" fill="var(--body)" stroke="var(--ink)" stroke-width="1.5"/>`;
+ g+=`<text x="${X(0.5)}" y="${H-10}" text-anchor="middle">NACA ${code} at α = ${a}°, flow from the left</text>`;s.innerHTML=g;
+ // Cp chart
+ const c=$('cpSvg'),hi=Math.max(1,Math.ceil(-Math.min(...r.cp))),ax=axes(c,{x0:0,x1:1,y0:-1,y1:hi,xl:'x/c',yl:'−Cp'});
+ const sy=v=>ax.sy(-v);const half=r.cp.length/2|0,lower=[...Array(half).keys()],upper=[...Array(r.cp.length-half).keys()].map(k=>k+half);
+ const ln=(ix,col)=>`<path d="${ix.map((i,k)=>(k?'L':'M')+ax.sx(r.xc[i]).toFixed(1)+','+sy(r.cp[i]).toFixed(1)).join('')}" fill="none" stroke="${col}" stroke-width="2"/>`;
+ c.innerHTML=ax.g+ln(upper,'var(--suc)')+ln(lower,'var(--pre)')+`<text x="${ax.W-20}" y="${sy(Math.min(...r.cp))+4}" text-anchor="end" style="fill:var(--suc)">upper</text>`;
+ // lift curve
+ const l=$('lcSvg'),as=[];for(let x=-8;x<=14;x+=1)as.push(x);const cls=as.map(x=>panel(afGeom,x).cl/b);
+ const lx=axes(l,{x0:-8,x1:14,y0:Math.floor(Math.min(...cls)*2)/2,y1:Math.ceil(Math.max(...cls)*2)/2,xl:'α deg',yl:'Cl'});
+ l.innerHTML=lx.g+`<path d="${path(as,cls,lx.sx,lx.sy)}" fill="none" stroke="var(--ink)" stroke-width="2"/><circle cx="${lx.sx(a)}" cy="${lx.sy(clc)}" r="6" fill="var(--hot)"/>`}
+$('afPre').innerHTML=['0012','2412','4415','23012','6409'].map(c=>`<button data-c="${c}">NACA ${c}</button>`).join('');
+$('afPre').addEventListener('click',e=>{const c=e.target.dataset.c;if(c){$('afCode').value=c;airfoil()}});
+
+/* ---------- wing bay ---------- */
+function wing(){const w={b:val('wB',1,' m'),c:val('wC',2,' m'),tap:val('wT',2),tw:val('wTw',1,'°'),l0:val('wL0',1,'°')},a=val('wA',1,'°'),V=val('wV',0,' m/s');
+ const r=llt(w,a),q=0.5*1.225*V*V;out('wOut',[['Wing CL',fmt(r.CL),'',1],['Span efficiency e',fmt(r.e)],['Induced drag CDi',fmt(r.CDi,5)],['Aspect ratio',fmt(r.AR,1)],['Lift at sea level',fmt(q*r.S*r.CL/1000,2)+' kN'],['Induced drag',fmt(q*r.S*r.CDi,0)+' N']]);
+ const s=$('wSvg'),{W,H}=box(s),pad=24,sc=(W-2*pad)/w.b,top=H*0.48,X=y=>W/2+y*sc,cm=Math.max(...r.cl.map(Math.abs),0.05),k=(H*0.36)/cm,ys=r.y,cr=w.c*sc*Math.min(1,H*0.36/(w.c*sc));
+ const sc2=cr/(w.c*sc);const ct=w.c*w.tap*sc*sc2,croot=w.c*sc*sc2;
+ let g=`<path d="M${X(-w.b/2)},${top}L${X(0)},${top-croot*0.25}L${X(w.b/2)},${top}L${X(w.b/2)},${top+ct*0}L${X(w.b/2)},${top+ct}L${X(0)},${top+croot*0.75}L${X(-w.b/2)},${top+ct}Z" fill="var(--body)" stroke="var(--ink)" stroke-width="1.5"/>`;
+ const ell=ys.map(y=>4*r.CL*r.S/(Math.PI*w.b)*Math.sqrt(1-(2*y/w.b)**2)),cav=ell.map((v,i)=>v/1);
+ const gm=r.gam.map(v=>2*v),gmax=Math.max(...gm,...ell),kk=(H*0.4)/gmax;
+ g+=`<path d="${ys.map((y,i)=>(i?'L':'M')+X(y)+','+(top-croot*0.25-6-ell[i]*kk)).join('')}" fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="6 5"/>`;
+ g+=`<path d="M${X(-w.b/2)},${top-croot*0.25-6}${ys.map((y,i)=>'L'+X(y)+','+(top-croot*0.25-6-gm[i]*kk)).join('')}L${X(w.b/2)},${top-croot*0.25-6}" fill="color-mix(in srgb,var(--hot) 18%,transparent)" stroke="var(--hot)" stroke-width="2.5"/>`;
+ g+=`<text x="${X(0)}" y="${H-10}" text-anchor="middle">b = ${w.b} m, S = ${fmt(r.S,2)} m², λ = ${w.tap}</text><text x="${X(w.b/2)-4}" y="18" text-anchor="end">lift per unit span (c·cl)</text>`;s.innerHTML=g}
+
+/* ---------- rotor bay ---------- */
+function rotorBay(){const IN=0.0254,p={D:val('rD',1,'″')*IN,P:val('rP',1,'″')*IN,B:val('rN')},m=val('rM',1,' kg'),K=val('rK'),h=val('rH',0,' m'),V=val('rV',1,' m/s'),at=isa(h);
+ const T=m*9.81/K,rpm=rpmFor(p,T,V,at.rho),r=bemt(p,rpm,V,at.rho);
+ out('rOut',[['Hover RPM',fmt(rpm,0),`${fmt(T,1)} N per rotor`,1],['Power per rotor',fmt(r.P,0)+' W'],['Total power',fmt(r.P*K/1000,2)+' kW'],['Figure of merit',V>0?'—':fmt(r.FM,2)],['Tip Mach',fmt(r.tipM/at.a,2)],['Disk loading',fmt(T/(Math.PI*p.D*p.D/4),0)+' N/m²']]);
+ const s=$('rSvg'),{W,H}=box(s),Rr=p.D/2,sc=Math.min((W-40)/(2*Rr),(H-40)/(2*Rr)),cx=W/2,cy=H/2,mx=Math.max(...r.dT);
+ let g=`<circle cx="${cx}" cy="${cy}" r="${Rr*sc}" fill="none" stroke="var(--line)" stroke-width="2" stroke-dasharray="4 6"/>`;
+ for(let b=0;b<p.B;b++){const ang=b*360/p.B;let seg='';r.r.forEach((x,i)=>{const ri=x*Rr,c=0.11*Rr*(1-0.4*(ri-0.15*Rr)/(0.85*Rr))*3,f=r.dT[i]/mx;
+   seg+=`<rect x="${cx+ri*sc-Rr*sc/r.r.length/1.1}" y="${cy-c*sc/2}" width="${Rr*sc/r.r.length*1.9}" height="${c*sc}" fill="color-mix(in srgb,var(--hot) ${Math.round(15+80*Math.max(0,f))}%,var(--body))"/>`});
+  g+=`<g transform="rotate(${ang} ${cx} ${cy})">${seg}</g>`}
+ g+=`<circle cx="${cx}" cy="${cy}" r="${0.15*Rr*sc}" fill="var(--ink)"/><text x="${cx}" y="${H-8}" text-anchor="middle">${fmt(p.D/IN,1)}×${fmt(p.P/IN,1)} in, ${p.B} blades, ${fmt(rpm,0)} rpm</text>`;s.innerHTML=g;
+ const d=$('rdSvg'),ax=axes(d,{x0:0,x1:1,y0:0,y1:Math.ceil(mx/10)*10||10,xl:'r/R',yl:'dT/dr N/m'}),amax=Math.max(10,Math.ceil(Math.max(...r.al)/2)*2);
+ d.innerHTML=ax.g+`<path d="${path(r.r,r.dT,ax.sx,ax.sy)}" fill="none" stroke="var(--hot)" stroke-width="2.5"/><path d="${path(r.r,r.al.map(v=>v/amax*(Math.ceil(mx/10)*10||10)),ax.sx,ax.sy)}" fill="none" stroke="var(--suc)" stroke-width="2" stroke-dasharray="6 4"/><text x="${ax.W-20}" y="${ax.sy(r.al.at(-2)/amax*(Math.ceil(mx/10)*10||10))-8}" text-anchor="end" style="fill:var(--suc)">α, 0–${amax}°</text>`}
+
+/* ---------- atmosphere bay ---------- */
+function atmo(){const h=val('atH',0,' m'),dT=val('atDT',0,' K'),V=val('atV',0,' m/s'),L=val('atL',2,' m'),yp=val('atY',1),s0=isa(0,dT),st=isa(h,dT);
+ const Re=V*L/st.nu,cf=0.026/Math.pow(Re,1/7),ut=V*Math.sqrt(cf/2),y1=yp*st.nu/ut,M=V/st.a;
+ out('atOut',[['Temperature',fmt(st.T-273.15,1)+' °C','',1],['Pressure',fmt(st.p/1000,2)+' kPa'],['Density',fmt(st.rho,4)+' kg/m³'],['Speed of sound',fmt(st.a,1)+' m/s'],['Kin. viscosity',(st.nu*1e5).toFixed(3)+'e-5']]);
+ out('atOut2',[['Mach number',fmt(M,3),'',1],['Reynolds number',Re.toExponential(2)],['First cell for y+',(y1*1e6).toFixed(2)+' µm'],['Dynamic pressure',fmt(0.5*st.rho*V*V/1000,2)+' kPa']]);
+ const s=$('atSvg'),hs=[];for(let x=0;x<=30000;x+=250)hs.push(x);const ax=axes(s,{x0:0,x1:1.1,y0:0,y1:30,xl:'fraction of sea level',yl:'altitude km'});
+ const ser=[['T',v=>v.T/s0.T,'var(--pre)'],['p',v=>v.p/s0.p,'var(--suc)'],['ρ',v=>v.rho/s0.rho,'var(--ink)'],['a',v=>v.a/s0.a,'var(--mute)']];
+ let g=ax.g+`<rect x="${ax.m.l}" y="${ax.sy(20)}" width="${ax.W-ax.m.l-ax.m.r}" height="${ax.sy(11)-ax.sy(20)}" fill="color-mix(in srgb,var(--suc) 8%,transparent)"/><text x="${ax.W-24}" y="${ax.sy(15.5)}" text-anchor="end">isothermal layer</text>`;
+ for(const[n,f,c]of ser){const xs=hs.map(x=>f(isa(x,dT)));const li=n==='p'?24:n==='ρ'?24:16,dx=n==='p'?-10:10;g+=`<path d="${path(xs,hs.map(x=>x/1000),ax.sx,ax.sy)}" fill="none" stroke="${c}" stroke-width="2.5"/><text x="${ax.sx(xs[li])+dx}" y="${ax.sy(hs[li]/1000)+4}" text-anchor="${dx<0?'end':'start'}" style="fill:${c}">${n}</text>`}
+ g+=`<line x1="${ax.m.l}" x2="${ax.W-ax.m.r}" y1="${ax.sy(h/1000)}" y2="${ax.sy(h/1000)}" stroke="var(--hot)" stroke-width="2"/><text x="${ax.W-24}" y="${ax.sy(h/1000)-8}" text-anchor="end" style="fill:var(--hot)">${(h/1000).toFixed(2)} km</text>`;s.innerHTML=g}
+
+/* ---------- CFD bay ---------- */
+const REF=[['CFL3D',0,0,0.00819],['CFL3D',10,1.0909,0.01231],['CFL3D',15,1.5461,0.02124],['FUN3D',0,0,0.00812],['FUN3D',10,1.0983,0.01242],['FUN3D',15,1.5547,0.02159],['NTS',0,0,0.00813],['NTS',10,1.0891,0.01243],['NTS',15,1.5461,0.02105]];
+const OF=window.CFD_RESULTS||[];
+function cfd(){const s=$('cfdSvg'),tmr=naca('0012',81),as=[];for(let x=-2;x<=17;x+=1)as.push(x);const inv=as.map(a=>panel(tmr,a).cl);
+ const ax=axes(s,{x0:-2,x1:17,y0:-0.2,y1:1.9,xl:'α deg',yl:'Cl'});let g=ax.g+`<path d="${path(as,inv,ax.sx,ax.sy)}" fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="6 5"/><text x="${ax.sx(15.5)}" y="${ax.sy(inv[17])-10}" text-anchor="end">inviscid panel</text>`;
+ for(const[c,a,cl]of REF)g+=`<rect x="${ax.sx(a)-6}" y="${ax.sy(cl)-6}" width="12" height="12" fill="none" stroke="var(--pre)" stroke-width="2"/>`;
+ if(OF.length)g+=`<path d="${path(OF.map(o=>o.a),OF.map(o=>o.cl),ax.sx,ax.sy)}" fill="none" stroke="var(--hot)" stroke-width="2"/>`+OF.map(o=>`<circle cx="${ax.sx(o.a)}" cy="${ax.sy(o.cl)}" r="6" fill="var(--hot)"/>`).join('');
+ g+=`<text x="${ax.sx(-1.5)}" y="${ax.sy(1.75)}" style="fill:var(--pre)">□ NASA TMR, SA</text><text x="${ax.sx(-1.5)}" y="${ax.sy(1.6)}" style="fill:var(--hot)">● OpenFOAM, this lab</text>`;s.innerHTML=g;
+ const mean=a=>{const v=REF.filter(r=>r[1]===a);return[v.reduce((s,r)=>s+r[2],0)/v.length,v.reduce((s,r)=>s+r[3],0)/v.length]};
+ $('cfdTab').innerHTML='<tr><th>α</th><th>Cl</th><th>NASA mean</th><th>Cd</th><th>NASA mean</th><th>ΔCd</th></tr>'+[0,10,15].map(a=>{const o=OF.find(x=>x.a===a),[rc,rd]=mean(a);
+  return`<tr><td>${a}°</td><td>${o?fmt(o.cl,4):'—'}</td><td>${fmt(rc,4)}</td><td>${o?fmt(o.cd,5):'—'}</td><td>${fmt(rd,5)}</td><td>${o?((o.cd-rd)/rd*100).toFixed(1)+'%':'—'}</td></tr>`}).join('');
+ $('cfdNote').textContent=OF.length?(window.CFD_NOTE||''):'OpenFOAM results appear here after a run.'}
+
+/* ---------- wiring ---------- */
+const bays={airfoil,wing,rotor:rotorBay,atmosphere:atmo,cfd};
+function show(){const id=(location.hash||'#airfoil').slice(1),k=bays[id]?id:'airfoil';
+ document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===k));
+ document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+k));requestAnimationFrame(()=>bays[k]())}
+addEventListener('hashchange',show);
+document.querySelectorAll('section').forEach(sec=>sec.addEventListener('input',()=>bays[sec.id]()));
+const ro=new ResizeObserver(()=>{const k=document.querySelector('section.on');if(k)bays[k.id]()});document.querySelectorAll('.fig').forEach(f=>ro.observe(f));
+show();
+}
+</script>
+</body>
+</html>

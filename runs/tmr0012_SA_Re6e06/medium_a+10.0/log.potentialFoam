@@ -1,0 +1,59 @@
+/*---------------------------------------------------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2412                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+Build  : v2412 OPENFOAM=2412 version=v2412
+Arch   : "LSB;label=32;scalar=64"
+Exec   : potentialFoam -writep
+Date   : Dec 02 2026
+Time   : 13:35:25
+Host   : vm
+PID    : 17182
+I/O    : uncollated
+Case   : /tmp/v10
+nProcs : 1
+trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).
+fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 5, maxFileModificationPolls 20)
+allowSystemOperations : Allowing user-supplied system call operations
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+Create time
+
+Create mesh for time = 0
+
+
+potentialFlow: Operating solver in PISO mode
+
+Reading velocity field U
+
+Constructing pressure field p
+
+Constructing velocity potential field Phi
+
+No MRF models present
+
+
+Calculating potential flow
+GAMG:  Solving for Phi, Initial residual = 1, Final residual = 0.0099449597, No Iterations 44
+GAMG:  Solving for Phi, Initial residual = 0.055227751, Final residual = 0.00055203922, No Iterations 381
+GAMG:  Solving for Phi, Initial residual = 0.0059920742, Final residual = 5.9913016e-05, No Iterations 779
+GAMG:  Solving for Phi, Initial residual = 0.0011604634, Final residual = 1.1596269e-05, No Iterations 899
+GAMG:  Solving for Phi, Initial residual = 0.0003632354, Final residual = 3.626915e-06, No Iterations 763
+GAMG:  Solving for Phi, Initial residual = 0.00010549812, Final residual = 1.0539732e-06, No Iterations 814
+Continuity error = 5.7145907e-08
+Interpolated velocity error = 2.4993869e-06
+
+Calculating approximate pressure field
+GAMG:  Solving for p, Initial residual = 1, Final residual = 0.047455218, No Iterations 24
+GAMG:  Solving for p, Initial residual = 0.029080782, Final residual = 0.0014508832, No Iterations 165
+GAMG:  Solving for p, Initial residual = 0.0081504971, Final residual = 0.00040485778, No Iterations 280
+GAMG:  Solving for p, Initial residual = 0.0016044664, Final residual = 7.9939674e-05, No Iterations 566
+GAMG:  Solving for p, Initial residual = 0.00062830312, Final residual = 3.1330269e-05, No Iterations 464
+GAMG:  Solving for p, Initial residual = 0.000189767, Final residual = 9.2224929e-06, No Iterations 512
+ExecutionTime = 26.91 s  ClockTime = 27 s
+
+End
+

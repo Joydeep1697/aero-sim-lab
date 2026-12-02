@@ -1,0 +1,17 @@
+# NACA 0012, Re = 6e6 (per chord), essentially incompressible, Spalart-Allmaras model.
+# Source: NASA Langley Turbulence Modeling Resource, case 2DN00 "2D NACA 0012 Airfoil
+# Validation Case", SA results page (CFL3D / FUN3D / NTS on the 897x257 grid):
+# https://tmbwg.github.io/turbmodels/naca0012_val_sa.html
+# These are code-to-code reference values for SA, not wind-tunnel data. Ladson's
+# tripped experimental data (CLCD_Ladson_expdata.dat) can be downloaded from the
+# same site and dropped into this folder; cfd/post.py will plot it if present.
+code,alpha,cl,cd
+CFL3D,0,0.0,0.00819
+CFL3D,10,1.0909,0.01231
+CFL3D,15,1.5461,0.02124
+FUN3D,0,0.0,0.00812
+FUN3D,10,1.0983,0.01242
+FUN3D,15,1.5547,0.02159
+NTS,0,0.0,0.00813
+NTS,10,1.0891,0.01243
+NTS,15,1.5461,0.02105

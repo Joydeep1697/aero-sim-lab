@@ -1,0 +1,12 @@
+# Solver information
+# Time          	U_solver        	Ux_initial      	Ux_final        	Ux_iters        	Uy_initial      	Uy_final        	Uy_iters        	U_converged     	p_solver        	p_initial       	p_final         	p_iters         	p_converged     
+2001            	smoothSolver	1.41659060e-03	1.11234670e-04	5	1.93648670e-02	1.54771300e-03	6	false	GAMG	2.09457470e-02	8.87888060e-04	11	true
+2002            	smoothSolver	1.53399190e-03	1.11651910e-04	5	2.03460880e-02	1.55498730e-03	6	false	GAMG	2.08491220e-02	9.87814480e-04	11	true
+2003            	smoothSolver	1.45851530e-03	1.11604970e-04	5	1.98686170e-02	1.56123900e-03	6	false	GAMG	1.93994550e-02	8.70199400e-04	11	true
+2004            	smoothSolver	1.44331810e-03	1.11581630e-04	5	1.99708360e-02	1.57090160e-03	6	false	GAMG	1.89104120e-02	8.04486280e-04	11	true
+2005            	smoothSolver	1.44597840e-03	1.11685280e-04	5	2.00405940e-02	1.58227780e-03	6	false	GAMG	1.84492560e-02	7.18438680e-04	11	true
+2006            	smoothSolver	1.44889300e-03	1.11691140e-04	5	2.01525850e-02	1.59439990e-03	6	false	GAMG	1.81233670e-02	7.78640440e-04	11	true
+2007            	smoothSolver	1.44556380e-03	1.11652650e-04	5	2.02695000e-02	1.60674170e-03	6	false	GAMG	1.77629020e-02	7.57493140e-04	11	true
+2008            	smoothSolver	1.44614300e-03	1.11604220e-04	5	2.03874970e-02	1.61918980e-03	6	false	GAMG	1.73227130e-02	7.21115590e-04	11	true
+2009            	smoothSolver	1.44139220e-03	1.11518200e-04	5	2.04663560e-02	1.62878260e-03	6	false	GAMG	1.67816880e-02	6.91505520e-04	11	true
+2010            	smoothSolver	1.43175570e-03	1.11463350e-04	5	2.05091780e-02	1.63340020e-03	6	false	GAMG	1.65515710e-02	6.86840430e-04	11	true
