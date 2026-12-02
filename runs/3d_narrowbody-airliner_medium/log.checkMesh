@@ -8,12 +8,12 @@
 Build  : v2412 OPENFOAM=2412 version=v2412
 Arch   : "LSB;label=32;scalar=64"
 Exec   : checkMesh -latestTime
-Date   : Dec 03 2026
-Time   : 02:25:34
-Host   : vm
-PID    : 3056
+Date   : Dec 02 2026
+Time   : 21:06:23
+Host   : runnervm5g69j
+PID    : 3628
 I/O    : uncollated
-Case   : /home/claude/cfdtest/nb_medium
+Case   : /home/runner/work/aero-sim-lab/aero-sim-lab/work/narrowbody-airliner_medium
 nProcs : 1
 trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).
 fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 5, maxFileModificationPolls 20)
@@ -29,38 +29,38 @@ Check mesh...
 Time = 0
 
 Mesh stats 
-    points:           361177
-    faces:            1015312
-    internal faces:   993998
+    points:           361170
+    faces:            1015305
+    internal faces:   993992
     cells:            327690
-    faces per cell:   6.1317404
+    faces per cell:   6.1317007
     boundary patches: 3
     point zones:      1
     face zones:       0
     cell zones:       0
 
 Overall number of cells of each type:
-    hexahedra:     309543
-    prisms:        991
+    hexahedra:     309544
+    prisms:        992
     wedges:        0
     pyramids:      0
     tet wedges:    7
     tetrahedra:    0
-    polyhedra:     17149
+    polyhedra:     17147
     Breakdown of polyhedra by number of faces:
         faces   number of cells
             4   583
             5   472
-            6   2881
+            6   2878
             7   11
             8   7
-            9   11631
+            9   11635
            10   2
            11   6
-           12   1067
+           12   1065
            14   3
            15   467
-           18   19
+           18   18
 
 Checking topology...
     Boundary definition OK.
@@ -73,9 +73,9 @@ Checking topology...
 Checking patch topology for multiply connected surfaces...
                    Patch    Faces   Points  Surface topology
                 farfield     1920     1973  ok (non-closed singly connected)
-                symmetry     8638     9264  ok (non-closed singly connected)
-                aircraft    10756    11792  ok (non-closed singly connected)
-                    ".*"    21314    22501      ok (closed singly connected)
+                symmetry     8638     9263  ok (non-closed singly connected)
+                aircraft    10755    11791  ok (non-closed singly connected)
+                    ".*"    21313    22500      ok (closed singly connected)
 
 
 Checking faceZone topology for multiply connected surfaces...
@@ -92,15 +92,15 @@ Checking geometry...
     Overall domain bounding box (-74.812501 0 -109.52685) (187.1625 110.6125 115.02315)
     Mesh has 3 geometric (non-empty/wedge) directions (1 1 1)
     Mesh has 3 solution (non-empty) directions (1 1 1)
-    Boundary openness (-5.2670193e-17 -5.8319945e-16 -3.9420265e-17) OK.
-    Max cell openness = 3.4551526e-16 OK.
-    Max aspect ratio = 5.3870851 OK.
-    Minimum face area = 0.00076271256. Maximum face area = 87.545652.  Face area magnitudes OK.
-    Min volume = 0.00032139248. Max volume = 806.96056.  Total volume = 6506734.7.  Cell volumes OK.
-    Mesh non-orthogonality Max: 64.953305 average: 6.5308415
+    Boundary openness (-5.1733501e-17 8.2636088e-17 -1.0366725e-17) OK.
+    Max cell openness = 3.2955436e-16 OK.
+    Max aspect ratio = 5.3870833 OK.
+    Minimum face area = 0.00076297958. Maximum face area = 87.545644.  Face area magnitudes OK.
+    Min volume = 0.00031621389. Max volume = 806.96042.  Total volume = 6506734.7.  Cell volumes OK.
+    Mesh non-orthogonality Max: 64.953253 average: 6.5265998
     Non-orthogonality check OK.
     Face pyramids OK.
- ***Max skewness = 4.337665, 2 highly skew faces detected which may impair the quality of the results
+ ***Max skewness = 4.3376668, 2 highly skew faces detected which may impair the quality of the results
   <<Writing 2 skew faces to set skewFaces
     Coupled point location match (average 0) OK.
 
