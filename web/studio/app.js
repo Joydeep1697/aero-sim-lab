@@ -918,6 +918,69 @@ async function askClaude(q) {
   if (voiceOn && tts) tts.speak(r.text.slice(0, 1900), { voice: 'glassy', rate: 1.05 }).catch(() => { });
 }
 
+/* ---- NVIDIA reasoning (through the VEDA relay, which keeps the API key server-side) ---- */
+const RELAY_DEFAULT = '';
+let relay = (() => { try { const u = new URLSearchParams(location.search).get('relay'); if (u) localStorage.setItem('veda.relay', u); return u || localStorage.getItem('veda.relay') || RELAY_DEFAULT; } catch (e) { return RELAY_DEFAULT; } })().replace(/\/+$/, '');
+let nvidiaOn = false;
+const nvHistory = [];
+const OAI_TOOLS = TOOLS.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
+function thinking(text) {
+  if (!text || !text.trim()) return;
+  const d = document.createElement('details'); d.className = 'think';
+  const s = document.createElement('summary'); s.textContent = 'VEDA reasoning (' + text.trim().split(/\s+/).length + ' words)';
+  const b = document.createElement('div'); b.textContent = text.trim();
+  d.append(s, b); $('log').appendChild(d); $('log').scrollTop = 1e9;
+}
+async function relayCall(messages) {
+  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 90000);
+  try {
+    const r = await fetch(relay + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages, tools: OAI_TOOLS, max_tokens: 3000 }), signal: ctl.signal });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.message || j.error || ('relay ' + r.status)); e.code = r.status === 429 ? 'rate_limited' : 'relay_error'; throw e; }
+    return j;
+  } finally { clearTimeout(tm); }
+}
+async function askNvidia(q) {
+  nvHistory.push({ role: 'user', content: q });
+  while (nvHistory.length > 12) nvHistory.shift();
+  if (nvHistory[0].role !== 'user') nvHistory.shift();
+  const turn = [{ role: 'system', content: SYSTEM + ' Reply in plain text, no markdown.\n\nCurrent results: ' + JSON.stringify(summary()) }, ...nvHistory];
+  const p = document.createElement('p'); p.className = 'jv'; p.textContent = 'thinking…'; $('log').appendChild(p);
+  for (let round = 0; round < 6; round++) {
+    const j = await relayCall(turn);
+    const m = (j.choices && j.choices[0] && j.choices[0].message) || {};
+    let content = m.content || '';
+    let reason = m.reasoning_content || m.reasoning || '';
+    const tag = content.match(/<think>([\s\S]*?)<\/think>/); if (tag) { reason += tag[1]; content = content.replace(tag[0], ''); }
+    content = content.replace(/<\/?think>/g, '').trim();
+    if (reason) { p.remove(); thinking(reason); $('log').appendChild(p); }
+    const calls = m.tool_calls || [];
+    if (!calls.length) {
+      const text = content || 'Done.';
+      p.textContent = text; $('log').scrollTop = 1e9; nvHistory.push({ role: 'assistant', content: text });
+      if (voiceOn && tts) tts.speak(text.slice(0, 1900), { voice: 'glassy', rate: 1.05 }).catch(() => { });
+      return;
+    }
+    turn.push({ role: 'assistant', content: content || null, tool_calls: calls });
+    for (const c of calls) {
+      const tool = TOOLS.find(t => t.name === (c.function && c.function.name));
+      let out;
+      try { const args = c.function.arguments ? (typeof c.function.arguments === 'string' ? JSON.parse(c.function.arguments) : c.function.arguments) : {}; out = tool ? await tool.execute(args) : { error: 'unknown tool' }; }
+      catch (e) { out = { error: String(e.message || e) }; }
+      p.textContent = 'working: ' + (c.function && c.function.name ? c.function.name.replace(/_/g, ' ') : 'tool') + '…';
+      turn.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out).slice(0, 12000) });
+    }
+  }
+  p.textContent = 'I ran out of steps on that one; the changes so far are applied.'; nvHistory.push({ role: 'assistant', content: p.textContent });
+}
+async function connectNvidia() {
+  if (!relay || sample) return;
+  try {
+    const r = await fetch(relay + '/health'); const j = await r.json();
+    if (j.ok && j.key) { nvidiaOn = true; $('jstatus').textContent = 'VEDA online (NVIDIA ' + String(j.model || '').split('/').pop() + ' reasoning). Ask anything about your design.'; }
+  } catch (e) { }
+}
+
 /* ---- offline command parser ---- */
 const WORDN = { one: 1, two: 2, three: 3, four: 4, single: 1, twin: 2, zero: 0, no: 0 };
 const ALIASES = [
@@ -975,6 +1038,12 @@ $('ask').addEventListener('submit', async e => {
   $('orb').classList.add('busy');
   try {
     if (sample) await askClaude(q);
+    else if (nvidiaOn) {
+      try { await askNvidia(q); }
+      catch (err) { const last = $('log').lastElementChild; if (last && last.className === 'jv' && /thinking|working/.test(last.textContent)) last.remove();
+        say(err.code === 'rate_limited' ? 'NVIDIA is rate-limiting me, so this one ran offline.' : 'NVIDIA is not answering right now, so this one ran offline.', 'jv');
+        const m = local(q); if (m) say(m); }
+    }
     else { const m = local(q); if (m) say(m); }
   } catch (err) {
     if (err && err.code === 'not_granted') { sample = null; $('jstatus').textContent = 'Claude access declined: VEDA is in offline command mode.'; say(local(q)); }
@@ -1009,4 +1078,5 @@ if (window.claude && window.claude.use) {
   window.claude.use('tts').then(t => { if (t) { tts = t; $('voice').style.display = ''; } }).catch(() => { });
   window.claude.use('downloads').then(d => { if (d) downloads = d; }).catch(() => { });
 }
+setTimeout(connectNvidia, 600);
 }

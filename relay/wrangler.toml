@@ -1,0 +1,7 @@
+name = "veda-relay"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+MODEL = "nvidia/nemotron-3-super-120b-a12b"
+ALLOWED_ORIGINS = "https://joydeep1697.github.io,https://claude.ai"
