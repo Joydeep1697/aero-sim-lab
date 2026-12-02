@@ -1,0 +1,79 @@
+# Free cloud CFD: upload a .cfd.json exported from the Aero Design Studio into cfd/jobs/
+# (GitHub web: Add file -> Upload files) and this workflow meshes and solves it with
+# OpenFOAM on a GitHub runner, then commits runs/3d_<name>_<level>/ with results.json,
+# report.md and plots. Import results.json back into the studio.
+name: 3D CFD (OpenFOAM)
+on:
+  push:
+    branches: [main]
+    paths: ['cfd/jobs/*.cfd.json']
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'Path of the .cfd.json to run (e.g. cfd/jobs/my-plane.cfd.json)'
+        required: true
+      level:
+        description: 'Mesh level: coarse (~60k cells, 2 min), medium (~330k, 15 min), fine (prism layers, ~1 h)'
+        default: medium
+      iters:
+        description: 'Solver iterations'
+        default: '600'
+permissions:
+  contents: write
+concurrency:
+  group: cfd3d
+  cancel-in-progress: false
+jobs:
+  cfd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: of
+          create-args: >-
+            openfoam=2412 python=3.11 matplotlib
+          condarc: |
+            channels:
+              - conda-forge
+          cache-environment: true
+      - name: Find jobs
+        id: jobs
+        run: |
+          if [ -n "${{ github.event.inputs.job }}" ]; then
+            echo "list=${{ github.event.inputs.job }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "list=$(git diff --name-only --diff-filter=AM HEAD~1 HEAD -- 'cfd/jobs/*.cfd.json' | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Mesh and solve
+        if: steps.jobs.outputs.list != ''
+        shell: micromamba-shell {0}
+        env:
+          LEVEL: ${{ github.event.inputs.level || 'medium' }}
+          ITERS: ${{ github.event.inputs.iters || '600' }}
+        run: |
+          ln -sfn "$CONDA_PREFIX/lib/mpich-3.3" "$CONDA_PREFIX/lib/sys-mpich" || true
+          set +u; source "$CONDA_PREFIX/etc/bashrc" > /dev/null 2>&1 || true
+          export PATH="$CONDA_PREFIX/bin:$PATH" FOAM_MPI=sys-mpich; hash -r
+          for j in ${{ steps.jobs.outputs.list }}; do
+            echo "::group::$j"
+            python cfd/aircraft3d.py "$j" --run --level "$LEVEL" --iters "$ITERS" --np "$(nproc)"
+            echo "::endgroup::"
+          done
+      - name: Commit results
+        if: steps.jobs.outputs.list != ''
+        run: |
+          git config user.name "cfd-bot"
+          git config user.email "cfd-bot@users.noreply.github.com"
+          git add runs/3d_* || true
+          git commit -m "CFD results: ${{ steps.jobs.outputs.list }}" || echo "nothing to commit"
+          git push || (git pull --rebase && git push)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cfd-cases
+          path: work/*/log.*
+          if-no-files-found: ignore

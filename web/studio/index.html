@@ -242,6 +242,9 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
    <div class="cfdBtns"><button class="btn" id="cfdPause">Pause</button><button class="btn" id="cfdReset">Restart flow</button><button class="btn" id="cfdWing">Use my wing</button><button class="btn primary" id="cfdSweep">Run angle sweep</button></div>
    <h2 id="cfdChartT">Surface pressure Cp (upper ● lower ○)</h2>
    <svg class="cfdChart" id="cfdCp"></svg>
+   <h2>Full 3D CFD (OpenFOAM)</h2>
+   <p class="status">Export your whole aircraft as a watertight 3D surface plus the flight condition, run it in OpenFOAM (the open-source equivalent of ANSYS Fluent) on a laptop or cloud machine, then import the result: lift, drag and the real pressure field painted on the 3D model.</p>
+   <div class="cfdBtns"><button class="btn primary" id="cfdExport">Export 3D CFD case</button><button class="btn" id="cfdImport">Import OpenFOAM results</button><button class="btn" id="cfdExample">Load example: narrowbody, 328k cells</button><input type="file" id="cfdFile" accept=".json" hidden></div>
    <h2>Lift curve from the sweep</h2>
    <svg class="cfdChart" id="cfdPolar"></svg>
    <p class="status" id="cfdNote"></p>
@@ -268,9 +271,9 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<script src="cfd2d.js?v=1796244559"></script>
-<script src="core.js?v=1796244559"></script>
-<script src="inside.js?v=1796244559"></script>
-<script src="app.js?v=1796244559"></script>
+<script src="cfd2d.js?v=1796245475"></script>
+<script src="core.js?v=1796245475"></script>
+<script src="inside.js?v=1796245475"></script>
+<script src="app.js?v=1796245475"></script>
 </body>
 </html>

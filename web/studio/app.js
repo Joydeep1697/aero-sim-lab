@@ -5,7 +5,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 let D = A.clone(A.PRESETS.narrowbody), R = null, presetKey = 'narrowbody', committed = A.clone(D);
 const undoStack = [], view = { holo: true, lift: true, cp: false, flow: true, xray: false, sys: 'all' };
 A.ensureInt(D); committed = A.clone(D);
-let RI = null, WX = null;
+let RI = null, WX = null, CFDRES = null, cpGrid = null;
 const stress = { on: false, key: 'monsoon', wx: A.clone(A.WEATHER.monsoon) };
 const MATS = Object.entries(A.MATERIALS).map(([k, v]) => [k, v.label]);
 
@@ -71,7 +71,7 @@ function onParam(e) {
   schedule();
 }
 const baseName = () => (D.name || 'Custom design').replace(/ \((modified|optimised)\)/g, '');
-function commit() { if (JSON.stringify(committed) !== JSON.stringify(D)) { undoStack.push(committed); if (undoStack.length > 60) undoStack.shift(); committed = A.clone(D); } }
+function commit() { if (JSON.stringify(committed) !== JSON.stringify(D)) { if (CFDRES) { CFDRES = null; cpGrid = null; syncLegend(); } undoStack.push(committed); if (undoStack.length > 60) undoStack.shift(); committed = A.clone(D); } }
 let pending = false;
 function schedule() { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; run(); }); }
 
@@ -350,7 +350,7 @@ function rampColor(t) {
  *   fuselage from slender-body theory (Ward)
  * supersonic (normal Mach > 1): Ackeret linear theory on local surface slope
  * hypersonic (Mach >= 4): modified Newtonian, Cp = 1.84 sin^2(inclination) on windward faces */
-const CP_LO = -1.5, CP_HI = 1.0;
+const CP_LO = -1.2, CP_HI = 1.2;
 const cpColor = cp => { const t = Math.max(0, Math.min(1, (cp - CP_LO) / (CP_HI - CP_LO))), c = v => Math.max(0, Math.min(1, v)); return new THREE.Color(c(1.5 - Math.abs(4 * t - 3)), c(1.5 - Math.abs(4 * t - 2)), c(1.5 - Math.abs(4 * t - 1))); };
 const THK = (() => {   // u/V for unit thickness/chord NACA 00xx, principal value by staggered source points
   const N = 400, slope = x => 5 * (0.2969 * 0.5 / Math.sqrt(Math.max(x, 1e-6)) - 0.126 - 0.7032 * x + 0.8529 * x * x - 0.406 * x ** 3), u = [];
@@ -413,7 +413,7 @@ function buildWing(st, tcFn, camber, mapLift, isMain = true) {
       if (useCp) {
         const cl = isMain && R ? kCl * clAt(s * y) : 0, p2 = A.interp(st, Math.min(b2, y + 0.02 * b2)), p1 = A.interp(st, Math.max(0, y - 0.02 * b2));
         const sw = Math.atan2((p2.x + 0.25 * p2.c) - (p1.x + 0.25 * p1.c), Math.max(p2.y - p1.y, 1e-3));
-        cols.push(sec.map(([xc], j) => cpColor(cpWing(xc, j <= nAf, tc, cl, sw))));
+        cols.push(sec.map(([xc, zc], j) => { const c = CFDRES ? cfdCpAt(p.x + xc * p.c, s * y, p.z + zc * p.c) : null; return cpColor(c != null ? c : cpWing(xc, j <= nAf, tc, cl, sw)); }));
       } else cols.push(rampColor(clAt(s * y) / clMax));
     }
     const colored = (mapLift || useCp) && !view.xray;
@@ -443,7 +443,8 @@ function buildFuselage(f) {
     secs.push(ring);
   }
   const useCp = view.cp && !view.xray, cpB = useCp ? cpBody(f) : null;
-  addMesh(loft(secs, useCp ? cpB.map(cpColor) : null), useCp ? (view.holo ? M.holoVF : M.solidV) : body());
+  const fusCols = useCp ? (CFDRES ? secs.map((ring, i) => ring.map(q => { const c = cfdCpAt(...q); return cpColor(c != null ? c : cpB[i]); })) : cpB.map(cpColor)) : null;
+  addMesh(loft(secs, fusCols), useCp ? (view.holo ? M.holoVF : M.solidV) : body());
   // cockpit glazing and cabin windows (airliners and business jets)
   const ck = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), view.holo ? M.holoDim : M.dark);
   ck.scale.set(f.nose * L * 0.35, Rr * 0.32, Rr * 0.55);
@@ -936,6 +937,88 @@ function toOBJ() {
   return out;
 }
 let downloads = null;
+/* ---- CFD export: watertight half-model surface (STL) + flight condition for OpenFOAM ---- */
+function cfdGeometry() {
+  const tris = [], f = D.fus, w = D.wing, wst = R.wst, bwb = D.cls === 'bwb';
+  const tri = (a, b, c) => tris.push([a, b, c]);
+  const ringStrip = (A1, B1) => { const n = A1.length; for (let j = 0; j < n; j++) { const j2 = (j + 1) % n; tri(A1[j], B1[j], A1[j2]); tri(A1[j2], B1[j], B1[j2]); } };
+  const cap = (ring, flip) => { const c = ring.reduce((s, p) => [s[0] + p[0] / ring.length, s[1] + p[1] / ring.length, s[2] + p[2] / ring.length], [0, 0, 0]);
+    for (let j = 0; j < ring.length; j++) { const j2 = (j + 1) % ring.length; flip ? tri(c, ring[j2], ring[j]) : tri(c, ring[j], ring[j2]); } };
+  const loftClosed = secs => { for (let i = 0; i < secs.length - 1; i++) ringStrip(secs[i], secs[i + 1]); cap(secs[0], true); cap(secs[secs.length - 1], false); };
+  if (f.on) {   // fuselage, full (the symmetry plane cuts it in the mesher)
+    const secs = [], n = 32;
+    for (let i = 0; i <= 60; i++) { const x = f.L * (0.001 + 0.998 * i / 60), p = A.fusProfile(D, x), ring = [];
+      for (let j = 0; j < n; j++) { const a = 2 * Math.PI * j / n; ring.push([x, p.r * Math.cos(a), p.zc + p.r * Math.sin(a)]); } secs.push(ring); }
+    loftClosed(secs);
+  }
+  const surface = (st, tcFn, camber, yStart) => {
+    const b2 = st[st.length - 1].y, secs = [];
+    for (let i = 0; i <= 24; i++) { const y = yStart + (b2 - yStart) * (1 - Math.cos(Math.PI / 2 * i / 24)), p = A.interp(st, y);
+      secs.push(airfoil(tcFn(y / b2), camber, 24).map(([xc, zc]) => [p.x + xc * p.c, y, p.z + zc * p.c])); }
+    loftClosed(secs);
+  };
+  const camber = D.cls === 'fighter' || D.cls === 'hypersonic' ? 0 : 0.02;
+  surface(wst, e => bwb ? (e < w.eta_k ? 0.17 + (w.tc - 0.17) * (e / w.eta_k) : w.tc) : w.tc * (1 - 0.2 * e), camber, f.on ? 0 : 0);
+  if (D.ht.on && R.hst) surface(R.hst, () => 0.1, 0, 0);
+  const fz = f.on ? f.D * 0.3 : (bwb ? 0.08 * w.cr : 0);
+  const fin = (y0) => { const secs = []; for (let i = 0; i <= 10; i++) { const t = i / 10, h = t * D.vt.height, c = D.vt.cr + t * (D.vt.ct - D.vt.cr), x = D.vt.x_le + h * Math.tan(D.vt.sweep * D2R);
+    secs.push(airfoil(0.1, 0, 16).map(([xc, zc]) => [x + xc * c, y0 + zc * c, fz - 0.3 * D.fus.D * (i === 0) + h])); } loftClosed(secs); };
+  if (D.vt.n === 1) fin(0); if (D.vt.n === 2) fin(D.vt.y);
+  return tris;
+}
+function toSTL(tris) {
+  const out = ['solid aircraft'];
+  for (const [a, b, c] of tris) {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0]; const l = Math.hypot(nx, ny, nz) || 1;
+    out.push(`facet normal ${(nx / l).toFixed(5)} ${(ny / l).toFixed(5)} ${(nz / l).toFixed(5)}\n outer loop\n  vertex ${a.map(q => q.toFixed(4)).join(' ')}\n  vertex ${b.map(q => q.toFixed(4)).join(' ')}\n  vertex ${c.map(q => q.toFixed(4)).join(' ')}\n endloop\nendfacet`);
+  }
+  out.push('endsolid aircraft'); return out.join('\n');
+}
+function cfdPackage(speed) {
+  // the solver is incompressible: above Mach 0.5 fly the cruise lift coefficient at a sea-level speed where
+  // compressibility is small (same CL, same angle of attack), so lift and stability compare directly
+  const CL = R.CLc, lowSpeed = D.mach > 0.5;
+  const atm = A.isa(lowSpeed ? 0 : D.alt), V = lowSpeed ? Math.sqrt(2 * 0.95 * R.W0 * 9.80665 / (atm.rho * R.S * CL)) : R.V;
+  const CLaInc = R.CLa * Math.sqrt(Math.max(1 - Math.min(D.mach, 0.9) ** 2, 0.2)) / Math.sqrt(Math.max(1 - (V / atm.a) ** 2, 0.2));
+  const alpha = Math.min(14, Math.max(-2, CL / CLaInc / D2R));
+  return { tool: 'Aero Design Studio', version: 1, name: D.name || 'aircraft', condition: lowSpeed ? 'cruise CL at sea level (incompressible)' : 'cruise',
+    U: +V.toFixed(2), alpha_deg: +alpha.toFixed(2), rho: +atm.rho.toFixed(5), nu: +atm.nu.toExponential(4), mach: +(V / atm.a).toFixed(3),
+    Sref_half: +(R.S / 2).toFixed(3), cref: +R.cbar.toFixed(3), bref: +R.b.toFixed(3), xref: +R.xcg.toFixed(3), length: +Math.max(D.fus.on ? D.fus.L : 0, R.wst[0].x + R.wst[0].c).toFixed(3), half_span: +(R.b / 2).toFixed(3),
+    studio: { CL: +CL.toFixed(4), CD: +(CL / R.LD).toFixed(5), LD: +R.LD.toFixed(2), CD0: +R.CD0.toFixed(5) },
+    stl: toSTL(cfdGeometry()) };
+}
+async function saveText(name, data, msg) {
+  if (downloads) { try { await downloads.save({ filename: name, data }); say(msg); } catch (e) { say('The download was cancelled.'); } return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); say(msg);
+}
+async function exportCFD() {
+  const pkg = cfdPackage(), name = (D.name || 'aircraft').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.cfd.json';
+  await saveText(name, JSON.stringify(pkg), `Exported ${name} (${pkg.condition}, U ${pkg.U} m/s, α ${pkg.alpha_deg}°). Run it with: python cfd/aircraft3d.py ${name} --run, then import the results.json here.`);
+}
+// CFD results import: OpenFOAM forces + surface Cp sampled on the aircraft
+function importCFD(file) {
+  const rd = new FileReader();
+  rd.onload = () => { try { importCFDData(JSON.parse(rd.result)); } catch (e) { say('That file is not an OpenFOAM results file from cfd/aircraft3d.py.'); } };
+  rd.readAsText(file);
+}
+function importCFDData(r) {
+  { if (!r.CL && r.CL !== 0) throw new Error('not a results file');
+    CFDRES = r; buildCpLookup(); view.cp = true; view.lift = false; $('vCp').setAttribute('aria-pressed', true); $('vLift').setAttribute('aria-pressed', false); syncLegend(); rebuild3D();
+    say(`OpenFOAM result for “${r.name}”: CL ${r.CL.toFixed(3)} (studio ${r.studio.CL.toFixed(3)}), CD ${r.CD.toFixed(4)} (studio ${r.studio.CD.toFixed(4)}), L/D ${(r.CL / r.CD).toFixed(1)} on ${r.cells.toLocaleString()} cells. The 3D pressure map now shows the CFD solution.`);
+  }
+}
+function buildCpLookup() {   // spatial hash of the sampled surface points
+  const pts = CFDRES.surface || [], h = CFDRES.cref * 0.25, g = new Map();
+  for (const p of pts) { const k = Math.floor(p[0] / h) + ',' + Math.floor(Math.abs(p[1]) / h) + ',' + Math.floor(p[2] / h); (g.get(k) || g.set(k, []).get(k)).push(p); }
+  cpGrid = { g, h };
+}
+function cfdCpAt(x, y, z) {
+  if (!cpGrid) return null; const { g, h } = cpGrid, ay = Math.abs(y);
+  let best = null, bd = 1e9; const i0 = Math.floor(x / h), j0 = Math.floor(ay / h), k0 = Math.floor(z / h);
+  for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (let dk = -1; dk <= 1; dk++) { const c = g.get((i0 + di) + ',' + (j0 + dj) + ',' + (k0 + dk)); if (c) for (const p of c) { const d = (p[0] - x) ** 2 + (Math.abs(p[1]) - ay) ** 2 + (p[2] - z) ** 2; if (d < bd) { bd = d; best = p[3]; } } }
+  return best;
+}
 $('export').onclick = async () => {
   const name = (D.name || 'aircraft').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.obj', data = toOBJ();
   if (downloads) { try { await downloads.save({ filename: name, data }); say(`Exported ${name}: opens in Blender, Fusion 360 or any CAD viewer.`); } catch (e) { say('The download was cancelled.'); } return; }
@@ -944,7 +1027,7 @@ $('export').onclick = async () => {
 };
 const toggle = (id, key) => { $(id).onclick = () => { view[key] = !view[key]; $(id).setAttribute('aria-pressed', view[key]); rebuild3D(); }; };
 toggle('vHolo', 'holo'); toggle('vFlow', 'flow');
-const syncLegend = () => { $('legend').innerHTML = view.cp ? `pressure Cp ${CP_LO} <i class="cp"></i> +${CP_HI}<br>${D.mach >= 4 ? 'Newtonian (hypersonic)' : D.mach > 1.05 ? 'linear supersonic theory' : 'thin-airfoil + vortex lattice + slender body'}, cruise` : 'local lift <i></i> high<br>airflow streaks are illustrative'; };
+const syncLegend = () => { $('legend').innerHTML = view.cp ? `pressure Cp ${CP_LO} <i class="cp"></i> +${CP_HI}<br>${CFDRES ? 'OpenFOAM solution (' + CFDRES.condition + ')' : D.mach >= 4 ? 'Newtonian (hypersonic)' : D.mach > 1.05 ? 'linear supersonic theory' : 'thin-airfoil + vortex lattice + slender body'}, cruise` : 'local lift <i></i> high<br>airflow streaks are illustrative'; };
 $('vLift').onclick = () => { view.lift = !view.lift; if (view.lift) { view.cp = false; $('vCp').setAttribute('aria-pressed', false); } $('vLift').setAttribute('aria-pressed', view.lift); syncLegend(); rebuild3D(); };
 $('vCp').onclick = () => { view.cp = !view.cp; if (view.cp) { view.lift = false; $('vLift').setAttribute('aria-pressed', false); } $('vCp').setAttribute('aria-pressed', view.cp); syncLegend(); rebuild3D(); };
 $('vTop').onclick = () => frame('top'); $('vSide').onclick = () => frame('side'); $('v3q').onclick = () => frame('3q');
@@ -1007,6 +1090,7 @@ const TOOLS = [
     execute: (o) => { cfdOpen(o || {}); return { opened: true, note: 'flow needs a few seconds to settle' }; } },
   { name: 'get_cfd', description: 'Current CFD Lab readings: Cl, Cd, flow time, and any completed angle-sweep points.', inputSchema: { type: 'object', properties: {} },
     execute: () => CFD.lab ? { alpha: CFD.lab.p.alpha, re: CFD.lab.p.re, cl: +CFD.lab.force.cl.toFixed(3), cd: +CFD.lab.force.cd.toFixed(4), thin_airfoil_cl: +CFD.lab.thinCl().toFixed(3), flow_time_chords: +(CFD.lab.iter * 0.1 / CFD.lab.chord).toFixed(1), sweep: CFD.polar } : { error: 'CFD Lab not open' } },
+  { name: 'export_cfd', description: 'Download the 3D OpenFOAM package (watertight half-model STL + flight condition JSON) for cfd/aircraft3d.py.', inputSchema: { type: 'object', properties: {} }, execute: async () => { await exportCFD(); return { ok: true }; } },
   { name: 'set_view', description: 'Camera: top, side or 3q.', inputSchema: { type: 'object', properties: { view: { type: 'string', enum: ['top', 'side', '3q'] } } }, execute: ({ view: v }) => { frame(v || '3q'); return { ok: true }; } },
 ];
 async function askHost(q) {
@@ -1321,5 +1405,9 @@ $('cfdPause').onclick = () => { CFD.paused = !CFD.paused; $('cfdPause').textCont
 $('cfdReset').onclick = () => { CFD.lab.reset(); };
 $('cfdWing').onclick = cfdFromWing;
 $('cfdSweep').onclick = cfdSweep;
+$('cfdExport').onclick = exportCFD;
+$('cfdExample').onclick = async () => { try { loadPreset('narrowbody'); const r = await (await fetch('examples/narrowbody-cfd.json')).json(); cfdClose(); importCFDData(r); } catch (e) { say('Could not load the example result.'); } };
+$('cfdImport').onclick = () => $('cfdFile').click();
+$('cfdFile').onchange = e => { const f = e.target.files[0]; if (f) { importCFD(f); cfdClose(); } e.target.value = ''; };
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cfd').hidden) cfdClose(); });
 }
