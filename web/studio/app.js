@@ -1027,7 +1027,7 @@ $('export').onclick = async () => {
 };
 const toggle = (id, key) => { $(id).onclick = () => { view[key] = !view[key]; $(id).setAttribute('aria-pressed', view[key]); rebuild3D(); }; };
 toggle('vHolo', 'holo'); toggle('vFlow', 'flow');
-const syncLegend = () => { $('legend').innerHTML = view.cp ? `pressure Cp ${CP_LO} <i class="cp"></i> +${CP_HI}<br>${CFDRES ? 'OpenFOAM solution (' + CFDRES.condition + ')' : D.mach >= 4 ? 'Newtonian (hypersonic)' : D.mach > 1.05 ? 'linear supersonic theory' : 'thin-airfoil + vortex lattice + slender body'}, cruise` : 'local lift <i></i> high<br>airflow streaks are illustrative'; };
+const syncLegend = () => { $('legend').innerHTML = view.cp ? `pressure Cp ${CP_LO} <i class="cp"></i> +${CP_HI}<br>${CFDRES ? 'OpenFOAM solution (' + CFDRES.condition + ')' : D.mach >= 4 ? 'Newtonian (hypersonic)' : D.mach > 1.05 ? 'linear supersonic theory' : 'thin-airfoil + vortex lattice + slender body'}${CFDRES ? '' : ', cruise'}` : 'local lift <i></i> high<br>airflow streaks are illustrative'; };
 $('vLift').onclick = () => { view.lift = !view.lift; if (view.lift) { view.cp = false; $('vCp').setAttribute('aria-pressed', false); } $('vLift').setAttribute('aria-pressed', view.lift); syncLegend(); rebuild3D(); };
 $('vCp').onclick = () => { view.cp = !view.cp; if (view.cp) { view.lift = false; $('vLift').setAttribute('aria-pressed', false); } $('vCp').setAttribute('aria-pressed', view.cp); syncLegend(); rebuild3D(); };
 $('vTop').onclick = () => frame('top'); $('vSide').onclick = () => frame('side'); $('v3q').onclick = () => frame('3q');

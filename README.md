@@ -133,6 +133,22 @@ A browser design table for whole aircraft. Pick a class (narrowbody, widebody, b
 
 Calibration against real aircraft classes, take-off weight: narrowbody 73.6 t (A320 class 73.5–78 t), widebody 240 t at 13,500 km (787-9: 254 t), business jet 44.5 t (G650 class 45 t), turboprop 26.8 t (ATR 72 class 23 t), light aircraft 1.1 t (C172: 1.1 t). The presets are generic class examples, not any manufacturer's design.
 
+**High speed (supersonic to hypersonic):** cruise Mach to 12 and altitude to 40 km. Engines: turbofan, turboprop, piston, buried afterburning jets, ramjet (Mach 2–6), scramjet (4.5–12), dual-mode ramjet/scramjet (2.5–10) and turbine-based combined cycle (runway to Mach 10), each with its own specific-impulse curve for kerosene/JP-7 or liquid hydrogen. Supersonic wave drag (Sears-Haack area rule, Raymer 12.51), drag due to lift without leading-edge suction, the Küchemann L/D barrier 4(M+3)/M, energy-method acceleration fuel, the air-breathing dynamic-pressure corridor, rocket-booster sizing for engines with no static thrust, radiation-equilibrium skin and Sutton-Graves leading-edge temperatures checked against titanium, Inconel and C/SiC limits, thermal-protection weight and insulated hydrogen tankage. The *Hypersonic cruiser (Mach 6)* preset closes at 31.8 t with a combined-cycle engine.
+
+**Pressure map:** the *Pressure* view colours the whole aircraft by surface pressure coefficient Cp: thin-airfoil thickness velocities plus the vortex-lattice section loading on the wings (simple sweep theory, Prandtl-Glauert), slender-body theory on the fuselage, Ackeret linear theory above Mach 1 and modified Newtonian theory above Mach 4.
+
+**CFD Lab:** a live 2D flow solver running on the graphics card: lattice Boltzmann (D2Q9) with a Smagorinsky large-eddy model, around the wing-root airfoil. Shows speed, vorticity, pressure or smoke streaklines; measures lift and drag by momentum exchange and surface Cp from the flow itself; runs an angle-of-attack sweep and plots the lift curve against thin-airfoil theory. It is a low-Reynolds-number tunnel (500–20,000), good for seeing separation, stall and vortex shedding.
+
+**Full 3D CFD (OpenFOAM):** *Export 3D CFD case* writes a watertight half-model surface plus the flight condition. Then
+
+```bash
+python cfd/aircraft3d.py my-plane.cfd.json --run --level medium --np 4
+```
+
+meshes it (blockMesh → surfaceFeatureExtract → snappyHexMesh), solves steady RANS (simpleFoam, k-ω SST, wall functions, symmetry plane) and writes `results.json`, `report.md`, `convergence.png` and `cp_top.png`. *Import OpenFOAM results* paints the CFD pressure field on the 3D model and compares CFD lift and drag with the studio's. No OpenFOAM on your laptop? Upload the `.cfd.json` into `cfd/jobs/` on GitHub and the **3D CFD (OpenFOAM)** workflow runs it on a free cloud runner and commits the results.
+
+Example (`runs/3d_narrowbody-airliner_medium/`, 328k cells, 500 iterations, about 6 minutes on 2 cores): at the cruise lift condition the CFD gives CL 0.531 against the studio's 0.510 (4 % apart). CFD drag is higher (0.048 vs 0.030) as expected for a medium mesh with wall functions; see the report for how to read drag.
+
 VEDA: on GitHub Pages it understands typed commands ("span to 40", "4 engines", "make it a blended wing body", "optimise for fuel"). Opened inside Claude it becomes a full assistant that reads and changes the design and can speak.
 
 ## Limitations (read before trusting a number)
@@ -142,6 +158,8 @@ VEDA: on GitHub Pages it understands typed commands ("span to 40", "4 engines", 
 - RANS (SA/SST) is unreliable past stall. Results beyond about 15° on the NACA 0012 are qualitative.
 - The CFD is 2D and incompressible. Above Mach ≈ 0.3, use `rhoSimpleFoam`.
 - The Design Studio is conceptual-design level (about ±10–15 %). Airflow streaks in the 3D view are illustrative; the lift colouring comes from the vortex-lattice solution.
+- Hypersonic sizing uses published engine-cycle trends and linear/Newtonian aerodynamics: a first look, not a vehicle design. Real Mach 8+ leading edges need active cooling.
+- The CFD Lab is 2D, incompressible and low-Reynolds-number. The 3D OpenFOAM pipeline is incompressible (flies the cruise lift coefficient at a sea-level speed above Mach 0.5), omits engines and nacelles, and over-predicts drag on coarse and medium meshes.
 
 ## Author
 
