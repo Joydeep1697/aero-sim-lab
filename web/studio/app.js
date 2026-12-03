@@ -1070,9 +1070,69 @@ function applyChanges(changes) {
 }
 const PARAM_DOC = Object.entries(A.LIMITS).map(([k, [lo, hi]]) => `${k} [${lo}..${hi}]`).join(', ')
   + `; int.mat_wing and int.mat_fus one of ${Object.keys(A.MATERIALS).map(k => k + ' (' + A.MATERIALS[k].label + ')').join(', ')}; tw (jets: thrust/weight 0.2-1.3; propeller classes: hp/lb 0.03-0.2); cls one of ${ENUMS.cls.join('/')}; eng.type ${ENUMS['eng.type'].join('/')}; eng.mount ${ENUMS['eng.mount'].join('/')}; booleans ${BOOLS.join(', ')}. Units: metres, degrees, km for range_km, metres for alt. wing.z: -1 low, 0 mid, 1 high. All x positions are metres from the nose.`;
-const SYSTEM_EXTRA = ` Internal design parameters (int.*) cover structure (materials: ${Object.keys(A.MATERIALS).join('/')}, spar positions, rib/frame/stringer spacing), cabin (seat pitch m, business rows), fuel (tank reach, centre tank, aux tank m3), landing gear (height below belly, tip-back angle) and engine core (bpr, opr). Weather tests: use stress_test; explain results like a certification engineer (gust loads per Pratt formula vs limit load; ultimate load is 1.5 x limit, so exceeding limit but staying under ultimate means permanent deformation risk and a needed redesign, not failure; hot-and-high runway-limited weight, wet/snow landing distance, crosswind limit). Use show_inside to show systems in X-ray. Use open_cfd for flow questions (stall, separation, pressure distribution, vortex shedding) and get_cfd to read results; the lab is 2D, low-speed and low-Reynolds, so say so when quoting it. High speed: cruise Mach goes to 12 and altitude to 40 km. Engine types: ${Object.entries(A.ENGINES).map(([k, e]) => k + ' (' + e.label + ', Mach ' + e.lo + '-' + e.hi + ')').join(', ')}. Ramjets and scramjets give no static thrust: use tbcc (turbine + ramjet + scramjet) for runway take-off, or set eng.boost true for a rocket booster / carrier drop. Dual-mode (ramscram) runs as a ramjet below about Mach 5 and a scramjet above. int.fuel jet (JP-7) or h2 (liquid hydrogen: about 2.5x the Isp but 11x the tank volume and heavy insulated tanks). Above Mach 3 heating sizes the materials: titanium to about 530 C, Inconel to 980 C, C/SiC ceramic composite to 1630 C; leading edges run hottest. Keep dynamic pressure 20-95 kPa for air-breathers (fly higher as Mach rises). For a hypersonic design start from the hypersonic preset.`;
+const SYSTEM_EXTRA = ` Internal design parameters (int.*) cover structure (materials: ${Object.keys(A.MATERIALS).join('/')}, spar positions, rib/frame/stringer spacing), cabin (seat pitch m, business rows), fuel (tank reach, centre tank, aux tank m3), landing gear (height below belly, tip-back angle) and engine core (bpr, opr). Weather tests: use stress_test; explain results like a certification engineer (gust loads per Pratt formula vs limit load; ultimate load is 1.5 x limit, so exceeding limit but staying under ultimate means permanent deformation risk and a needed redesign, not failure; hot-and-high runway-limited weight, wet/snow landing distance, crosswind limit). For any request to design or build an aircraft to requirements, call design_autonomously once with the goal and the requirements you extract, then summarise its result in two or three sentences and mention the report. Use show_inside to show systems in X-ray. Use open_cfd for flow questions (stall, separation, pressure distribution, vortex shedding) and get_cfd to read results; the lab is 2D, low-speed and low-Reynolds, so say so when quoting it. High speed: cruise Mach goes to 12 and altitude to 40 km. Engine types: ${Object.entries(A.ENGINES).map(([k, e]) => k + ' (' + e.label + ', Mach ' + e.lo + '-' + e.hi + ')').join(', ')}. Ramjets and scramjets give no static thrust: use tbcc (turbine + ramjet + scramjet) for runway take-off, or set eng.boost true for a rocket booster / carrier drop. Dual-mode (ramscram) runs as a ramjet below about Mach 5 and a scramjet above. int.fuel jet (JP-7) or h2 (liquid hydrogen: about 2.5x the Isp but 11x the tank volume and heavy insulated tanks). Above Mach 3 heating sizes the materials: titanium to about 530 C, Inconel to 980 C, C/SiC ceramic composite to 1630 C; leading edges run hottest. Keep dynamic pressure 20-95 kPa for air-breathers (fly higher as Mach rises). For a hypersonic design start from the hypersonic preset.`;
 const SYSTEM = `You are VEDA, the AI in an aircraft conceptual-design studio (like the advanced-design office at a major airframer). The engineer is Joydeep, an aeronautical engineer. Speak briefly (at most 3 short sentences unless asked for detail), confident, a little dry wit, technically exact. Use the tools to read and change the design; never invent numbers, quote only what tool results return. When you change something, say what you changed and the key effect (MTOW, fuel, L/D, any failed checks), and name the trade-off. For a new aircraft concept, start from the closest preset then adjust. Respect physics: explain why when a request is unrealistic. Parameters (path [min..max]): ${PARAM_DOC}. Presets: ${Object.keys(A.PRESETS).join(', ')}.` + SYSTEM_EXTRA;
+/* ================= VEDA autonomous design agent ================= */
+const AGENT = { running: false, stop: false, report: '', last: null };
+function agentLine(text, cls = '') { const p = document.createElement('p'); p.className = 'ag ' + cls; p.textContent = text; $('log').appendChild(p); $('log').scrollTop = 1e9; return p; }
+function mdToHtml(md) {
+  const lines = md.split('\n'), out = []; let i = 0;
+  const inl = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
+  while (i < lines.length) {
+    const l = lines[i];
+    if (/^\|/.test(l)) { const rows = []; while (i < lines.length && /^\|/.test(lines[i])) { if (!/^\|\s*-/.test(lines[i])) rows.push(lines[i].split('|').slice(1, -1).map(c => c.trim())); i++; }
+      out.push('<table>' + rows.map((r, k) => '<tr>' + r.map(c => k ? `<td>${inl(c)}</td>` : `<th>${inl(c)}</th>`).join('') + '</tr>').join('') + '</table>'); continue; }
+    if (/^# /.test(l)) out.push(`<h1>${inl(l.slice(2))}</h1>`);
+    else if (/^## /.test(l)) out.push(`<h2>${inl(l.slice(3))}</h2>`);
+    else if (/^(\d+\.|-) /.test(l)) out.push(`<p style="margin:2px 0 2px 14px">${inl(l)}</p>`);
+    else if (l.trim()) out.push(`<p>${inl(l)}</p>`);
+    i++;
+  }
+  return out.join('');
+}
+function showReport() { $('repBody').innerHTML = mdToHtml(AGENT.report); $('rep').hidden = false; }
+$('repClose').onclick = () => { $('rep').hidden = true; };
+$('repDl').onclick = () => saveText('veda-design-report.md', AGENT.report, 'Downloaded the design report (Markdown; opens in any editor, Word or Google Docs).');
+async function designAutonomously(goal, overrides = {}) {
+  if (AGENT.running) return { error: 'an autonomous run is already in progress' };
+  const req = Object.assign(AeroAgent.parseGoal(goal), Object.fromEntries(Object.entries(overrides).filter(([, v]) => v != null && v !== '' && !(Array.isArray(v) && !v.length))));
+  if (req.weather) req.weather = req.weather.filter(k => A.WEATHER[k] && k !== 'standard');
+  AGENT.running = true; AGENT.stop = false; commit(); undoStack.push(A.clone(D));
+  agentLine(`AUTONOMOUS RUN · goal: ${goal}`, 'hd');
+  agentLine(`Requirements: ${req.pax ? req.pax + ' seats · ' : ''}${req.range_km ? Math.round(req.range_km).toLocaleString() + ' km · ' : ''}${req.mach ? 'Mach ' + req.mach + ' · ' : ''}${req.weather.length ? 'weather: ' + req.weather.map(k => A.WEATHER[k].name).join(', ') + ' · ' : ''}${req.runway_m ? 'runway ' + req.runway_m + ' m · ' : ''}priority: ${req.priority}`);
+  const stopBtn = document.createElement('button'); stopBtn.className = 'btn agbtn'; stopBtn.textContent = 'Stop agent'; stopBtn.onclick = () => { AGENT.stop = true; }; $('log').appendChild(stopBtn);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  let fin = null, last = null, n = 0;
+  for (const st of AeroAgent.run(req)) {
+    if (AGENT.stop) { agentLine('Stopped by you; keeping the best design so far.', 'st'); break; }
+    last = st;
+    if (st.kind === 'done') { fin = st; break; }
+    const show = st.kind === 'concept' || st.accepted || st.kind === 'stuck';
+    if (st.kind === 'concept') agentLine('Concept: ' + st.text + ` Checks failing: ${st.ev.fails.length}, near limit: ${st.ev.warns.length}.`);
+    else if (st.kind === 'try') agentLine(`${st.accepted ? '✓' : '✗'} ${st.check.label} (${st.check.val}): ${st.text}`, st.accepted ? 'ok' : 'no');
+    else if (st.kind === 'stuck') agentLine('! ' + st.text, 'st');
+    else if (st.kind === 'optimise') agentLine(`${st.accepted ? '✓' : '✗'} ${st.text}: take-off weight ${t1(st.before.R.W0)} → ${t1(st.after.R.W0)}${st.accepted ? '' : ' (rejected: it broke a check)'}`, st.accepted ? 'ok' : 'no');
+    if (show) { D = A.clone(st.design); D.name = 'VEDA design (in progress)'; committed = A.clone(D); run(); n++; }
+    await wait(show ? 420 : 160);
+  }
+  stopBtn.remove();
+  if (!fin && last) fin = { design: last.design, ev: last.ev, history: [], stuck: [], req, iterations: 0 };
+  D = A.clone(fin.design); D.name = 'VEDA design'; committed = A.clone(D);
+  if (req.weather.length) setStress(true, req.weather[0]); else run();
+  AGENT.report = AeroAgent.report(fin); AGENT.last = fin; AGENT.running = false;
+  const ev = fin.ev;
+  const verdict = ev.fails.length ? `${ev.fails.length} requirement(s) still fail: ${ev.fails.map(c => c.label).join('; ')}.` : ev.warns.length ? `It meets every requirement; ${ev.warns.length} item(s) sit close to their limits.` : 'It meets every requirement.';
+  agentLine(`Finished after ${fin.iterations} trials: ${t1(ev.R.W0)} take-off weight, L/D ${ev.R.LD.toFixed(1)}, ${(fin.history || []).length} design decisions. ${verdict}`, 'hd');
+  const b = document.createElement('button'); b.className = 'btn agbtn primary'; b.textContent = 'Open design report'; b.onclick = showReport; $('log').appendChild(b); $('log').scrollTop = 1e9;
+  return { finished: true, mtow_t: +(ev.R.W0 / 1000).toFixed(1), cruise_LD: +ev.R.LD.toFixed(1), decisions: (fin.history || []).map(h => `${h.problem} -> ${h.fix}`), still_failing: ev.fails.map(c => `${c.label} (${c.val})`),
+    near_limit: ev.warns.map(c => `${c.label} (${c.val})`), systems_notes: ev.notes.map(c => c.label), report_ready: true };
+}
 const TOOLS = [
+  { name: 'design_autonomously', description: 'Run the autonomous design agent: from a goal it picks a concept, evaluates every check (sizing, aero, stability, structure, cabin, fuel, gear, heating, weather stress tests), fixes failures one by one, optimises the wing, and writes a design report. Use for any request to design or build an aircraft to requirements. Pass the user goal text, plus any requirements you can extract.',
+    inputSchema: { type: 'object', properties: { goal: { type: 'string' }, pax: { type: 'integer' }, range_km: { type: 'number' }, mach: { type: 'number' }, cls: { type: 'string', enum: Object.keys(A.CLASS) }, weather: { type: 'array', items: { type: 'string', enum: ['monsoon', 'hothigh', 'icing', 'jetstream'] } }, runway_m: { type: 'number' }, priority: { type: 'string', enum: ['fuel', 'mtow', 'ld'] }, fuel: { type: 'string', enum: ['jet', 'h2'] }, composite: { type: 'boolean' } }, required: ['goal'] },
+    execute: (o) => { const { goal, ...rest } = o || {}; return designAutonomously(goal || 'design an aircraft', rest); } },
+  { name: 'open_report', description: 'Open the latest autonomous design report on screen.', inputSchema: { type: 'object', properties: {} }, execute: () => { if (!AGENT.report) return { error: 'no report yet' }; showReport(); return { opened: true }; } },
+
   { name: 'get_design', description: 'Current design parameters and analysis results.', inputSchema: { type: 'object', properties: {} }, execute: () => ({ design: D, results: summary() }) },
   { name: 'set_parameters', description: 'Change design parameters. Values are clamped to limits. Returns the new analysis.', inputSchema: { type: 'object', properties: { changes: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, value: {} }, required: ['path', 'value'] } } }, required: ['changes'] },
     execute: ({ changes }) => { const done = applyChanges(changes); return { applied: done, results: summary() }; } },
@@ -1191,6 +1251,9 @@ const ALIASES = [
 ];
 function local(q) {
   const s = q.toLowerCase();
+  if (/autonom|requirement|mission:/.test(s) || (/^(please\s+)?(design|build|create|develop|make|i need|i want|give me)\b/.test(s) && /\d|monsoon|weather|hot|icing|runway|range|seat|passenger|mach|km/.test(s))) {
+    designAutonomously(q).then(r => { if (r && r.error) say(r.error); }); return 'Starting an autonomous design run. Watch the aircraft change as I test and fix it.';
+  }
   for (const k of Object.keys(A.PRESETS)) if (s.includes(k) || s.includes(A.PRESETS[k].name.toLowerCase()) || (k === 'bwb' && /blended|flying wing/.test(s)) || (k === 'light' && /cessna|trainer|light/.test(s)) || (k === 'fighter' && /fighter|jet fighter/.test(s)) || (k === 'hypersonic' && /hypersonic|mach [5-9]|mach 1[0-2]/.test(s) && !/scram|ram ?jet|engine/.test(s))) {
     if (/make|load|start|build|design|give|create|switch|show|new/.test(s) || s.trim().split(/\s+/).length <= 3) { loadPreset(k); return `Loaded the ${A.PRESETS[k].name}: ${t1(R.W0)} take-off weight, cruise L/D ${R.LD.toFixed(1)}.`; }
   }
