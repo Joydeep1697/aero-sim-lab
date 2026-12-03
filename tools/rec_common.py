@@ -29,6 +29,7 @@ def card(page, title, lines=(), small="", hold=4):
     time.sleep(0.7)
 
 def to_mp4(webm, mp4):
+    Path(mp4).parent.mkdir(parents=True, exist_ok=True)
     tmp = str(mp4) + '.part.mp4'
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(webm), '-vf', 'fps=30,format=yuv420p,scale=1280:720',
                     '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-movflags', '+faststart', '-an', tmp], check=True)

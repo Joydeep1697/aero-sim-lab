@@ -9,6 +9,9 @@ URL = 'https://joydeep1697.github.io/aero-sim-lab/studio/'
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else 'veda-demo.mp4')
 GOAL = 'Design a 180 seat airliner for 5000 km that can handle monsoon storms and hot and high airports'
 
+def click(pg, sel):
+    pg.evaluate("s => document.querySelector(s)?.click()", sel)
+
 def ask(pg, text):
     pg.fill('#q', ''); pg.type('#q', text, delay=28); pg.keyboard.press('Enter')
 
@@ -38,21 +41,21 @@ with sync_playwright() as p:
     time.sleep(6)
     btn = pg.query_selector('#log button:has-text("Open design report")')
     if btn:
-        btn.click(); time.sleep(1.5); caption(pg, 'A design report: requirements, final design, every decision VEDA made, weather results and open items.')
+        btn.evaluate('e => e.click()'); time.sleep(1.5); caption(pg, 'A design report: requirements, final design, every decision VEDA made, weather results and open items.')
         for _ in range(6): pg.mouse.wheel(0, 260); time.sleep(1.1)
-        time.sleep(2); pg.click('#repClose'); time.sleep(1)
+        time.sleep(2); click(pg, '#repClose'); time.sleep(1)
     caption(pg, 'X-ray view: the structure VEDA sized, with spars coloured by skin thickness.')
-    pg.click('#vXray'); time.sleep(5); pg.click('#vXray'); time.sleep(1)
+    click(pg, '#vXray'); time.sleep(5); click(pg, '#vXray'); time.sleep(1)
     caption(pg, 'Pressure on the whole aircraft: thin-airfoil theory plus the vortex-lattice loads.')
-    pg.click('#vCp'); time.sleep(5); pg.click('#vCp'); time.sleep(1)
+    click(pg, '#vCp'); time.sleep(5); click(pg, '#vCp'); time.sleep(1)
     caption(pg, 'CFD Lab: a live 2D flow solver on the graphics card. At 14 degrees the wing stalls and sheds vortices.')
-    pg.click('#cfdOpen'); time.sleep(2)
+    click(pg, '#cfdOpen'); time.sleep(2)
     pg.evaluate("() => { const a = document.getElementById('cfdA'); a.value = 14; a.dispatchEvent(new Event('input')); document.querySelector('#cfdModes [data-m=\"1\"]').click(); }")
     time.sleep(12)
     caption(pg, 'For full 3D CFD, VEDA exports the aircraft to OpenFOAM. Here: 328,000 cells, lift within 4 % of the studio estimate.')
-    pg.click('#cfdExample'); time.sleep(3); pg.click('#vHolo'); time.sleep(6); pg.click('#vHolo'); time.sleep(1)
+    click(pg, '#cfdExample'); time.sleep(3); click(pg, '#vHolo'); time.sleep(6); click(pg, '#vHolo'); time.sleep(1)
     caption(pg, 'The same agent handles business jets, fighters and even Mach 6 hypersonic aircraft with combined-cycle engines.')
-    pg.click('#presets [data-k="hypersonic"]'); time.sleep(2); drag(pg, -220); time.sleep(4)
+    click(pg, '#presets [data-k="hypersonic"]'); time.sleep(2); drag(pg, -220); time.sleep(4)
     caption(pg, '')
     card(pg, 'VEDA', ['Weeks of conceptual design, in minutes.', 'For drone and aircraft startups, universities and engineering teams.'], 'joydeep1697.github.io/aero-sim-lab/studio · github.com/Joydeep1697/aero-sim-lab', 6)
     vid = pg.video.path(); ctx.close(); b.close()
