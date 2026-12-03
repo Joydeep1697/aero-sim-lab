@@ -149,6 +149,8 @@ meshes it (blockMesh → surfaceFeatureExtract → snappyHexMesh), solves steady
 
 Example (`runs/3d_narrowbody-airliner_medium/`, 328k cells, 500 iterations, about 6 minutes on 2 cores): at the cruise lift condition the CFD gives CL 0.531 against the studio's 0.510 (4 % apart). CFD drag is higher (0.048 vs 0.030) as expected for a medium mesh with wall functions; see the report for how to read drag.
 
+**Autonomous design agent (VEDA):** type a goal such as *"design a 180-seat airliner for 5,000 km that handles monsoon storms and hot and high airports"*. VEDA turns it into requirements, picks a concept and sizes the wing for the weight, then runs the loop by itself: evaluate every check (sizing, aerodynamics, stability, structure, cabin, fuel, landing gear, heating and each weather case), rank what fails most fundamentally, try an engineering fix, keep it only if it helps (otherwise roll it back and try the next idea), repeat, then optimise the wing for the stated priority. You watch the aircraft change in 3D, and it ends with a design report listing every decision, the weather results and what still needs a specialist. The loop is deterministic (`web/studio/agent.js`, testable in Node); the language model reads the goal and explains the result.
+
 VEDA: on GitHub Pages it understands typed commands ("span to 40", "4 engines", "make it a blended wing body", "optimise for fuel"). Opened inside Claude it becomes a full assistant that reads and changes the design and can speak.
 
 ## Limitations (read before trusting a number)

@@ -261,11 +261,11 @@ function report(fin) {
   L.push(`**Goal:** ${req.text}`, '');
   L.push(`**Verdict:** ${ev.fails.length ? `${ev.fails.length} requirement(s) still fail and need a specialist decision.` : ev.warns.length ? `meets every requirement; ${ev.warns.length} item(s) are close to their limits.` : 'meets every requirement checked.'}`, '');
   L.push('## Requirements understood', '', `| Item | Value |`, `| --- | --- |`,
-    `| Seats | ${d.pax} |`, `| Design range | ${(req.range_km || d.range_km).toLocaleString()} km |`, `| Cruise | Mach ${d.mach} at ${Math.round(d.alt).toLocaleString()} m |`,
+    `| Seats | ${d.pax} |`, `| Design range | ${(req.range_km || d.range_km).toLocaleString()} km |`, `| Cruise | Mach ${(+d.mach).toFixed(2)} at ${Math.round(d.alt).toLocaleString()} m |`,
     `| Weather cases | ${(req.weather || []).map(k => A.WEATHER[k].name).join(', ') || 'standard day'} |`, `| Runway | ${req.runway_m ? req.runway_m + ' m' : 'class standard'} |`, `| Priority | ${req.priority} |`, '');
   L.push('## Final design', '', '| Quantity | Value |', '| --- | --- |',
     `| Take-off weight | ${t1(R.W0)} |`, `| Empty weight | ${t1(R.We)} |`, `| Mission fuel | ${t1(R.Wf)} |`, `| Wing span / area / aspect ratio | ${R.b.toFixed(1)} m / ${R.S.toFixed(0)} m² / ${R.AR.toFixed(1)} |`,
-    `| Sweep / thickness | ${d.wing.sweep_out}° / ${(d.wing.tc * 100).toFixed(1)} % |`, `| Cruise L/D | ${R.LD.toFixed(1)} |`, `| Static margin | ${(R.SM * 100).toFixed(1)} % MAC |`,
+    `| Sweep / thickness | ${(+d.wing.sweep_out).toFixed(1)}° / ${(d.wing.tc * 100).toFixed(1)} % |`, `| Cruise L/D | ${R.LD.toFixed(1)} |`, `| Static margin | ${(R.SM * 100).toFixed(1)} % MAC |`,
     `| Take-off field / approach speed | ${isFinite(R.tofl) ? Math.round(R.tofl) + ' m' : 'air launch'} / ${R.Vapp.toFixed(0)} m/s |`,
     `| Engines | ${d.eng.n} × ${(A.ENGINES[d.eng.type] || {}).label || d.eng.type}, T/W ${d.tw} |`, `| Wing / fuselage material | ${A.MATERIALS[d.int.mat_wing].label} / ${A.MATERIALS[d.int.mat_fus].label} |`,
     `| Fuel capacity | ${t1(I.fuel.cap)} (${I.fuel.kind}) |`, '');

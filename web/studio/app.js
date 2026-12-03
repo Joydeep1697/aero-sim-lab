@@ -1118,7 +1118,8 @@ async function designAutonomously(goal, overrides = {}) {
   stopBtn.remove();
   if (!fin && last) fin = { design: last.design, ev: last.ev, history: [], stuck: [], req, iterations: 0 };
   D = A.clone(fin.design); D.name = 'VEDA design'; committed = A.clone(D);
-  if (req.weather.length) setStress(true, req.weather[0]); else run();
+  if (req.weather.length) setStress(true, req.weather[0]);
+  run();
   AGENT.report = AeroAgent.report(fin); AGENT.last = fin; AGENT.running = false;
   const ev = fin.ev;
   const verdict = ev.fails.length ? `${ev.fails.length} requirement(s) still fail: ${ev.fails.map(c => c.label).join('; ')}.` : ev.warns.length ? `It meets every requirement; ${ev.warns.length} item(s) sit close to their limits.` : 'It meets every requirement.';
