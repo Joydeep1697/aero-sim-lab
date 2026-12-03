@@ -53,7 +53,7 @@ with sync_playwright() as p:
     pg.evaluate("() => { const a = document.getElementById('cfdA'); a.value = 14; a.dispatchEvent(new Event('input')); document.querySelector('#cfdModes [data-m=\"1\"]').click(); }")
     time.sleep(12)
     caption(pg, 'For full 3D CFD, VEDA exports the aircraft to OpenFOAM. Here: 328,000 cells, lift within 4 % of the studio estimate.')
-    click(pg, '#cfdExample'); time.sleep(3); click(pg, '#vHolo'); time.sleep(6); click(pg, '#vHolo'); time.sleep(1)
+    click(pg, '#cfdExample'); time.sleep(3); click(pg, '#cfdPause'); click(pg, '#cfdClose'); time.sleep(1); click(pg, '#vHolo'); time.sleep(6); click(pg, '#vHolo'); time.sleep(1)
     caption(pg, 'The same agent handles business jets, fighters and even Mach 6 hypersonic aircraft with combined-cycle engines.')
     click(pg, '#presets [data-k="hypersonic"]'); time.sleep(2); drag(pg, -220); time.sleep(4)
     caption(pg, '')
