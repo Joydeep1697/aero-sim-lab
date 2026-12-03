@@ -196,7 +196,7 @@ function* run(req, opt = {}) {
   const c = concept(req);
   let d = c.design, ev = evaluate(d, req);
   yield { kind: 'concept', text: c.why, design: d, ev };
-  const stuck = new Set(), history = [];
+  const stuck = new Set(), history = [], fixedCount = {};
   let iter = 0;
   while (iter < maxIter) {
     const target = nextFailure(ev, stuck);
@@ -211,7 +211,16 @@ function* run(req, opt = {}) {
       const traded = target.rule.grow && after && after.state === 'ok' && e2.penalty <= ev.penalty + 10;   // fixes the target, may expose one fixable follow-on (e.g. tank volume)
       const better = traded || e2.penalty < ev.penalty || (e2.penalty === ev.penalty && (target.rule.grow || e2.R.W0 <= ev.R.W0 * 1.05) && (!after || after.state !== target.c.state || moved > 0.004));
       yield { kind: 'try', text: f.why, check: target.c, accepted: better, before: ev.penalty, after: e2.penalty, design: better ? t : d, ev: better ? e2 : ev };
-      if (better) { history.push({ problem: `${target.c.label} (${target.c.val})`, fix: f.why, w0: e2.R.W0 }); d = t; ev = e2; accepted = f; break; }
+      if (better) {
+        const last = history[history.length - 1];
+        if (last && last.label === target.c.label && last.fix === f.why) { last.times = (last.times || 1) + 1; last.w0 = e2.R.W0; last.problem = `${target.c.label} (${target.c.val})`; }
+        else history.push({ label: target.c.label, problem: `${target.c.label} (${target.c.val})`, fix: f.why, w0: e2.R.W0 });
+        d = t; ev = e2; accepted = f;
+        fixedCount[target.c.label] = (fixedCount[target.c.label] || 0) + 1;
+        // a check that only creeps toward its limit after 4 accepted steps is left for the engineer
+        if (fixedCount[target.c.label] >= 4 && ev.checks.some(x => x.label === target.c.label && x.state !== 'ok')) stuck.add(target.c.label);
+        break;
+      }
       if (iter >= maxIter) break;
     }
     if (!accepted) { stuck.add(target.c.label); yield { kind: 'stuck', text: `No geometry change fixed “${target.c.label}”; flagging it for the report.`, check: target.c, design: d, ev }; }
@@ -244,7 +253,7 @@ function report(fin) {
     `| Engines | ${d.eng.n} × ${(A.ENGINES[d.eng.type] || {}).label || d.eng.type}, T/W ${d.tw} |`, `| Wing / fuselage material | ${A.MATERIALS[d.int.mat_wing].label} / ${A.MATERIALS[d.int.mat_fus].label} |`,
     `| Fuel capacity | ${t1(I.fuel.cap)} (${I.fuel.kind}) |`, '');
   L.push('## Decisions VEDA made', '');
-  if (history.length) history.forEach((h, i) => L.push(`${i + 1}. **${h.problem}** → ${h.fix} (take-off weight ${t1(h.w0)})`));
+  if (history.length) history.forEach((h, i) => L.push(`${i + 1}. **${h.problem}** → ${h.fix}${h.times > 1 ? ` (×${h.times})` : ''} (take-off weight ${t1(h.w0)})`));
   else L.push('The starting concept already met every requirement.');
   L.push('');
   if (ev.wx.length) { L.push('## Weather stress tests', '', '| Case | Gust load | Take-off | Landing | Result |', '| --- | --- | --- | --- | --- |');
