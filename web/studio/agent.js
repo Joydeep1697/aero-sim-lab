@@ -89,7 +89,23 @@ function concept(req) {
   // fuselage length roughly with seats for tube aircraft
   if (pax && d.fus.on && d.cls !== 'bwb' && d.cls !== 'fighter' && d.cls !== 'hypersonic') {
     const base = A.PRESETS[presetKey];
-    if (base.pax) d.fus.L = clamp('fus.L', +(base.fus.L * Math.pow(pax / base.pax, 0.6)).toFixed(1));
+    if (base.pax) {
+      d.fus.L = clamp('fus.L', +(base.fus.L * Math.pow(pax / base.pax, 0.6)).toFixed(1));
+      const kL = d.fus.L / base.fus.L;                         // wing and tails move with the fuselage
+      d.wing.x_le = +(base.wing.x_le * kL).toFixed(2);
+      if (d.ht.on) d.ht.x_le = +(base.ht.x_le * kL).toFixed(2);
+      d.vt.x_le = +(base.vt.x_le * kL).toFixed(2);
+    }
+  }
+  // size the wing for the new weight: keep the class's proven wing loading
+  const ws0 = (() => { const p = A.ensureInt(A.clone(A.PRESETS[presetKey])), r = A.analyse(p); return r.W0 / r.S; })();
+  for (let i = 0; i < 3 && !['fighter', 'hypersonic'].includes(d.cls); i++) {
+    const r = A.analyse(d), f = Math.min(1.8, Math.max(0.55, (r.W0 / ws0) / r.S));
+    if (Math.abs(f - 1) < 0.03) break;
+    const k = Math.sqrt(f), lim = A.CLASS[d.cls].span;
+    d.wing.span = clamp('wing.span', Math.min(d.wing.span * k, lim || 1e9));
+    for (const c of ['cr', 'ck', 'ct']) d.wing[c] = clamp('wing.' + c, d.wing[c] * k);
+    if (i === 0) why.push(`wing ${f > 1 ? 'enlarged' : 'reduced'} to keep the class wing loading`);
   }
   d.name = 'VEDA concept';
   return { design: d, presetKey, why: `Started from the ${A.PRESETS[presetKey].name} and set ${why.join(', ') || 'its defaults'}.` };
@@ -157,13 +173,14 @@ const RULES = [
   { re: /^Span ≤/, pr: 4, fixes: d => [{ why: 'shorten the span to the airport gate limit and add chord to keep area', ch: [mul(d, 'wing.span', 0.95)].concat(scaleChord(d, 1.05)) }] },
   { re: /Static margin/, dir: 0, pr: 5, fixes: (d, ev) => { const C = A.CLASS[d.cls], low = ev.R.SM < C.sm[0], L = d.fus.on ? d.fus.L : d.wing.cr;
     return d.cls === 'bwb' ? [{ why: low ? 'more sweep moves the neutral point aft' : 'less sweep moves the neutral point forward', ch: sweep(d, low ? 2 : -2) }]
-      : [{ why: low ? 'move the wing aft for more stability' : 'move the wing forward: too stable costs trim drag', ch: [add(d, 'wing.x_le', (low ? 1 : -1) * 0.02 * L)] },
+      : [{ why: low ? 'move the wing aft for more stability' : 'move the wing forward: too stable costs trim drag', ch: [add(d, 'wing.x_le', Math.max(-0.12 * L, Math.min(0.12 * L, -(ev.R.SM - 0.5 * (C.sm[0] + C.sm[1])) * ev.R.cbar * 0.8)))] },
+         { why: low ? 'move the wing aft a little for more stability' : 'move the wing forward a little', ch: [add(d, 'wing.x_le', (low ? 1 : -1) * 0.02 * L)] },
          d.ht.on && { why: low ? 'enlarge the horizontal tail' : 'shrink the horizontal tail', ch: [mul(d, 'ht.span', low ? 1.08 : 0.94)] }]; } },
   { re: /Horizontal tail volume/, dir: 0, pr: 5, fixes: (d, ev) => [{ why: 'resize the horizontal tail', ch: [mul(d, 'ht.span', ev.R.VH < 0.45 ? 1.1 : 0.92)] }] },
   { re: /Vertical tail volume|Crosswind within fin/, dir: -1, pr: 5, fixes: d => [{ why: 'taller fin for directional control', ch: [mul(d, 'vt.height', 1.1)] }] },
   { re: /Take-off field|Take-off on a|Take-off within/, dir: -1, pr: 6, fixes: d => [{ why: 'more powerful engines for a shorter take-off run', ch: [mul(d, 'tw', 1.1)] }, { why: 'better high-lift flaps', ch: [add(d, 'clmax', 0.15)] }, { why: 'more wing area', ch: scaleChord(d, 1.06) }] },
   { re: /Approach speed|Landing on a/, dir: -1, pr: 6, fixes: d => [{ why: 'better high-lift flaps for a slower approach', ch: [add(d, 'clmax', 0.15)] }, { why: 'more wing area for a slower approach', ch: scaleChord(d, 1.06) }] },
-  { re: /Gust load/, dir: -1, pr: 6, fixes: d => [{ why: 'raise wing loading: a smaller wing rides gusts better', ch: scaleChord(d, 0.95) }, { why: 'more sweep lowers the lift slope and the gust response', ch: sweep(d, 3) }] },
+  { re: /Gust load/, dir: -1, pr: 6, fixes: d => [{ why: 'raise wing loading: a smaller wing rides gusts better', ch: [mul(d, 'wing.span', 0.95)].concat(scaleChord(d, 0.92)) },{ why: 'raise wing loading: a smaller wing rides gusts better', ch: scaleChord(d, 0.95) }, { why: 'more sweep lowers the lift slope and the gust response', ch: sweep(d, 3) }] },
   { re: /Range with this wind/, dir: 1, pr: 7, grow: true, fixes: (d, ev, req) => { const w = ev.wx.map(x => x.W.rangeW).filter(Boolean), worst = Math.min(...w), need = req.range_km || d.range_km;
     return [{ why: 'size the fuel for extra range so the headwind case still arrives', ch: [mul(d, 'range_km', Math.min(1.6, Math.max(1.05, need / worst * 1.03)))] }]; } },
   { re: /Wing box deep|Root skin thickness/, dir: -1, pr: 7, fixes: d => [{ why: 'thicker wing section gives a deeper, lighter wing box', ch: [add(d, 'wing.tc', 0.01)] }, { why: 'stronger wing material', ch: [setv('int.mat_wing', MAT_UP[d.int.mat_wing] || 'alli')] }, { why: 'longer root chord for a deeper box', ch: scaleChord(d, 1.05) }] },

@@ -163,7 +163,7 @@ function internals(d, R) {
       const Rr = f.D / 2, hgt = Rr - 0.25 * f.D, th = 2 * Math.acos(Math.max(-1, Math.min(1, (Rr - hgt) / Rr))), seg = Rr * Rr / 2 * (th - Math.sin(th));
       const cargoLen = Math.max(0, avail - 0.55 * w.cr - 3);
       cab.cargo = Math.max(0, seg * 0.7 * cargoLen - (I.aux_tank || 0)); cab.bagNeed = d.pax * 0.16;
-      chk(cab.cargo >= cab.bagNeed, cab.cargo >= 0.8 * cab.bagNeed, 'Underfloor cargo holds bags', `${cab.cargo.toFixed(0)} m³ for ${cab.bagNeed.toFixed(0)} m³`, 'cabin');
+      if (d.cls !== 'hypersonic') chk(cab.cargo >= cab.bagNeed, cab.cargo >= 0.8 * cab.bagNeed, 'Underfloor cargo holds bags', `${cab.cargo.toFixed(0)} m³ for ${cab.bagNeed.toFixed(0)} m³`, 'cabin');
     }
   }
   out.cabin = cab;

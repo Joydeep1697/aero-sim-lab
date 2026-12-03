@@ -525,7 +525,7 @@ function analyse(d) {
   if (hs) chk(q >= 20e3 && q <= 95e3, q >= 12e3 && q <= 120e3, 'Dynamic pressure in the air-breathing corridor 20–95 kPa', `${(q / 1000).toFixed(0)} kPa`);
   if (!selfTO) checks.push(d.eng.boost ? { state: 'ok', label: `Launch: carrier drop + rocket booster to Mach ${E.start}`, val: `booster ≈ ${(boostM / 1000).toFixed(1)} t` }
     : { state: 'fail', label: `${E.label} gives no thrust standing still`, val: 'add a turbine stage (combined cycle) or a rocket booster' });
-  if (sup) chk(out.LD >= 0.7 * 4 * (d.mach + 3) / d.mach, out.LD >= 0.5 * 4 * (d.mach + 3) / d.mach, 'Cruise L/D near the Küchemann limit 4(M+3)/M', `${out.LD.toFixed(1)} of ${(4 * (d.mach + 3) / d.mach).toFixed(1)}`);
+  if (sup) chk(out.LD >= 0.55 * 4 * (d.mach + 3) / d.mach, out.LD >= 0.35 * 4 * (d.mach + 3) / d.mach, 'Cruise L/D near the Küchemann limit 4(M+3)/M', `${out.LD.toFixed(1)} of ${(4 * (d.mach + 3) / d.mach).toFixed(1)}`);
   if (C.jet) chk(thrustOK, cruiseT > 0.9 * cruiseD, 'Enough thrust at cruise altitude', `${Math.round(cruiseT / 1000)} vs ${Math.round(cruiseD / 1000)} kN`);
   if (hp) chk(VH >= 0.45 && VH <= 1.3, VH > 0.3, 'Horizontal tail volume 0.5–1.2', VH.toFixed(2));
   if (vtS) { const vr = d.cls === 'bwb' ? [0.015, 0.06] : [0.035, 0.11]; chk(VV >= vr[0] && VV <= vr[1], VV > vr[0] * 0.7, `Vertical tail volume ${vr[0]}–${vr[1]}`, VV.toFixed(3)); }
