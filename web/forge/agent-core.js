@@ -75,6 +75,7 @@
     // climate: one shared table (Forge.CLIMATES); a stated temperature wins over the place
     Object.assign(req.env, F.climateOf(s));
     if (req.env.where && !/\d{2}\s*(?:°|º|deg|c\b)/.test(s)) req.assumptions.push(`Heat tests at ${req.env.hot} °C for ${req.env.where}. ${F.CLIMATE_SOURCE}`);
+    if (req.env.sand || req.env.wind) req.assumptions.push(`${req.env.where || 'This place'} also gets ${F.envText({ sand: req.env.sand, wind: req.env.wind })}${req.env.gust ? ` with ${Math.round(req.env.gust * 3.6)} km/h gusts` : ''}: those tests are added. ${F.SOURCES.SHAMAL.basis}`);
     if (/sand|dust/.test(s)) req.notes.push('Sand and dust are not modelled yet: sealing (IP rating) and filters belong in the build pack.');
 
     // money: "under $800", "budget 3000 AED", "within ₹60,000"
@@ -199,6 +200,8 @@
   }
 
   /* ================================================================ judging a design */
+  /* the parts of a mission climate the stress tests use: heat, sand, Shamal wind and gusts */
+  const missionEnv = (e) => { const o = {}; if (e) for (const k of ['hot', 'sand', 'wind', 'gust']) if (e[k]) o[k] = e[k]; return o; };
   function assess(lab, d, env, cons) {
     const R = F.evaluate(lab, d), tests = F.runTests(lab, d, R, env);
     const misses = cons.filter(c => !meets(R, c)), checkFails = R.checks.filter(c => c.status === 'fail');
@@ -228,6 +231,10 @@
       cold: { cause: (d, R) => `At −20 °C ${R.chem.name} keeps about ${fmt(R.chem.cold * 100, 0)}% of its energy and its resistance rises ${R.chem.coldR}×, so the pack cannot deliver the power the vehicle asks for.`,
         rules: [{ label: 'More cells in parallel', tries: scale('p', [1.2, 1.4, 1.7], true) },
           { label: 'Cold-tolerant chemistry', tries: choose('chem', ['na', 'lto']) }], stuck: 'A pack heater (not modelled yet) is the usual answer.' },
+      sand: { cause: (d, R, t, ctx) => `Sand clogs the air filters, so ${R.cool.name.toLowerCase()} loses about a third of its cooling while the pack still gives ${fmt(R.contKw, 1)} kW for half an hour in ${hotOf(ctx, 45)} °C air.`,
+        rules: [{ label: 'Sealed liquid cooling', tries: upgrade('cooling', ['air', 'liquid', 'immersion']) },
+          { label: 'Lower-resistance cells', tries: choose('chem', ['lfp', 'na', 'lto']) },
+          { label: 'More cells in parallel', tries: scale('p', [1.2, 1.4], true) }] },
       crash: { cause: (d, R) => `30 g on a ${fmt(R.packKg, 0)} kg pack is a ${fmt(R.packKg * 30 * 9.81 / 1000, 0)} kN load; the ${R.encl.name.toLowerCase()} enclosure holds about ${fmt(R.enclKg * R.encl.s * (d.ctp ? 1.3 : 1), 0)} kN.`,
         rules: [{ label: 'Structural cell-to-pack', tries: (d) => d.ctp ? [] : [{ ctp: true }] },
           { label: 'Stronger enclosure', tries: choose('enclosure', ['steel', 'aluminium', 'composite']) }] },
@@ -253,6 +260,9 @@
       heat: { cause: (d, R, t, ctx) => { const x = hotOf(ctx, 46) - 46, k = R.ev ? (R.body.bike ? 0.95 - 0.004 * x : 0.8 - 0.01 * x) : 0.9 - 0.005 * x; return `In ${hotOf(ctx, 46)} °C heat the air-conditioning and ${R.ev ? 'battery cooling take' : 'engine cooling take'} about ${fmt((1 - k) * 100, 0)}% of the energy, so range falls to ${t.headline.replace(/^Range /, '')}.`; },
         rules: [{ label: 'Bigger battery', tries: only(d => d.pt === 'ev', scale('kwh', [1.15, 1.3, 1.5])) }, { label: 'Bigger tank', tries: only(d => d.pt !== 'ev', scale('tank', [1.2, 1.4])) },
           { label: 'Lower drag', tries: scale('aero', [0.92, 0.85]) }] },
+      shamal: { cause: (d, R, t) => `Air drag grows with the square of the airspeed: riding at ${R.body.vr} km/h into a ${fmt((t.wind || 13) * 3.6, 0)} km/h wind feels like ${fmt(R.body.vr + (t.wind || 13) * 3.6, 0)} km/h, so each kilometre costs several times more energy.`,
+        rules: [{ label: 'Bigger battery', tries: only(d => d.pt === 'ev', scale('kwh', [1.2, 1.4, 1.7])) }, { label: 'Bigger tank', tries: only(d => d.pt !== 'ev', scale('tank', [1.2, 1.4])) },
+          { label: 'Lower drag', tries: scale('aero', [0.9, 0.8]) }], stuck: 'Riders can swap batteries mid-shift on Shamal days.' },
       corner: { cause: (d, R) => `The body's track is narrow for its centre of gravity (stability factor ${fmt(R.ssf, 2)}), so it tips before the tyres slide.`, rules: [], stuck: 'Set by the body shape: choose a lower, wider body (a battery in the floor helps).' },
     },
     engine: {
@@ -277,7 +287,10 @@
           { label: 'Bigger battery (less current per cell)', tries: only((d, R, t) => t.temp >= R.cell.tmax - 5, scale('mah', [1.25, 1.5, 2])) },
           { label: 'Bigger props on a bigger frame', tries: (d) => [1.1, 1.2].map(f => ({ propD: d.propD * f, frame: d.frame * f })) },
           { label: 'Bigger motors', tries: scale('motorW', [1.25, 1.5]) }] },
-      gust: { cause: (d, R, t) => `A 15 m/s gust pushes sideways with ${fmt(t.gust, 0)} N and tilts it ${fmt(t.tilt, 0)}°; there is ${t.status === 'fail' ? 'not enough' : 'only a little'} spare thrust to lean into it and hold position.`,
+      shamal: { cause: (d, R, t) => `Its top airspeed is ${fmt(R.vmax, 0)} km/h; into a ${fmt((t.wind || 13) * 3.6, 0)} km/h wind it barely moves over the ground, and the trip home eats the battery.`,
+        rules: [{ label: 'Bigger motors', tries: scale('motorW', [1.25, 1.5, 2]) }, { label: 'Bigger motors and battery', tries: (d) => [1.25, 1.5].map(f => ({ motorW: Math.round(d.motorW * f), mah: Math.round(d.mah * 1.2 / 100) * 100 })) }],
+        stuck: 'Wait out the Shamal: most last 3–5 days.' },
+      gust: { cause: (d, R, t) => `A ${fmt(t.gustMs || 15, 0)} m/s gust pushes sideways with ${fmt(t.gust, 0)} N and tilts it ${fmt(t.tilt, 0)}°; there is ${t.status === 'fail' ? 'not enough' : 'only a little'} spare thrust to lean into it and hold position.`,
         rules: [{ label: 'Bigger motors', tries: scale('motorW', [1.25, 1.5]) }, { label: 'Bigger props on a bigger frame', tries: (d) => [1.1, 1.2].map(f => ({ propD: d.propD * f, frame: d.frame * f })) }] },
       motorfail: { cause: (d, R, t) => d.config === 'quad' ? 'A quad has no spare motor: losing one leaves no way to balance roll, pitch and yaw at once.' : d.config === 'vtol' ? 'With 4 lift rotors, a motor failure during take-off or landing cannot be survived.' : t.status === 'fail' ? 'After one motor stops (and the opposite one slows to keep balance), the rest cannot hold the weight.' : 'After one motor stops (and the opposite one slows to keep balance), the rest barely hold the weight: little reserve to fly home.',
         rules: [{ label: 'More rotors', tries: (d, R, t, ctx) => ctx.req.fixed.config ? [] : d.config === 'quad' ? [{ config: 'hexa' }, { config: 'octo' }] : d.config === 'hexa' ? [{ config: 'octo' }] : [] },
@@ -379,18 +392,18 @@
      opts: { lab, current, seed, n (designs per starting point) } */
   function* run(goal, opts = {}) {
     const req = parseGoal(goal, opts), lab = req.lab, Lb = L(lab), obj = req.objective, dir = Lb.objectives[obj] || 1;
-    const env = req.env.hot ? { hot: req.env.hot } : {}, cons = req.constraints, seed = opts.seed != null ? opts.seed : 7, nPer = opts.n || 1500;
+    const env = missionEnv(req.env), cons = req.constraints, seed = opts.seed != null ? opts.seed : 7, nPer = opts.n || 1500;
     const ctx = { req, env, cons };
     const realCons = cons.filter(c => c.key !== 'concept');
 
     /* 1. PLAN */
     yield { step: 'plan', state: 'run' };
-    const what = lab === 'battery' ? `${optName(lab, 'target', req.fixed.target).toLowerCase()} battery pack` : lab === 'vehicle' ? `${req.fixed.pt === 'ev' ? 'electric' : 'combustion'} ${optName(lab, 'body', req.fixed.body).toLowerCase()}`
+    const what = lab === 'battery' ? `${optName(lab, 'target', req.fixed.target).toLowerCase()} battery pack` : lab === 'vehicle' ? `${req.fixed.pt === 'ev' ? 'electric' : 'combustion'} ${optName(lab, 'body', req.fixed.body).toLowerCase().replace(/^electric /, '')}`
       : lab === 'engine' ? (req.fixed.type === 'motor' ? 'electric motor' : 'combustion engine') : `${req.fixed.config ? CFG_NAMES[req.fixed.config] : 'drone'}${req.fixed.payload ? ` carrying ${nice(req.fixed.payload)} kg` : ''}`;
     const planLines = [`Design: ${aan(what)}${req.fixed.span ? ` with a ${req.fixed.span} m wing` : ''}.`,
       realCons.length ? `Targets: ${realCons.map(consText).join('; ')}.` : 'Targets: none given, so every design check must pass.',
       `Best means: ${dir > 0 ? 'highest' : 'lowest'} ${keyName(obj)}.`,
-      req.env.hot ? `Climate: ${req.env.hot} °C${req.env.where ? ` (${req.env.where})` : ''}; heat stress tests run at ${req.env.hot} °C.` : 'Climate: the standard stress-test conditions.',
+      req.env.hot ? `Climate: ${F.envText(env)}${req.env.where ? ` (${req.env.where})` : ''}; heat stress tests run at ${req.env.hot} °C${env.sand || env.wind ? ', plus the sand and wind tests' : ''}.` : 'Climate: the standard stress-test conditions.',
       ...req.assumptions.map(a => 'Assumption: ' + a), ...req.notes.map(n => 'Note: ' + n),
       `Then: search about ${fmt(nPer * (startsFor(req).length + 1), 0)} designs, stress-test the best 5, fix what breaks and verify the winner.`];
     yield { step: 'plan', state: 'done', status: 'ok', summary: `${aan(what).replace(/^a/, 'A')}: ${realCons.length ? realCons.map(consText).join(', ') : 'no hard targets'}; best = ${dir > 0 ? 'highest' : 'lowest'} ${keyName(obj)}.`, lines: planLines, data: req };
@@ -438,7 +451,7 @@
     }
     const nFail = cands.filter(c => worst(c.before.tests) === 'fail').length;
     yield { step: 'stress', state: 'done', status: nFail === cands.length ? 'fail' : nFail ? 'warn' : 'ok',
-      summary: `${nFail ? `${nFail} of ${cands.length} break in at least one test` : `All ${cands.length} survive every test`}${req.env.hot ? ` at ${req.env.hot} °C` : ''}.`,
+      summary: `${nFail ? `${nFail} of ${cands.length} break in at least one test` : `All ${cands.length} survive every test`}${req.env.hot ? ` in ${F.envText(env)}` : ''}.`,
       lines: cands.map(c => `#${c.i} ${dots(c.before.tests)}  ${c.name}: ${c.before.tests.filter(t => t.status !== 'ok').map(t => `${lc1(t.name)} ${t.status === 'fail' ? 'FAILS' : 'warns'} (${t.headline})`).join('; ') || 'passes all'}`),
       data: { tests: Lb.tests.map(t => t.name), cands: cands.map(c => ({ i: c.i, name: c.name, d: c.before.d, tests: c.before.tests.map(t => ({ id: t.id, name: t.name, status: t.status, headline: t.headline })) })) } };
 
@@ -488,7 +501,7 @@
     const ckBad = fresh.R.checks.filter(c => c.status !== 'ok');
     vLines.push(ckBad.length ? `◐ Design checks: ${ckBad.map(c => `${c.name.toLowerCase()} ${c.status === 'fail' ? 'fails' : 'warns'}`).join(', ')}.` : `✓ All ${fresh.R.checks.length} design checks pass.`);
     vLines.push(`${worst(fresh.tests) === 'ok' ? '✓' : worst(fresh.tests) === 'warn' ? '◐' : '✕'} Stress tests: ${fresh.tests.filter(t => t.status === 'ok').length} of ${fresh.tests.length} pass${fresh.tests.some(t => t.status !== 'ok') ? `; ${fresh.tests.filter(t => t.status !== 'ok').map(t => `${lc1(t.name)} ${t.status === 'fail' ? 'fails' : 'warns'}`).join(', ')}` : ''}.`);
-    const hotter = (env.hot || HEAT_CHECK.base) + HEAT_CHECK.margin, hotTests = F.runTests(lab, dW, fresh.R, { hot: hotter });
+    const hotter = (env.hot || HEAT_CHECK.base) + HEAT_CHECK.margin, hotTests = F.runTests(lab, dW, fresh.R, Object.assign({}, env, { hot: hotter }));
     const hotBroke = hotTests.filter((t, i) => RANK[t.status] > RANK[fresh.tests[i].status]);
     vLines.push(hotBroke.length ? `◐ With ${HEAT_CHECK.margin} °C more heat (${hotter} °C): ${hotBroke.map(t => `${lc1(t.name)} → ${lc1(t.headline)}`).join('; ')}. Little heat margin.` : `✓ With ${HEAT_CHECK.margin} °C more heat (${hotter} °C) nothing new fails.`);
     vLines.push(`${same ? '✓' : '✕'} Recomputed from scratch: ${same ? 'identical results' : 'results differ, which is a bug'}.`);
@@ -504,7 +517,7 @@
     const headline = relaxed ? `No design meets every target. Best attempt: ${describe(lab, dW)}.` : fails.length || fresh.misses.length ? `Best found: ${describe(lab, dW)}, but it still fails ${[...fails.map(t => lc1(t.name)), ...fresh.misses.map(c => consText(c))].join(', ')}.` : `Design: ${describe(lab, dW)}.`;
     const textParts = [headline,
       ms.map(([k, l, u, dp]) => `${l} ${k === 'cost' ? '$' + fmt(fresh.R[k], 0) : fmt(fresh.R[k], dp) + (u && u !== 'USD' ? ' ' + u : '')}`).join(', ') + '.',
-      `Stress tests${req.env.hot ? ` at ${req.env.hot} °C` : ''}: ${fresh.tests.filter(t => t.status === 'ok').length} of ${fresh.tests.length} pass${fails.length ? `, ${fails.length} fail` : ''}${fresh.tests.some(t => t.status === 'warn') ? `, ${fresh.tests.filter(t => t.status === 'warn').length} warn` : ''}.`,
+      `Stress tests${req.env.hot ? ` in ${F.envText(env)}` : ''}: ${fresh.tests.filter(t => t.status === 'ok').length} of ${fresh.tests.length} pass${fails.length ? `, ${fails.length} fail` : ''}${fresh.tests.some(t => t.status === 'warn') ? `, ${fresh.tests.filter(t => t.status === 'warn').length} warn` : ''}.`,
       ckBad.length ? `Design checks: ${ckBad.map(c => `${lc1(c.name)} ${c.status === 'fail' ? 'fails' : 'warns'} (${c.detail.replace(/\.$/, '')})`).join('; ')}.` : '',
       hotBroke.length ? `With ${HEAT_CHECK.margin} °C more heat: ${hotBroke.map(t => `${lc1(t.name)} becomes ${t.status === 'fail' ? 'a fail' : 'a warning'}`).join(', ')}.` : '',
       fixesWin.length ? `I changed it myself: ${fixesWin.map(e => `${e.rule.toLowerCase()} (${e.change}) because ${lc1(e.test)} was ${lc1(e.before)}`).join('; ')}.` : '',
@@ -536,6 +549,6 @@
       && /\d|range|under|budget|cheap|light|power|fast|quick|far|passenger|dubai|desert|summer|heat|durable|efficien/.test(s);
   }
 
-  F.Agent = { STEPS, run, runAll, parseGoal, isMission, describe, assess, FIXES, UNCERTAINTY };
+  F.Agent = { STEPS, run, runAll, parseGoal, isMission, describe, assess, FIXES, UNCERTAINTY, missionEnv };
   if (typeof module !== 'undefined' && module.exports) module.exports = F;
 })(typeof window !== 'undefined' ? window : globalThis);

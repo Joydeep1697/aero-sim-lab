@@ -243,12 +243,20 @@
         return { status: worst, headline: P.canHover ? `In ${hot} °C air: pack ${r(Tpack, 0)} °C, motors ${r(Tmot, 0)} °C, thrust/weight ${r(tw, 2)}` : `Cannot take off in ${hot} °C air`, temp: Tpack, motorTemp: Tmot,
           detail: `Hover power rises to ${r(P.pHover, 0)} W. ${Tpack >= R.cell.tmax ? `The pack passes its ${R.cell.tmax} °C limit: shade it, add airflow or land earlier.` : Tpack >= R.cell.tmax - 5 ? 'The pack runs close to its limit; keep it out of the sun before flight.' : 'The pack stays inside its limit.'} ${Tmot >= 120 ? 'Motor windings overheat: bigger motors.' : Tmot >= 100 ? 'Motors run hot.' : ''}`.trim() };
       } },
-    { id: 'gust', name: '15 m/s gust', desc: 'Side gust of 54 km/h while hovering',
-      run(d, R) {
-        const area = d.config === 'vtol' ? R.CdA * 1.3 + 0.12 * R.S : R.CdA * 1.3;
-        const Fg = 0.5 * RHO0 * 15 * 15 * area, need = Math.sqrt(R.W ** 2 + Fg ** 2) * 1.15, ratio = R.perf(RHO0, R.vnom, R.W).Tmax / need, tilt = Math.atan(Fg / R.W) * 180 / Math.PI;
-        return { status: status(ratio, 1.3, 1.0, false), headline: `Gust force ${r(Fg, 0)} N, tilt ${r(tilt, 0)}°, thrust margin ${r(ratio, 2)}×`, gust: Fg, tilt,
+    { id: 'gust', name: 'Gust', desc: 'Side gust of 15 m/s (54 km/h) while hovering, or the mission gusts if stronger',
+      run(d, R, env) {
+        const g = Math.max(15, (env && env.gust) || 0), area = d.config === 'vtol' ? R.CdA * 1.3 + 0.12 * R.S : R.CdA * 1.3;
+        const Fg = 0.5 * RHO0 * g * g * area, need = Math.sqrt(R.W ** 2 + Fg ** 2) * 1.15, ratio = R.perf(RHO0, R.vnom, R.W).Tmax / need, tilt = Math.atan(Fg / R.W) * 180 / Math.PI;
+        return { status: status(ratio, 1.3, 1.0, false), headline: `${r(g * 3.6, 0)} km/h gust: ${r(Fg, 0)} N, tilt ${r(tilt, 0)}°, thrust margin ${r(ratio, 2)}×`, gust: Fg, gustMs: g, tilt,
           detail: ratio < 1 ? 'Not enough spare thrust: the gust pushes it away or down. More thrust or a smaller side area.' : ratio < 1.3 ? 'Holds position, but with little reserve.' : 'Holds position.' };
+      } },
+    { id: 'shamal', name: 'Shamal headwind', desc: 'A delivery flight out into a steady Shamal wind and back', when: (env) => env.wind > 0,
+      run(d, R, env) {
+        const w = env.wind, va = R.vmax / 3.6, vc = R.cruiseKmh / 3.6, ratio = va / w;
+        // out and back at airspeed v in a wind w: the reachable radius shrinks by 1 - (w/v)^2 (same energy, slower over the ground)
+        const v = Math.min(va, Math.max(vc, w * 1.3)), keep = v > w ? 1 - (w / v) ** 2 : 0, fast = v > vc + 0.1;
+        return { status: status(ratio, 1.5, 1.1, false), headline: ratio < 1.1 ? `Cannot make headway: top speed ${r(R.vmax, 0)} km/h vs ${r(w * 3.6, 0)} km/h wind` : `Top speed ${r(R.vmax, 0)} km/h vs ${r(w * 3.6, 0)} km/h wind; round-trip reach ${r(keep * 100, 0)}% of calm air`, wind: w, keep,
+          detail: `${fast ? `It must fly at ${r(v * 3.6, 0)} km/h instead of its ${r(vc * 3.6, 0)} km/h cruise to make progress (VEDA flies at 1.3× the wind speed or faster), which costs extra power that is not counted here. ` : ''}${ratio < 1.1 ? 'Stay grounded in a Shamal: more motor power or a sleeker body.' : ratio < 1.5 ? 'Flies, but slowly over the ground: plan shorter routes on windy days.' : 'Keeps a working ground speed.'}` };
       } },
     { id: 'motorfail', name: 'One motor fails', desc: 'A motor stops in hover',
       run(d, R) {

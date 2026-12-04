@@ -102,6 +102,7 @@
     drawCurve();
     if (HW) HW.render();
     if (CAL) CAL.render();
+    renderFleet();
   }
   function renderTests() {
     if (VER) VER.render();   // the mission climate of the tests is part of which verified result applies
@@ -111,14 +112,14 @@
   /* env (optional): mission climate, e.g. { hot: 50 }; heat tests then run at the hotter of their own case and env.hot */
   const lcName = (x) => /^(Dubai|Himalayan|Rajasthan|Siberian|NdFeB|LFP|NMC|NCA|LTO)/.test(x) ? x : x.charAt(0).toLowerCase() + x.slice(1);
   function stress(env) {
-    env = env && env.hot ? { hot: env.hot } : {};
+    env = F.Agent.missionEnv(env);
     S.tests = Labs.runTests(L(), D(), S.R, env); S.testEnv = env; S.testAt = performance.now(); renderTests();
     if (innerWidth <= 980) $('tests').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    const bad = S.tests.filter(t => t.status === 'fail'), warn = S.tests.filter(t => t.status === 'warn'), at = env.hot ? ` (heat tests at ${env.hot} °C)` : '';
+    const bad = S.tests.filter(t => t.status === 'fail'), warn = S.tests.filter(t => t.status === 'warn'), at = env.hot ? ` (${env.sand || env.wind ? F.envText(env) : `heat tests at ${env.hot} °C`})` : '';
     return bad.length ? `Failed ${bad.length} of ${S.tests.length}${at}: ${bad.map(t => lcName(t.name) + ' (' + lcName(t.headline) + ')').join('; ')}.` : warn.length ? `Survived all ${S.tests.length}${at}, with warnings on ${warn.map(t => lcName(t.name)).join(', ')}.` : `Survived all ${S.tests.length} stress tests${at}.`;
   }
   /* a climate named in a typed command: "stress test at 50 °C", "stress test in Dubai" */
-  const climateOf = (s) => { const c = F.climateOf(s); return c.hot ? { hot: c.hot } : {}; };
+  const climateOf = (s) => F.Agent.missionEnv(F.climateOf(s));
 
   /* ---------------- curve chart (right panel) ---------------- */
   function drawCurve() {
@@ -238,7 +239,9 @@
     { name: 'switch_lab', description: 'Open a lab: battery, engine (combustion engines and electric motors), vehicle (cars, bikes, scooters, trucks), drone (quad, hexa and octo multirotors, VTOL quad-planes) or aircraft (opens the aircraft studio page).', parameters: { type: 'object', properties: { lab: { type: 'string', enum: [...LAB_IDS, 'aircraft'] } }, required: ['lab'] }, run: ({ lab }) => { if (lab === 'aircraft') { setTimeout(() => Shell.go('aircraft', PAGE), 1200); return { note: 'Opening the aircraft studio.' }; } switchLab(lab); return summary(); } },
     { name: 'set_params', description: 'Change design parameters in the current lab. Use these exact keys. ' + labsHere.map(p => `${p.id}: ${Labs.paramSpec(p)}`).join('. '), parameters: { type: 'object', properties: { params: { type: 'object', description: 'key: value pairs, keys exactly as listed' } }, required: ['params'] }, run: ({ params }) => { const r = setParams(S.lab, params); return Object.assign(summary(), r.ignored.length ? { ignored: r.ignored, note: 'Those keys or values are not valid in this lab.' } : {}); } },
     { name: 'load_preset', description: 'Load a starting design. Presets per lab: ' + JSON.stringify(Object.fromEntries(labsHere.map(p => [p.id, Object.keys(p.presets)]))), parameters: { type: 'object', properties: { lab: { type: 'string', enum: LAB_IDS }, preset: { type: 'string' } }, required: ['preset'] }, run: ({ lab, preset }) => { if (lab && lab !== S.lab) switchLab(lab); if (L().presets[preset]) loadPreset(preset); return summary(); } },
-    { name: 'stress_test', description: 'Run every stress test on the current design. Give ambientC for a hot mission climate (e.g. 50 for a Dubai summer); heat tests then run at the hotter of their own case and ambientC. Leave it out for the standard conditions.', parameters: { type: 'object', properties: { ambientC: { type: 'number', description: 'mission air temperature in °C, 30 to 70' } } }, run: ({ ambientC } = {}) => ({ verdict: stress(ambientC >= 30 && ambientC <= 70 ? { hot: +ambientC } : {}), ...summary() }) },
+    { name: 'stress_test', description: 'Run every stress test on the current design. Give ambientC for a hot mission climate (e.g. 50 for a Dubai summer); heat tests then run at the hotter of their own case and ambientC. Leave it out for the standard conditions.', parameters: { type: 'object', properties: { ambientC: { type: 'number', description: 'mission air temperature in °C, 30 to 70' }, place: { type: 'string', description: 'a named place, e.g. Dubai: sets its heat, and for Gulf places adds the sandstorm and Shamal wind tests' } } }, run: ({ ambientC, place } = {}) => { const env = place ? climateOf(place) : {}; if (ambientC >= 30 && ambientC <= 70) env.hot = +ambientC; return { verdict: stress(env), ...summary() }; } },
+    { name: 'dubai_fleet', description: 'Delivery fleet running costs for the current electric vehicle design against the same vehicle on petrol, with Dubai energy prices: yearly electricity and petrol bills, energy saving, battery swaps per day, and range on a Shamal day. Optional inputs override the defaults (riders, kmDay, days, kwhAed, petrolAed, lper100). Energy cost only: no purchase price, battery wear or maintenance.', parameters: { type: 'object', properties: { riders: { type: 'number' }, kmDay: { type: 'number' }, days: { type: 'number' }, kwhAed: { type: 'number' }, petrolAed: { type: 'number' }, lper100: { type: 'number' } } },
+      run: (inp = {}) => { if (S.lab !== 'vehicle') switchLab('vehicle'); for (const [k] of FLEET_IN) if (inp[k] > 0) { fleetIn[k] = +inp[k]; const el = $('fl_' + k); if (el) el.value = inp[k]; } renderFleet(); const f = fleetNow(); return f.ok ? { text: fleetText(f), prices: F.SOURCES.DUBAI_PRICES.basis, ...f } : f; } },
     { name: 'explore', description: 'Try thousands of random combinations around the current design and plot two results against each other, showing the best trade-offs. Result keys per lab: ' + JSON.stringify(Object.fromEntries(labsHere.map(p => [p.id, Object.keys(p.objectives)]))), parameters: { type: 'object', properties: { x: { type: 'string' }, y: { type: 'string' }, n: { type: 'integer' } }, required: ['x', 'y'] }, run: ({ x, y, n }) => { $('explorer').hidden = false; fillExplorerAxes(); $('exX').value = x; $('exY').value = y; const e = runExplorer(Math.min(n || 3000, 20000)); return { tried: e.points.length, passing: e.passing, front: e.front.slice(0, 8).map(p => ({ [x]: +p.x.toFixed(1), [y]: +p.y.toFixed(1) })) }; } },
     { name: 'optimize', description: 'Search thousands of designs in the current lab for the best value of one result key, subject to constraints, and load the winner. Constraint ops: >=, <=, >, <.', parameters: { type: 'object', properties: { objective: { type: 'string' }, constraints: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, op: { type: 'string' }, value: { type: 'number' } } } }, n: { type: 'integer' } }, required: ['objective'] }, run: ({ objective, constraints, n }) => optimizeNow(objective, constraints || [], n) },
     { name: 'get_state', description: 'Current lab, design, results, checks and stress test results.', parameters: { type: 'object', properties: {} }, run: () => summary() },
@@ -327,6 +330,8 @@
     .add({ id: 'hardware', run: (s) => /hardware mode|real parts|buyable|part numbers?|what parts|which parts|cost to build/.test(s) ? (/\b(off|disable|stop)\b|concept mode/.test(s) ? HW.toggle(false) : HW.toggle(true)) : null })
     .add({ id: 'route', run: (s) => { const lab = Offline.pickLab(s, S.lab, labsHere); if (lab !== S.lab) switchLab(lab); return null; } })
     .add({ id: 'open', run: (s) => Offline.openCommand(s, LAB_IDS) ? `Here is the ${L().name}.` : null })
+    .add({ id: 'fleet', run: (s) => /\bfleet|running cost|fuel (cost|bill)|electricity (cost|bill)|petrol (cost|bill)|how much (do|does|will) .*(save|cost)/.test(s) ? (S.lab !== 'vehicle' ? (switchLab('vehicle'), '') : '') + fleetText(fleetNow()) : null })
+    .add({ id: 'dubai', run: (s) => /dubai (scenario|test|mode)|test (it )?(for|in) dubai|sand ?storm|shamal/.test(s) ? 'Dubai scenario: ' + stress(F.DUBAI) : null })
     .add({ id: 'stress', run: (s) => /stress|torture|test it|break it/.test(s) ? stress(climateOf(s)) : null })
     .add({ id: 'combine', run: (s) => /combine|put .* (in|into) (a |the )?(vehicle|drone)|use my battery/.test(s) ? combine(S.lab === 'drone' || DRONE_WORDS.test(s) ? 'drone' : 'vehicle') : null })
     .add({ id: 'design', run: (s) => ((/(?:design|build|make|create|i need|i want|give me)\b.*?(battery|pack|engine|\bmotor\b|\bcar\b|bike|scooter|vehicle|truck|suv|sedan|drone|copter|multirotor|vtol|quad-?plane|air taxi)/.test(s) && /\d|range|under|budget|cheap|light|power|fast|quick|far|passenger/.test(s)) || /optimi[sz]e|maximi[sz]e|minimi[sz]e|cheapest|lightest|most powerful|longest range|best/.test(s)) ? autoDesign(s) : null })
@@ -391,7 +396,7 @@
         const li = $('ag_' + e.step), sum = li.querySelector('.ags');
         if (e.state === 'run') { li.className = 'ag s-run'; sum.textContent = 'working…'; if (innerWidth > 980) li.scrollIntoView({ block: 'nearest' }); await sleep(260); continue; }
         if (e.state === 'progress') { sum.textContent = e.summary; if (e.d) showDesign(AG.lab, e.d, e.tests); await sleep(e.d ? 520 : 140); continue; }
-        if (e.step === 'plan') { AG.lab = e.data.lab; AG.env = e.data.env.hot ? { hot: e.data.env.hot } : {}; if (AG.lab !== S.lab) switchLab(AG.lab); }
+        if (e.step === 'plan') { AG.lab = e.data.lab; AG.env = F.Agent.missionEnv(e.data.env); if (AG.lab !== S.lab) switchLab(AG.lab); }
         if (e.step === 'report') AG.result = e.data;
         li.className = 'ag s-' + e.status; sum.textContent = e.summary; li.querySelector('.agl').innerHTML = stepBody(e);
         if (prev) prev.open = false;
@@ -461,6 +466,29 @@
   /* ---------------- hardware mode + build pack ---------------- */
   const agentDesignShown = () => AG.result && AG.result.winner && AG.lab === S.lab && JSON.stringify(AG.result.winner.d) === JSON.stringify(D());
   const packEnv = () => S.tests && S.testEnv && S.testEnv.hot ? S.testEnv : AG.lab === S.lab && AG.env.hot ? AG.env : {};
+  /* ---------------- Dubai delivery fleet (vehicle lab) ---------------- */
+  const FLEET_IN = [['riders', 'Riders', 1, ''], ['kmDay', 'km per rider per day', 1, 'km'], ['days', 'Working days a year', 1, ''],
+    ['kwhAed', 'Electricity', 0.01, 'AED/kWh'], ['petrolAed', 'Petrol', 0.01, 'AED/L'], ['lper100', 'Petrol use (blank = model)', 0.1, 'L/100']];
+  const fleetIn = {};
+  function fleetNow() { const inp = Object.assign({}, fleetIn); const lp = inp.lper100; delete inp.lper100; const f = F.fleet(D(), inp); if (f.ok && lp > 0) { f.lper100 = lp; f.litresDay = f.inp.kmDay * lp / 100; f.iceDay = f.litresDay * f.inp.petrolAed; const n = f.inp.riders * f.inp.days; f.iceYear = f.iceDay * n; f.saveYear = (f.iceDay - f.evDay) * n; f.litresYear = f.litresDay * n; f.lpUser = true; } return f; }
+  const aed = (x) => 'AED ' + Math.round(x).toLocaleString();
+  function fleetText(f) {
+    if (!f.ok) return f.why;
+    const p = f.inp, swaps = (x) => x <= 1 ? 'one battery lasts the day' : `${Math.ceil(x) - 1} swap${Math.ceil(x) - 1 > 1 ? 's' : ''} or top-up${Math.ceil(x) - 1 > 1 ? 's' : ''} a day`;
+    return `${p.riders} riders × ${p.kmDay} km × ${p.days} days. Electric: ${fmt(f.whkm, 0)} Wh/km, ${aed(f.evYear)} a year in electricity. Same scooter on petrol: ${fmt(f.lper100, 1)} L/100 km${f.lpUser ? ' (your figure)' : ' (model: on the low side for stop-and-go riding, so the saving is cautious; enter the real figure for your bikes)'}, ${aed(f.iceYear)} a year. Energy saving ${aed(f.saveYear)} a year (energy only: no purchase, battery wear or maintenance). Range ${fmt(f.range, 0)} km: ${swaps(f.fullsDay)}; on a Shamal day (${fmt(f.windRange, 0)} km into the wind) ${swaps(f.fullsWindy)}.`;
+  }
+  function renderFleet() {
+    const box = $('fleetBox'); if (!box) return;
+    box.hidden = S.lab !== 'vehicle'; if (box.hidden) return;
+    if (!$('fleetIn').childElementCount) {
+      $('fleetIn').innerHTML = FLEET_IN.map(([k, l, st, u]) => `<div class="field"><label for="fl_${k}">${l}${u ? ` <i>${u}</i>` : ''}</label><input type="number" inputmode="decimal" min="0" step="${st}" id="fl_${k}"></div>`).join('');
+      const def = Object.assign({ riders: 100, kmDay: 150, days: 312 }, F.DUBAI_PRICES);
+      for (const [k] of FLEET_IN) { const el = $('fl_' + k); if (def[k] != null) el.value = def[k]; el.oninput = () => { const v = parseFloat(el.value); if (v > 0) fleetIn[k] = v; else delete fleetIn[k]; renderFleet(); }; }
+    }
+    const f = fleetNow();
+    $('fleetOut').innerHTML = f.ok ? `<div class="metrics">${[['Electricity / year', aed(f.evYear)], ['Petrol / year', aed(f.iceYear)], ['Energy saving / year', aed(f.saveYear)], ['Electricity', fmt(f.mwhYear, 0) + ' MWh/yr'], ['Petrol avoided', Math.round(f.litresYear).toLocaleString() + ' L/yr'], ['Range (Shamal day)', `${fmt(f.range, 0)} (${fmt(f.windRange, 0)}) km`]].map(([l, v]) => `<div class="m"><span>${l}</span><b>${v}</b></div>`).join('')}</div><p class="note">${fleetText(f)}</p>`
+      : `<p class="note">${f.why}</p>`;
+  }
   HW = window.VEDA.PartsUI.create({
     // same ?v= cache stamp as this script, so one stamp in index.html refreshes the library too
     libUrl: '../parts/parts.json' + (document.querySelector('script[src*="forge.js"]')?.getAttribute('src') || '').replace(/^[^?]*/, ''),
@@ -497,6 +525,7 @@
   });
   addEventListener('hashchange', () => { const h = Shell.hashLab(); if (h && LAB_IDS.includes(h) && h !== S.lab) switchLab(h); });
   $('btnStress').onclick = () => con.say(stress());
+  $('btnDubai').onclick = () => con.say('Dubai scenario: ' + stress(F.DUBAI));
   $('btnAgent').onclick = () => { if (AG.running) return; if (!$('q').value.trim() || !F.Agent.isMission($('q').value)) $('q').value = EXAMPLES[S.lab] || EXAMPLES.battery; con.send(); };
   $('btnExplore').onclick = openExplorer;
   $('exRun').onclick = () => runExplorer();

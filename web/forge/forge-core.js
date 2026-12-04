@@ -50,6 +50,9 @@
     perCellUsd: 0.05,      // welding and holders per cell
     frameLoadArm: 4,       // frame bending: whole load at mid-wheelbase (W L / 4), the worst simple case
     bikeLoadArm: 8,        // a bike's twin-spar frame carries most load along its tubes
+    dustFlow: 0.5,         // sandstorm: dust-clogged filters pass about half the cooling air (estimate)
+    flowExp: 0.6,          // forced-convection heat transfer grows with airflow^0.6 (Nu ~ Re^0.6 for flow across cylinders)
+    chargerEff: 0.9,       // wall to battery, for fleet energy bills
   };
   const CELL_CP = A.cellCp;
   const ASSUMPTIONS = {
@@ -62,6 +65,8 @@
       ['Usable energy', +(A.usable * 100).toFixed(1), '%', '90% depth of discharge × 95% efficiency.'],
       ['Continuous / peak power', 'air 35, liquid 55, immersion 70', '%', 'Better cooling holds more power for longer.'],
       ['Air-cooled cycle life', A.airCycleLife, '×', 'Hotter packs age faster.'],
+      ['Sandstorm airflow', A.dustFlow, '×', 'Dust-clogged filters pass about half the air (estimate; measure the pressure drop of the real filter).'],
+      ['Cooling vs airflow', A.flowExp, 'power', 'Heat transfer from cells grows with airflow to the power 0.6 (Nu ~ Re^0.6 across cylinders).'],
       ['Fixed cost per pack', A.packFixedUsd, 'USD', 'BMS, enclosure hardware and assembly; approximate.'],
       ['Assembly cost per cell', A.perCellUsd, 'USD', 'Welding and holders; approximate.'],
     ],
@@ -69,6 +74,7 @@
       ['Frame load case', 'W·L/' + A.frameLoadArm, '', 'Whole test mass at mid-wheelbase: the worst simple case (the CalculiX check spreads it out).'],
       ['Bike frame load case', 'W·L/' + A.bikeLoadArm, '', 'A twin-spar bike frame carries most load along its tubes.'],
       ['Pothole', 3, 'g', 'Frame stress test.'],
+      ['Charger efficiency', A.chargerEff, '', 'Wall socket to battery, for fleet electricity bills.'],
     ],
   };
   /* the calibration in d.cal, if it was measured on this same chemistry, format and cooling */
@@ -94,7 +100,8 @@
     const cal = calibrationFor(d), kHeat = cal ? cal.kHeat : 1, kCool = cal ? cal.kCool : 1;
     const hEff = k.h * kCool;
     const tau = cellKg * CELL_CP / (hEff * area);        // s, cell thermal time constant
-    const heatAt = (amps, secs, amb) => { const q = amps / d.p * (amps / d.p) * cellR * kHeat; const dss = q / (hEff * area); return { t: amb + dss * (1 - Math.exp(-secs / tau)), q, dss }; };
+    // hMul (optional) scales the cooling, e.g. a sandstorm that clogs the air filters
+    const heatAt = (amps, secs, amb, hMul = 1) => { const h = hEff * hMul, tu = tau / hMul, q = amps / d.p * (amps / d.p) * cellR * kHeat; const dss = q / (h * area); return { t: amb + dss * (1 - Math.exp(-secs / tu)), q, dss }; };
     const usable = kwh * A.usable;
     const range = usable * 1000 / t.whkm;
     const chargeC = Math.min(c.cC, d.chargeC);
@@ -125,6 +132,12 @@
       run(d, R) { const cap = R.chem.cold, pk = R.peakKw / R.chem.coldR * 1.4; return { status: status(pk / R.tgt.kw, 0.8, 0.5, false), headline: `${r(cap * 100, 0)}% capacity, ${r(pk, 0)} kW peak`, detail: `Range drops to about ${r(R.range * cap, 0)} km. ${pk / R.tgt.kw < 0.8 ? 'Not enough power until the pack warms; add a heater.' : 'Power stays usable.'}`, temp: -20 }; } },
     { id: 'climb', name: 'Ghat hill climb', desc: 'Peak power for 2 minutes at 35 °C (or the mission heat)',
       run(d, R, env) { const I = R.peakKw * 1000 / R.vnom; const T = R.heatAt(I, 120, Math.max(35, (env && env.hot) || 0)); return { status: status(T.t, 55, 65), headline: `Cells reach ${r(T.t, 0)} °C after 2 min`, detail: T.t >= 65 ? 'Overheats: power would be derated halfway up the climb.' : T.t >= 55 ? 'Warm: some derating near the top.' : 'Holds full power.', temp: T.t }; } },
+    { id: 'sand', name: 'Sandstorm', desc: 'Dust-clogged air filters and continuous power for 30 minutes in the mission heat', when: (env) => !!env.sand,
+      run(d, R, env) { const amb = Math.max(45, env.hot || 0), I = R.contKw * 1000 / R.vnom;
+        if (d.cooling !== 'air') { const T = R.heatAt(I, 1800, amb); return { status: status(T.t, 55, 65), headline: `Sealed coolant loop: cells reach ${r(T.t, 0)} °C`, detail: 'Dust never reaches the cells. Clean the radiator fins after each storm.', temp: T.t }; }
+        const k = Math.pow(A.dustFlow, A.flowExp), T = R.heatAt(I, 1800, amb, k), T0 = R.heatAt(I, 1800, amb);
+        return { status: status(T.t, 55, 65), headline: `Cells reach ${r(T.t, 0)} °C with clogged filters`, temp: T.t,
+          detail: `${r(A.dustFlow * 100, 0)}% airflow leaves ${r(k * 100, 0)}% of the cooling (${r(T0.t, 0)} °C with clean filters). ${T.t >= 65 ? 'Overheats: liquid cooling (sealed), or cut power in storms.' : T.t >= 55 ? 'Hot: power is cut until the filters are cleaned.' : 'Holds its continuous power.'} An air-cooled pack pulls sand through itself: filter the inlet and seal the cells to IP5X or better.` }; } },
     { id: 'crash', name: 'Crash pulse 30 g', desc: 'Pack mounts and enclosure under a 30 g deceleration',
       run(d, R) { const load = R.packKg * 30 * G / 1000, cap = R.enclKg * R.encl.s * (d.ctp ? 1.3 : 1); const sf = cap / load; return { status: status(sf, 1.5, 1.0, false), headline: `Safety factor ${r(sf, 2)}`, detail: `${r(load, 0)} kN load vs ${r(cap, 0)} kN enclosure capacity (${R.encl.name}${d.ctp ? ', cell-to-pack structural' : ''}).` }; } },
     { id: 'runaway', name: 'Single-cell thermal runaway', desc: 'One cell fails; does the fire spread?',
@@ -304,7 +317,7 @@
     const rails = 2, arm = b.bike ? A.bikeLoadArm : A.frameLoadArm;
     const bend = (gLoad) => (testMass * gLoad * G * d.wb / arm) * 1000 / (rails * Z);   // MPa
     const cost = (ev ? d.kwh * 130 + d.motorKw * 18 : d.engKw * 30 + 800) + frameKg * m.cost * 6 + b.glider * 9;
-    const res = { vmaxPower, mass, testMass, frameKg, ptKg, cda, whkm, range, lper100, t100, t60, vmax, accel, bend, Z, cost, ev, energyKwh, body: b, matl: m, ssf: b.bike ? null : b.track / (2 * b.cgh), tractionN };
+    const res = { vmaxPower, mass, testMass, frameKg, ptKg, cda, wheelKJ, whkm, range, lper100, t100, t60, vmax, accel, bend, Z, cost, ev, energyKwh, body: b, matl: m, ssf: b.bike ? null : b.track / (2 * b.cgh), tractionN };
     res.checks = [
       vmax < 110 ? { name: '0–60 km/h', status: t60 == null ? 'fail' : 'ok', detail: t60 == null ? 'Cannot reach 60 km/h.' : `${r(t60, 1)} s (city vehicle, top speed ${r(vmax, 0)} km/h).` }
         : { name: '0–100 km/h', status: t100 == null ? 'fail' : 'ok', detail: t100 == null ? 'Cannot reach 100 km/h.' : `${r(t100, 1)} s.` },
@@ -339,6 +352,11 @@
     { id: 'heat', name: 'Summer heat with AC', desc: 'Range with full AC in 46 °C air (Rajasthan summer), or the mission heat',
       run(d, R, env) { const amb = Math.max(46, (env && env.hot) || 0), x = amb - 46;   // each degree above 46 °C adds AC and cooling load
         const k = R.ev ? (R.body.bike ? 0.95 - 0.004 * x : 0.8 - 0.01 * x) : 0.9 - 0.005 * x; return { status: status(R.range * k, R.body.bike ? 50 : 200, R.body.bike ? 25 : 100, false), headline: `Range ${r(R.range * k, 0)} km in ${amb} °C`, detail: R.ev ? 'AC and battery cooling cost energy.' : `AC load raises fuel use about ${r((1 / k - 1) * 100, 0)}%.`, temp: amb }; } },
+    { id: 'shamal', name: 'Shamal headwind', desc: 'Every kilometre into a steady Shamal wind at cruise speed (the worst case; a round trip loses less)', when: (env) => env.wind > 0,
+      run(d, R, env) { const w = env.wind, v = R.body.vr / 3.6, extra = 0.5 * RHO_AIR * R.cda * ((v + w) ** 2 - v * v);   // N = kJ/km of extra drag
+        const range = R.ev ? R.range * R.whkm / (R.whkm + extra / 3.6 / 0.88) : R.range * R.wheelKJ / (R.wheelKJ + extra);
+        return { status: status(range, R.body.bike ? 50 : 200, R.body.bike ? 25 : 100, false), headline: `Range ${r(range, 0)} km into a ${r(w * 3.6, 0)} km/h wind`, range, wind: w,
+          detail: `Drag at ${R.body.vr} km/h grows ${r(((v + w) / v) ** 2, 1)}×, cutting range ${r((1 - range / R.range) * 100, 0)}%. ${range < (R.body.bike ? 50 : 200) ? 'Plan a battery swap on windy days, or a bigger battery.' : 'Enough for a full day.'}` }; } },
     { id: 'corner', name: 'Emergency swerve', desc: 'Moose test at 70 km/h',
       run(d, R) { if (R.body.bike) return { status: 'ok', headline: 'Lean limited by tyre grip', detail: 'Bikes lean instead of rolling over.' };
         return { status: status(R.ssf, 1.15, 1.0, false), headline: R.ssf < 1 ? 'Tips over before the tyres slide' : 'Slides before it tips', detail: `Stability factor ${r(R.ssf, 2)}. ${R.ssf < 1.15 ? 'Lower the centre of gravity (battery in the floor helps).' : ''}` }; } },
@@ -366,6 +384,7 @@
         blade: { name: 'LFP blade pack', d: { target: 'car', chem: 'lfp', format: 'prism', s: 172, p: 1, cooling: 'liquid', barrier: true, enclosure: 'aluminium', ctp: true, chargeC: 1.5 } },
         scooter: { name: 'Scooter pack', d: { target: 'scooter', chem: 'nmc', format: 'c18650', s: 14, p: 16, cooling: 'air', barrier: false, enclosure: 'aluminium', ctp: false, chargeC: 1 } },
         bus: { name: 'Sodium-ion bus', d: { target: 'bus', chem: 'na', format: 'prism', s: 200, p: 4, cooling: 'liquid', barrier: true, enclosure: 'steel', ctp: false, chargeC: 1.5 } },
+        dubai: { name: 'Dubai delivery pack', d: { target: 'scooter', chem: 'lfp', format: 'c21700', s: 20, p: 20, cooling: 'air', barrier: true, enclosure: 'aluminium', ctp: false, chargeC: 1 } },
         hyper: { name: 'Solid-state hypercar', d: { target: 'car', chem: 'ssb', format: 'pouch', s: 220, p: 2, cooling: 'immersion', barrier: true, enclosure: 'composite', ctp: true, chargeC: 3 } },
       },
       metrics: [['kwh', 'Energy', 'kWh', 1], ['range', 'Range', 'km', 0], ['vnom', 'Voltage', 'V', 0], ['peakKw', 'Peak power', 'kW', 0], ['packKg', 'Pack mass', 'kg', 0], ['whkg', 'Pack density', 'Wh/kg', 0], ['volL', 'Volume', 'L', 0], ['chargeMin', 'Fast charge 10–80%', 'min', 0], ['cycles', 'Cycle life', 'cycles', 0], ['lifeKm', 'Lifetime distance', 'km', 0], ['cost', 'Cost', 'USD', 0]],
@@ -431,6 +450,7 @@
       presets: {
         evsedan: { name: 'EV sedan', d: { body: 'sedan', pt: 'ev', drive: 'awd', kwh: 75, packWhkg: 160, motorKw: 324, engKw: 150, tank: 50, mat: 'hss', rail: 120, wall: 4, wb: 2.88, crush: 700, aero: 0.95 } },
         scooter: { name: 'City e-scooter', d: { body: 'scooter', pt: 'ev', drive: 'rear', kwh: 3, packWhkg: 140, motorKw: 6, engKw: 10, tank: 6, mat: 'al', rail: 40, wall: 2.5, wb: 1.3, crush: 300, aero: 1 } },
+        dubai: { name: 'Dubai delivery scooter', d: { body: 'scooter', pt: 'ev', drive: 'rear', kwh: 4.6, packWhkg: 115, motorKw: 6, engKw: 6, tank: 6, mat: 'al', rail: 40, wall: 2.5, wb: 1.3, crush: 300, aero: 1 } },
         bullet: { name: '350 cc motorbike', d: { body: 'bike', pt: 'ice', drive: 'rear', kwh: 4, packWhkg: 140, motorKw: 15, engKw: 15, tank: 13, mat: 'mild', rail: 38, wall: 2.5, wb: 1.39, crush: 300, aero: 1 } },
         hatch: { name: 'Petrol hatchback', d: { body: 'hatch', pt: 'ice', drive: 'front', kwh: 30, packWhkg: 150, motorKw: 60, engKw: 66, tank: 37, mat: 'hss', rail: 95, wall: 3, wb: 2.45, crush: 550, aero: 1 } },
         hyper: { name: 'Electric hypercar', d: { body: 'super', pt: 'ev', drive: 'awd', kwh: 120, packWhkg: 210, motorKw: 1400, engKw: 500, tank: 60, mat: 'cf', rail: 110, wall: 5, wb: 2.75, crush: 650, aero: 0.85 } },
@@ -454,7 +474,7 @@
     return Object.assign(R, { verdict: worst });
   }
   /* env (optional): mission conditions, e.g. { hot: 50 } for a 50 °C summer; tests that depend on heat use the hotter of their own case and env.hot. */
-  function runTests(lab, d, R, env) { return LABS[lab].tests.map(t => Object.assign({ id: t.id, name: t.name, desc: t.desc }, t.run(d, R, env || {}))); }
+  function runTests(lab, d, R, env) { env = env || {}; return LABS[lab].tests.filter(t => !t.when || t.when(env)).map(t => Object.assign({ id: t.id, name: t.name, desc: t.desc }, t.run(d, R, env || {}))); }
 
   /* ---- combination explorer: random sweep + Pareto front ---- */
   function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
@@ -515,17 +535,43 @@
     BODY: { conf: 'typical', basis: 'Drag area, rolling resistance and wheelbase of typical vehicles in each class.' },
     MAT: { conf: 'typical', basis: 'Yield strengths and densities from material data (S275-type mild steel, 6061-T6 aluminium, Ti-6Al-4V); carbon fibre is a design allowable, not a peak value.' },
     CLIMATES: { conf: 'typical', basis: 'Design hot-day air temperature near each place\'s recorded summer highs.' },
+    SHAMAL: { conf: 'typical', basis: 'Shamal: the north-westerly Gulf wind that carries sand and dust, often for 3–5 days. News and weather-service reports give sustained 30–65 km/h with gusts to about 60–70 km/h; VEDA uses 13 m/s (47 km/h) steady and 17 m/s (61 km/h) gusts.' },
+    DUST: { conf: 'estimate', basis: 'A dust-clogged air filter passing half its airflow is an engineering estimate; measure the real filter\'s pressure drop before building.' },
+    DUBAI_PRICES: { conf: 'typical', basis: 'Electricity 0.29 AED/kWh: DEWA commercial slab 0.23 plus about 0.06 fuel surcharge (2026), before 5% VAT. Petrol 3.16 AED/L: UAE Special 95, December 2026. Both change monthly: edit them.' },
   };
 
   /* ---- mission climate: one table for VEDA's typed commands and the design agent ----
      hot = design hot-day air temperature in °C, close to each place's recorded summer highs
      (source: national weather-service records; a typical value, not a datasheet). A typed temperature always wins. */
+  /* Gulf places also get sand (sandstorm test) and the Shamal wind: wind = steady m/s, gust = m/s (SOURCES.SHAMAL) */
+  const SHAMAL = { sand: true, wind: 13, gust: 17 };
+  const gulf = (where, hot) => Object.assign({ where, hot }, SHAMAL);
   const CLIMATES = {
-    dubai: { where: 'Dubai', hot: 50 }, 'abu dhabi': { where: 'Abu Dhabi', hot: 50 }, sharjah: { where: 'Sharjah', hot: 50 },
-    uae: { where: 'the UAE', hot: 50 }, gulf: { where: 'the Gulf', hot: 50 }, doha: { where: 'Doha', hot: 50 }, qatar: { where: 'Qatar', hot: 50 },
-    riyadh: { where: 'Riyadh', hot: 50 }, saudi: { where: 'Saudi Arabia', hot: 51 }, oman: { where: 'Oman', hot: 50 },
-    kuwait: { where: 'Kuwait', hot: 52 }, desert: { where: 'the desert', hot: 50 },
+    dubai: gulf('Dubai', 50), 'abu dhabi': gulf('Abu Dhabi', 50), sharjah: gulf('Sharjah', 50),
+    uae: gulf('the UAE', 50), gulf: gulf('the Gulf', 50), doha: gulf('Doha', 50), qatar: gulf('Qatar', 50),
+    riyadh: gulf('Riyadh', 50), saudi: gulf('Saudi Arabia', 51), oman: gulf('Oman', 50),
+    kuwait: gulf('Kuwait', 52), desert: { where: 'the desert', hot: 50, sand: true },
   };
+  /* the one-tap Dubai scenario: 50 °C, sand, Shamal wind */
+  const DUBAI = CLIMATES.dubai;
+  /* energy prices for the fleet panel (SOURCES.DUBAI_PRICES); the user edits them */
+  const DUBAI_PRICES = { kwhAed: 0.29, petrolAed: 3.16, asOf: '2026-12' };
+  /* what a mission climate adds, in words: "50 °C, sandstorm, 47 km/h Shamal wind" */
+  const envText = (env) => [env.hot ? `${env.hot} °C` : '', env.sand ? 'sandstorm' : '', env.wind ? `${r(env.wind * 3.6, 0)} km/h Shamal wind` : ''].filter(Boolean).join(', ');
+
+  /* Delivery fleet: an electric vehicle design against the same vehicle with a petrol engine of the same power.
+     inp: { riders, kmDay, days, kwhAed, petrolAed }. Energy per km comes from the vehicle model, prices from the user. */
+  function fleet(d, inp) {
+    if (!d || d.pt !== 'ev') return { ok: false, why: 'Fleet costs compare an electric design with its petrol twin: switch the powertrain to electric.' };
+    const p = Object.assign({ riders: 100, kmDay: 150, days: 312 }, DUBAI_PRICES, inp || {});
+    const ev = vehicleCalc(d), ice = vehicleCalc(Object.assign({}, d, { pt: 'ice', engKw: d.motorKw }));
+    const kwhDay = p.kmDay * ev.whkm / 1000 / A.chargerEff, litresDay = p.kmDay * ice.lper100 / 100;
+    const evDay = kwhDay * p.kwhAed, iceDay = litresDay * p.petrolAed, n = p.riders * p.days;
+    const shamal = VEHICLE_TESTS.find(t => t.id === 'shamal').run(d, ev, DUBAI);
+    return { ok: true, inp: p, whkm: ev.whkm, lper100: ice.lper100, range: ev.range, windRange: shamal.range,
+      kwhDay, litresDay, evDay, iceDay, evYear: evDay * n, iceYear: iceDay * n, saveYear: (iceDay - evDay) * n,
+      fullsDay: p.kmDay / ev.range, fullsWindy: p.kmDay / shamal.range, mwhYear: kwhDay * n / 1000, litresYear: litresDay * n };
+  }
   const CLIMATE_SOURCE = 'Design hot-day air temperature near recorded summer highs (typical, not measured for this design).';
   const PLACE_RX = new RegExp('\\b(' + Object.keys(CLIMATES).join('|') + ')\\b');
   /* "stress test in Dubai" → { hot: 50, where: 'Dubai' }; "at 47 °C" → { hot: 47 }; nothing → {} */
@@ -536,7 +582,7 @@
     return out;
   }
 
-  const LAB_TABLES = { battery: ['CHEM', 'FORMAT', 'COOL', 'ENCL', 'TARGET'], engine: ['FUEL', 'BLOCK', 'COOLM', 'MAG', 'MOTOR'], vehicle: ['BODY', 'MAT'], drone: ['CELLS', 'ARM', 'POLAR'] };
+  const LAB_TABLES = { battery: ['CHEM', 'FORMAT', 'COOL', 'ENCL', 'TARGET', 'DUST'], engine: ['FUEL', 'BLOCK', 'COOLM', 'MAG', 'MOTOR'], vehicle: ['BODY', 'MAT', 'SHAMAL', 'DUBAI_PRICES'], drone: ['CELLS', 'ARM', 'POLAR', 'SHAMAL'] };
   /* what a lab's numbers rest on: { assumptions: [{label, value, unit, why}], sources: [{table, conf, basis}] } */
   function basis(lab) {
     return {
@@ -551,6 +597,6 @@
       + 'Where the numbers come from: ' + b.sources.map(s => `${s.basis} [${s.conf}]`).join(' ');
   }
 
-  const Forge = { LABS, evaluate, calibrationFor, CELL_CP, ASSUMPTIONS, SOURCES, basis, basisText, runTests, explore, optimize, CLIMATES, CLIMATE_SOURCE, climateOf, CHEM, FORMAT, COOL, FUEL, MOTOR, MAG, BODY, MAT, round: r };
+  const Forge = { LABS, evaluate, calibrationFor, CELL_CP, ASSUMPTIONS, SOURCES, basis, basisText, runTests, explore, optimize, CLIMATES, CLIMATE_SOURCE, climateOf, DUBAI, DUBAI_PRICES, envText, fleet, A, CHEM, FORMAT, COOL, FUEL, MOTOR, MAG, BODY, MAT, round: r };
   if (typeof module !== 'undefined' && module.exports) module.exports = Forge; else root.Forge = Forge;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -6,7 +6,7 @@ const Parts = require('../../web/parts/parts-core.js');
 const W = path.join(__dirname, '..', '..', 'web');
 
 test('climate: one shared table; a typed temperature beats the place', () => {
-  assert.deepStrictEqual(F.climateOf('stress test in Dubai'), { where: 'Dubai', hot: 50 });
+  assert.deepStrictEqual(F.climateOf('stress test in Dubai'), { where: 'Dubai', hot: 50, sand: true, wind: 13, gust: 17 });
   assert.strictEqual(F.climateOf('Kuwait delivery bikes').hot, 52);
   assert.strictEqual(F.climateOf('in Dubai at 47 °C').hot, 47);
   assert.deepStrictEqual(F.climateOf('a city scooter'), {});

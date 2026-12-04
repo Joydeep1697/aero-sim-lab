@@ -36,7 +36,8 @@ for (const [lab, L] of Object.entries(F.LABS)) {
         assert.ok(Number.isFinite(R[k]), `${key}.${k} = ${R[k]}`);
       }
       const T = F.runTests(lab, p.d, R);
-      assert.equal(T.length, L.tests.length);
+      assert.equal(T.length, L.tests.filter(t => !t.when).length);
+      assert.equal(F.runTests(lab, p.d, R, F.DUBAI).length, L.tests.length, 'the Dubai scenario runs every test');
       for (const t of T) assert.ok(['ok', 'warn', 'fail'].includes(t.status), `${key}/${t.id}: status ${t.status}`);
     }
   });
