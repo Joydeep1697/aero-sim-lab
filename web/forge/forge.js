@@ -400,12 +400,22 @@
       if (forAircraft(q.toLowerCase())) return toAircraft(q);
       const mission = F.Agent.isMission(q);
       const quick = /^(stress|explore|open|go to|switch|combine|undo)/i.test(q) || q.split(/\s+/).length <= 4;
+      if (mission) {
+        // A mission always runs the agent itself: it is deterministic, tests at the mission climate and never skips a step.
+        // Online, VEDA's reasoning service then only explains the result, reading every number from the agent's report.
+        const report = await runAgent(q);
+        if (!relay.online || !AG.result) return report;
+        const p = con.pending('explaining…');
+        const brief = JSON.stringify(agentBrief(AG.result));
+        const ask = `The design agent has finished the mission "${q}". Its result (JSON): ${brief}\nExplain it to the user in plain words: what it chose and why, what failed in the stress tests and how it was fixed, what was rejected, and what is still open or tight. Use only numbers from this result, keep the stated climate, and do not change the design.`;
+        try { const text = await relay.ask(ask, { system: SYSTEM, state: summary, tools: TOOLS.filter(t => t.name === 'get_state'), onProgress: p.update, onThinking: con.thinking }); p.done(text); return; }
+        catch (e) { p.remove(); con.status('VEDA online reasoning is busy; here is the agent report.'); return report; }
+      }
       if (relay.online && !quick) {
         const p = con.pending('thinking…'), before = AG.result;
         try { const text = await relay.ask(q, { system: SYSTEM, state: summary, tools: TOOLS, onProgress: p.update, onThinking: con.thinking }); p.done(text); return; }
         catch (e) { p.remove(); con.status('VEDA online reasoning is busy; answering offline.'); if (AG.result && AG.result !== before) return AG.result.text; }   // the agent already ran this turn: give its own report
       }
-      if (mission) return runAgent(q);   // offline: the same agent, with its own plain-words report
       return parser.parse(q) || HELP;
     },
   });
