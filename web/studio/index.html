@@ -6,6 +6,7 @@
 <title>Aero Design Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/veda-shell.css?v=1796400000">
 <style>
 /* VOICE  the person asked for a holographic design lab with an AI assistant, VEDA: cinematic but exact engineering
    IDEA   VEDA's holographic design table in a hangar: the aircraft floats as a hologram, instruments around it
@@ -146,7 +147,11 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
  #right{order:4;border:0}
  #left{order:5;border:0}
  #app[data-tab=design] #right,#app[data-tab=analysis] #left{display:none}
- .tools{width:100%}
+ .tools{width:100%;order:5;overflow-x:auto;scrollbar-width:none}
+ .tools::-webkit-scrollbar{display:none}
+ .presets{order:4;flex-basis:100%}
+ #proj{order:1;margin-left:auto}
+ .btn,.chip{min-height:44px}
  .hudBig b{font-size:30px}
  .hudBig span{display:none}
  .hudTop{max-width:58%}
@@ -180,15 +185,16 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
 <div id="app" data-tab="analysis">
 <header>
  <h1>Aero <span>Design Studio</span></h1>
+ <nav id="labTabs"></nav>
  <div class="presets" id="presets" aria-label="Start from a class"></div>
  <div class="tools">
-  <a class="btn" href="../forge/index.html" title="Battery, engine and vehicle design labs" style="text-decoration:none;display:inline-flex;align-items:center;border-color:rgba(255,179,71,.6);color:#ffe2b8">VEDA Forge →</a>
   <button class="btn" id="undo" title="Undo">Undo</button>
   <button class="btn" id="opt" title="Let the optimiser reshape the wing">Optimise</button>
   <button class="btn" id="save">Save</button>
   <button class="btn" id="cfdOpen" title="Live flow solver">CFD Lab</button>
   <button class="btn" id="export">Export 3D</button>
  </div>
+ <div id="proj"></div>
 </header>
 
 <aside id="left" aria-label="Design parameters"><div id="params"></div>
@@ -285,10 +291,15 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<script src="cfd2d.js?v=1796283856"></script>
-<script src="core.js?v=1796283856"></script>
-<script src="inside.js?v=1796283856"></script>
-<script src="agent.js?v=1796283856"></script>
-<script src="app.js?v=1796283856"></script>
+<script src="../shared/lab-api.js?v=1796400000"></script>
+<script src="../shared/project-store.js?v=1796400000"></script>
+<script src="../shared/relay-client.js?v=1796400000"></script>
+<script src="../shared/offline-parser.js?v=1796400000"></script>
+<script src="../shared/veda-shell.js?v=1796400000"></script>
+<script src="cfd2d.js?v=1796400000"></script>
+<script src="core.js?v=1796400000"></script>
+<script src="inside.js?v=1796400000"></script>
+<script src="agent.js?v=1796400000"></script>
+<script src="app.js?v=1796400000"></script>
 </body>
 </html>

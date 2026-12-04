@@ -79,8 +79,10 @@ function schedule() { if (pending) return; pending = true; requestAnimationFrame
 const t1 = (v, d = 1) => (v / 1000).toFixed(d) + ' t';
 function run() {
   A.ensureInt(D); R = A.analyse(D); RI = A.internals(D, R); WX = A.weather(D, R, RI, stress.wx);
-  syncParams(); renderAnalysis(); rebuild3D();
+  syncParams(); renderAnalysis(); rebuild3D(); saveToProject();
 }
+let saveTimer = 0;   // keep the aircraft in the shared VEDA Design project
+function saveToProject() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { VEDA.Project.saveLab('aircraft', D, presetKey); } catch (e) { } }, 400); }
 function renderAnalysis() {
   const C = A.CLASS[D.cls];
   $('hudName').textContent = D.name || 'Custom design';
@@ -1035,12 +1037,23 @@ document.querySelector('.mobileTabs').addEventListener('click', e => { const t =
 $('params').addEventListener('input', onParam); $('params').addEventListener('change', onParam);
 
 /* ================= VEDA ================= */
-let sample = null, tts = null, voiceOn = false;
+let sample = null, tts = null;
 const history = [];
-function say(text, cls = 'jv') {
-  const p = document.createElement('p'); p.className = cls; p.textContent = text; $('log').appendChild(p); $('log').scrollTop = 1e9;
-  if (cls === 'jv' && voiceOn && tts) tts.speak(text.slice(0, 1900), { voice: 'glassy', rate: 1.05 }).catch(() => { });
+/* The console is the shared VEDA shell console (web/shared/veda-shell.js); created on first use. */
+let vcon = null;
+function con() {
+  if (vcon) return vcon;
+  const browserSpeak = (t) => { try { speechSynthesis.cancel(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(t.slice(0, 600)), { rate: 1.05 })); } catch (e) { } };
+  vcon = VEDA.Shell.console({
+    log: $('log'), input: $('q'), form: $('ask'), speakBtn: $('voice'), status: $('jstatus'), orb: $('orb'),
+    cls: { me: 'you', veda: 'jv' }, speakLabels: ['Voice off', 'Voice on'],
+    speak: (t) => tts ? tts.speak(t.slice(0, 1900), { voice: 'glassy', rate: 1.05 }).catch(() => { }) : ('speechSynthesis' in window ? browserSpeak(t) : null),
+    stopSpeaking: () => { if (tts) tts.stop(); else if ('speechSynthesis' in window) speechSynthesis.cancel(); },
+    onSend: (q) => onAsk(q),
+  });
+  return vcon;
 }
+function say(text, cls = 'jv') { con().say(text, cls === 'you' ? 'me' : 'veda'); }
 function summary() {
   return {
     name: D.name, class: A.CLASS[D.cls].label, mtow_t: +(R.W0 / 1000).toFixed(1), fuel_t: +(R.Wf / 1000).toFixed(1), empty_t: +(R.We / 1000).toFixed(1),
@@ -1166,81 +1179,23 @@ async function askHost(q) {
   const p = document.createElement('p'); p.className = 'jv'; p.textContent = '…'; $('log').appendChild(p);
   const r = await sample(msgs, { tools: TOOLS, cache: false, onText: ({ text }) => { p.textContent = text; $('log').scrollTop = 1e9; } });
   p.textContent = r.text; history.push({ role: 'assistant', content: r.text });
-  if (voiceOn && tts) tts.speak(r.text.slice(0, 1900), { voice: 'glassy', rate: 1.05 }).catch(() => { });
+  if (con().speakOn && tts) tts.speak(r.text.slice(0, 1900), { voice: 'glassy', rate: 1.05 }).catch(() => { });
 }
 
-/* ---- online reasoning (through the VEDA relay, which keeps the API key server-side) ---- */
-const RELAY_DEFAULT = 'https://veda-relay.joydeep-das-1611.workers.dev';
-let relay = (() => { try { const u = new URLSearchParams(location.search).get('relay'); if (u) localStorage.setItem('veda.relay', u); return u || localStorage.getItem('veda.relay') || RELAY_DEFAULT; } catch (e) { return RELAY_DEFAULT; } })().replace(/\/+$/, '');
-let aiOn = false;
-const aiHistory = [];
-const OAI_TOOLS = TOOLS.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
-function thinking(text) {
-  if (!text || !text.trim()) return;
-  const d = document.createElement('details'); d.className = 'think';
-  const s = document.createElement('summary'); s.textContent = 'VEDA reasoning (' + text.trim().split(/\s+/).length + ' words)';
-  const b = document.createElement('div'); b.textContent = text.trim();
-  d.append(s, b); $('log').appendChild(d); $('log').scrollTop = 1e9;
-}
-async function relayCall(messages) {
-  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 90000);
-  try {
-    for (let attempt = 0; ; attempt++) {
-      const r = await fetch(relay + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages, tools: OAI_TOOLS, max_tokens: 3000 }), signal: ctl.signal });
-      const j = await r.json().catch(() => ({}));
-      if (r.ok) return j;
-      if (r.status === 429 && attempt < 3) {   // free-tier per-minute limit: wait as told, then retry
-        const m = String(j.message || '').match(/try again in\s*(?:(\d+)m)?\s*([\d.]+)\s*(ms|s)/i);
-        let wait = m ? (+(m[1] || 0) * 60 + +m[2] / (m[3] === 'ms' ? 1000 : 1)) : 6;
-        wait = Math.min(Math.max(wait + 0.5, 1), 25);
-        const last = $('log').lastElementChild; if (last && last.className === 'jv') last.textContent = 'busy, retrying in ' + Math.ceil(wait) + ' s…';
-        await new Promise(res => setTimeout(res, wait * 1000)); continue;
-      }
-      const e = new Error(j.message || j.error || ('relay ' + r.status)); e.code = r.status === 429 ? 'rate_limited' : 'relay_error'; throw e;
-    }
-  } finally { clearTimeout(tm); }
-}
+/* ---- online reasoning through the shared VEDA relay client (the key stays server-side) ---- */
+const relay = VEDA.Relay.create({ url: VEDA.Relay.resolveUrl(location, (() => { try { return localStorage; } catch (e) { return null; } })()), maxRounds: 6 });
+const OFFLINE_HINT = 'VEDA offline command mode. Try “x-ray”, “stress test in monsoon”, “span to 40”, or “open battery lab”.';
 async function askCore(q) {
-  aiHistory.push({ role: 'user', content: q });
-  while (aiHistory.length > 12) aiHistory.shift();
-  if (aiHistory[0].role !== 'user') aiHistory.shift();
-  const turn = [{ role: 'system', content: SYSTEM + ' Reply in plain text, no markdown.\n\nCurrent results: ' + JSON.stringify(summary()) }, ...aiHistory];
-  const p = document.createElement('p'); p.className = 'jv'; p.textContent = 'thinking…'; $('log').appendChild(p);
-  for (let round = 0; round < 6; round++) {
-    const j = await relayCall(turn);
-    const m = (j.choices && j.choices[0] && j.choices[0].message) || {};
-    let content = m.content || '';
-    let reason = m.reasoning_content || m.reasoning || '';
-    const tag = content.match(/<think>([\s\S]*?)<\/think>/); if (tag) { reason += tag[1]; content = content.replace(tag[0], ''); }
-    content = content.replace(/<\/?think>/g, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '').trim();
-    if (reason) { p.remove(); thinking(reason); $('log').appendChild(p); }
-    const calls = m.tool_calls || [];
-    if (!calls.length) {
-      const text = content || 'Done.';
-      p.textContent = text; $('log').scrollTop = 1e9; aiHistory.push({ role: 'assistant', content: text });
-      if (voiceOn && tts) tts.speak(text.slice(0, 1900), { voice: 'glassy', rate: 1.05 }).catch(() => { });
-      return;
-    }
-    turn.push({ role: 'assistant', content: content || null, tool_calls: calls });
-    for (const c of calls) {
-      const tool = TOOLS.find(t => t.name === (c.function && c.function.name));
-      let out;
-      try { const args = c.function.arguments ? (typeof c.function.arguments === 'string' ? JSON.parse(c.function.arguments) : c.function.arguments) : {}; out = tool ? await tool.execute(args) : { error: 'unknown tool' }; }
-      catch (e) { out = { error: String(e.message || e) }; }
-      p.textContent = 'working: ' + (c.function && c.function.name ? c.function.name.replace(/_/g, ' ') : 'tool') + '…';
-      turn.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out).slice(0, 5000) });
-    }
-  }
-  p.textContent = 'I ran out of steps on that one; the changes so far are applied.'; aiHistory.push({ role: 'assistant', content: p.textContent });
+  const p = con().pending('thinking…');
+  try {
+    const text = await relay.ask(q, { system: SYSTEM, state: summary, tools: TOOLS, onProgress: p.update, onThinking: (r) => { p.remove(); con().thinking(r); $('log').appendChild(p.el); } });
+    p.done(text);
+  } catch (e) { p.remove(); throw e; }
 }
 async function connectCore() {
   if (sample) return;
-  if (!relay) { $('jstatus').textContent = 'VEDA offline command mode. Try “x-ray”, “stress test in monsoon”, “span to 40”.'; return; }
-  try {
-    const r = await fetch(relay + '/health'); const j = await r.json();
-    if (j.ok && j.key) { aiOn = true; $('jstatus').textContent = 'VEDA online. Ask anything about your design.'; }
-  } catch (e) { }
-  if (!aiOn) $('jstatus').textContent = 'VEDA offline command mode. Try “x-ray”, “stress test in monsoon”, “span to 40”.';
+  await relay.health();
+  con().status(relay.online ? 'VEDA online. Ask anything about your design.' : OFFLINE_HINT);
 }
 
 /* ---- offline command parser ---- */
@@ -1308,25 +1263,24 @@ function local(q) {
   }
   return 'Offline mode understands commands like “x-ray”, “show the landing gear”, “stress test in monsoon”, “carbon fibre wing”, “bypass ratio 12”,  “span to 40”, “4 engines”, “increase sweep by 5”, “range 12000 km”, “make it a blended wing body”, “optimise for fuel”, “T-tail”, “undo”.';
 }
-$('ask').addEventListener('submit', async e => {
-  e.preventDefault(); const q = $('q').value.trim(); if (!q) return; $('q').value = ''; say(q, 'you');
-  $('orb').classList.add('busy');
+/* Offline parser: shared lab navigation first, then the aircraft commands above. */
+const offline = VEDA.Offline.create()
+  .add({ id: 'open', run: (s) => { const lab = VEDA.Offline.openCommand(s); if (!lab || lab === 'aircraft') return null; if (!VEDA.Shell.go(lab, 'studio/index.html')) return null; return `Opening the ${lab} lab.`; } })
+  .add({ id: 'aircraft', run: (s, q) => local(q) });
+async function onAsk(q) {
   try {
-    if (sample) await askHost(q);
-    else if (aiOn) {
-      try { await askCore(q); }
-      catch (err) { const last = $('log').lastElementChild; if (last && last.className === 'jv' && /thinking|working/.test(last.textContent)) last.remove();
-        say(err.code === 'rate_limited' ? 'My reasoning core is busy, so this one ran offline.' : 'My reasoning core is not answering right now, so this one ran offline.', 'jv');
-        const m = local(q); if (m) say(m); }
+    if (sample) { await askHost(q); return; }
+    if (relay.online) {
+      try { await askCore(q); return; }
+      catch (err) { say(err.code === 'rate_limited' ? 'My reasoning core is busy, so this one ran offline.' : 'My reasoning core is not answering right now, so this one ran offline.'); }
     }
-    else { const m = local(q); if (m) say(m); }
+    return offline.parse(q);
   } catch (err) {
-    if (err && err.code === 'not_granted') { sample = null; $('jstatus').textContent = 'VEDA is in offline command mode.'; say(local(q)); }
-    else if (err && err.code === 'rate_limited') say('I need a moment; too many requests. Try again shortly.');
-    else say(local(q));
-  } finally { $('orb').classList.remove('busy'); }
-});
-$('voice').onclick = () => { voiceOn = !voiceOn; $('voice').setAttribute('aria-pressed', voiceOn); $('voice').textContent = voiceOn ? 'Voice on' : 'Voice off'; if (!voiceOn && tts) tts.stop(); };
+    if (err && err.code === 'not_granted') { sample = null; con().status('VEDA is in offline command mode.'); return offline.parse(q); }
+    if (err && err.code === 'rate_limited') return 'I need a moment; too many requests. Try again shortly.';
+    return offline.parse(q);
+  }
+}
 
 $('vXray').onclick = () => { view.xray = !view.xray; $('vXray').setAttribute('aria-pressed', view.xray); syncXray(); rebuild3D(); };
 $('vStress').onclick = () => setStress(!stress.on);
@@ -1340,17 +1294,32 @@ const onWx = e => { const k = e.target.dataset.wxK; if (!k) return; stress.key =
 $('wxCtl').addEventListener('input', onWx); $('wxCtl').addEventListener('change', onWx);
 
 /* ================= boot ================= */
-buildParams(); buildStressCtl(); resize(); run(); renderSaved(); requestAnimationFrame(loop);
+/* Shared project: restore the last aircraft from the one VEDA Design project (falls back to the narrowbody). */
+let restored = false;
+try {
+  const P = VEDA.Project.load(), saved = VEDA.Project.getDesign(P, 'aircraft');
+  if (saved && saved.cls && A.CLASS[saved.cls]) { D = A.ensureInt(saved); presetKey = VEDA.Project.getPreset(P, 'aircraft'); committed = A.clone(D); restored = true; }
+} catch (e) { console.error(e); }
+buildParams(); buildStressCtl(); resize();
+try { run(); } catch (e) { console.error(e); restored = false; D = A.ensureInt(A.clone(A.PRESETS.narrowbody)); presetKey = 'narrowbody'; committed = A.clone(D); buildParams(); run(); }
+renderSaved(); requestAnimationFrame(loop);
+VEDA.Shell.tabs({ el: $('labTabs'), page: 'studio/index.html', active: 'aircraft', onSelect: () => { } });
+VEDA.Shell.projectMenu({
+  el: $('proj'), say,
+  getProject: () => VEDA.Project.load(),
+  onRename: (name) => { VEDA.Project.update(p => { p.name = name; }); say(`Project renamed to “${name}”.`); },
+  onImport: (p) => { VEDA.Project.save(p); location.reload(); },
+  onNew: () => { VEDA.Project.save(VEDA.Project.create()); location.reload(); },
+});
 (() => { const boot = $('boot'), lines = [...boot.querySelectorAll('p')], quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (quick) { boot.remove(); return; }
   lines.forEach((p, i) => setTimeout(() => p.classList.add('on'), 250 + i * 320));
   setTimeout(() => { boot.style.opacity = 0; setTimeout(() => boot.remove(), 650); }, 250 + lines.length * 320 + 450); })();
-say(`Good evening. ${A.PRESETS.narrowbody.name} loaded: ${t1(R.W0)} take-off weight, cruise L/D ${R.LD.toFixed(1)}. Drag any slider, pick a class above, or tell me what to build.`);
-$('jstatus').textContent = 'Connecting VEDA…';
-$('voice').style.display = 'none';
+say(`Good evening. ${restored ? (D.name || 'Your last design') + ' restored from your project' : A.PRESETS.narrowbody.name + ' loaded'}: ${t1(R.W0)} take-off weight, cruise L/D ${R.LD.toFixed(1)}. Drag any slider, pick a class above, or tell me what to build.`);
+con().status('Connecting VEDA…');
 if (window.claude && window.claude.use) {
-  window.claude.use('sample').then(s => { if (s) { sample = s; $('jstatus').textContent = 'VEDA online. Ask anything about your design.'; } }).catch(() => { });
-  window.claude.use('tts').then(t => { if (t) { tts = t; $('voice').style.display = ''; } }).catch(() => { });
+  window.claude.use('sample').then(s => { if (s) { sample = s; con().status('VEDA online. Ask anything about your design.'); } }).catch(() => { });
+  window.claude.use('tts').then(t => { if (t) { tts = t; $('voice').hidden = false; } }).catch(() => { });
   window.claude.use('downloads').then(d => { if (d) downloads = d; }).catch(() => { });
 }
 setTimeout(connectCore, 600);

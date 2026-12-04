@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VEDA Forge — Design Labs</title>
+<title>VEDA Design — Forge labs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="../shared/veda-shell.css?v=1796400000">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE  same holographic hangar as the Aero Design Studio, now a forge: every machine VEDA can design
@@ -19,19 +20,15 @@ body{overflow:hidden}
 header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:9px 14px;border-bottom:1px solid var(--edge);background:linear-gradient(180deg,rgba(10,30,55,.92),rgba(6,13,24,.6));flex-wrap:wrap}
 h1{margin:0;font:900 21px Orbitron,sans-serif;letter-spacing:.05em;color:#fff;text-shadow:0 0 14px rgba(90,215,255,.6);white-space:nowrap}
 h1 span{color:var(--heat);text-shadow:0 0 14px rgba(255,179,71,.6)}
-.tabs{display:flex;gap:4px;background:rgba(90,215,255,.06);border:1px solid var(--edge);border-radius:12px;padding:3px}
-.tab{font:700 12px Orbitron,sans-serif;letter-spacing:.06em;color:var(--mute);background:none;border:0;border-radius:9px;padding:9px 12px;cursor:pointer;text-decoration:none;white-space:nowrap;min-height:38px;display:flex;align-items:center;gap:6px}
-.tab[aria-selected=true]{background:var(--holo);color:#03111f}
-.tab:hover:not([aria-selected=true]){color:#fff}
 .presets{display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:none}
 .presets::-webkit-scrollbar{display:none}
-.chip{flex:none;font:600 12.5px Inter,sans-serif;color:var(--ink);background:rgba(90,215,255,.08);border:1px solid var(--edge);border-radius:999px;padding:7px 12px;cursor:pointer;min-height:36px}
+.chip{flex:none;font:600 12.5px Inter,sans-serif;color:var(--ink);background:rgba(90,215,255,.08);border:1px solid var(--edge);border-radius:999px;padding:7px 12px;cursor:pointer;min-height:44px}
 .chip:hover,.chip[aria-pressed=true]{background:rgba(90,215,255,.22);border-color:var(--holo)}
-.btn{font:600 13px Inter,sans-serif;color:var(--ink);background:rgba(90,215,255,.1);border:1px solid var(--edge);border-radius:9px;padding:8px 12px;cursor:pointer;min-height:38px;white-space:nowrap}
+.btn{font:600 13px Inter,sans-serif;color:var(--ink);background:rgba(90,215,255,.1);border:1px solid var(--edge);border-radius:9px;padding:8px 12px;cursor:pointer;min-height:44px;white-space:nowrap}
 .btn:hover{border-color:var(--holo)}
 .btn.primary{background:var(--holo);color:#03111f;border-color:var(--holo)}
 .btn.heat{background:rgba(255,179,71,.14);border-color:rgba(255,179,71,.55);color:#ffe2b8}
-.btn:focus-visible,.chip:focus-visible,.tab:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--holo);outline-offset:2px}
+.btn:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--holo);outline-offset:2px}
 aside{overflow:auto;padding:12px;background:var(--glass);backdrop-filter:blur(6px)}
 #left{border-right:1px solid var(--edge)}
 #right{border-left:1px solid var(--edge)}
@@ -40,10 +37,10 @@ h2:first-child{margin-top:2px}
 .field{margin-bottom:10px}
 .field label{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--mute);margin-bottom:3px}
 .field label b{color:#fff;font:600 13px Inter,sans-serif;white-space:nowrap}
-input[type=range]{width:100%;accent-color:var(--holo);height:26px;margin:0}
-select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:7px 8px;font:500 13px Inter,sans-serif;min-height:36px}
+input[type=range]{width:100%;accent-color:var(--holo);height:32px;margin:0}
+select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:7px 8px;font:500 13px Inter,sans-serif;min-height:44px}
 .field label.tog{justify-content:flex-start;color:var(--ink)}
-.tog{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);cursor:pointer;min-height:32px}
+.tog{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);cursor:pointer;min-height:44px}
 .tog input{width:18px;height:18px;accent-color:var(--holo)}
 #view{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 60%,rgba(20,60,100,.35),transparent 65%)}
 #view::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.5));z-index:1}
@@ -83,8 +80,10 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
 #log .me::before{content:"YOU  ";font:700 10px Orbitron,sans-serif;color:var(--mute)}
 #log .jv::before{content:"VEDA  ";font:700 10px Orbitron,sans-serif;color:var(--holo)}
 #log details{margin:0 0 6px;color:var(--mute);font-size:12px}
+#log details summary{cursor:pointer;min-height:28px}
+.safety{font-size:11.5px;color:#ffd9a6;border:1px solid rgba(255,179,71,.4);background:rgba(255,179,71,.08);border-radius:8px;padding:8px 10px;margin-top:10px;line-height:1.4}
 .ask{display:flex;flex-direction:column;gap:6px;padding:10px;border-left:1px solid var(--edge)}
-.ask textarea{flex:1;resize:none;background:#0b1a2e;color:var(--ink);border:1px solid var(--edge);border-radius:10px;padding:9px;font:14px Inter,sans-serif}
+.ask textarea{flex:1;resize:none;background:#0b1a2e;color:var(--ink);border:1px solid var(--edge);border-radius:10px;padding:9px;font:16px Inter,sans-serif}
 .ask .row{display:flex;gap:6px}
 .ask .row .btn{flex:1}
 #jstatus{font-size:11.5px;color:var(--mute)}
@@ -99,9 +98,8 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
   #app{display:flex;flex-direction:column;height:auto;min-height:100%}
   header{position:sticky;top:0;z-index:6}
   h1{font-size:17px}
-  .tabs{order:3;width:100%;overflow-x:auto}
-  .tab{flex:1;justify-content:center;padding:9px 8px;font-size:11px}
   .presets{order:4;flex-basis:100%}
+  #proj{order:2;margin-left:auto}
   #view{height:min(62vh,460px);flex:none}
   #console{grid-template-columns:1fr;order:2}
   #log{max-height:180px}
@@ -120,21 +118,18 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
 <div id="app">
   <header>
     <h1>VEDA <span>FORGE</span></h1>
-    <nav class="tabs" role="tablist" aria-label="Design labs">
-      <a class="tab" href="../studio/index.html" title="Aircraft design studio">✈ Aircraft</a>
-      <button class="tab" role="tab" data-lab="battery">▮ Battery</button>
-      <button class="tab" role="tab" data-lab="engine">⚙ Engine</button>
-      <button class="tab" role="tab" data-lab="vehicle">◢ Vehicle</button>
-    </nav>
+    <nav id="tabs"></nav>
     <div class="presets" id="presets"></div>
+    <div id="proj"></div>
   </header>
   <aside id="left" aria-label="Design parameters"><div id="params"></div>
-    <p class="note">VEDA Forge gives early-concept engineering estimates from simplified physics. Use it to explore ideas, not to build hardware without detailed analysis and testing.</p>
+    <p class="note">Every number here is a <b>concept estimate</b> from simplified physics. Use it to explore ideas, not to build hardware without detailed analysis and testing.</p>
+    <p class="safety">⚠ Safety: high-voltage battery packs and engines can cause fire, burns and electrocution. Build and test real hardware only with proper protection and supervision.</p>
   </aside>
   <main id="view">
     <canvas id="cv" aria-label="Live hologram of the current design"></canvas>
     <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
-    <div class="hudTop"><div class="name" id="hName">—</div><div class="sub" id="hSub"></div><span class="verdict" id="hVerdict"></span></div>
+    <div class="hudTop"><div class="name" id="hName">—</div><div class="sub" id="hSub"></div><span class="verdict" id="hVerdict"></span><span class="veda-fidelity" id="hFid">concept estimate</span></div>
     <div class="hudBig"><b id="hBig">—</b><span id="hBigU"></span></div>
     <div class="viewbar">
       <button class="btn heat" id="btnStress">🔥 Stress test</button>
@@ -169,7 +164,16 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
     </div>
   </section>
 </div>
-<script src="forge-core.js"></script>
-<script src="forge.js"></script>
+<script src="forge-core.js?v=1796400000"></script>
+<script src="../shared/lab-api.js?v=1796400000"></script>
+<script src="../shared/project-store.js?v=1796400000"></script>
+<script src="../shared/relay-client.js?v=1796400000"></script>
+<script src="../shared/offline-parser.js?v=1796400000"></script>
+<script src="../shared/holo.js?v=1796400000"></script>
+<script src="../shared/veda-shell.js?v=1796400000"></script>
+<script src="../labs/battery.js?v=1796400000"></script>
+<script src="../labs/engine.js?v=1796400000"></script>
+<script src="../labs/vehicle.js?v=1796400000"></script>
+<script src="forge.js?v=1796400000"></script>
 </body>
 </html>
