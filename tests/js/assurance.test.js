@@ -93,3 +93,31 @@ test('first real build: a 13S 21700 e-bike pack with real parts, an assembly gui
   const hv = BP.assemblyGuide(buildCtx('battery', 'model3', {}));
   if (hv) assert.match(hv, /above 60 V DC, a shock hazard/);
 });
+
+test('sensors, warning and BIS: the first pack has no missing items; IP67 adds a vent and glands', () => {
+  const ctx = buildCtx('battery', 'first48', F.Agent.missionEnv(F.place('delhi'))), p = As.precheck(ctx);
+  assert.ok(!p.rows.some(x => x.status === 'missing' || x.status === 'fail'), p.rows.filter(x => x.status === 'missing').map(x => x.item).join('; '));
+  assert.strictEqual(ctx.pick.items.find(i => i.role === 'Temperature sensors').qty, 4);
+  assert.ok(ctx.pick.items.some(i => i.role === 'Thermal warning'));
+  assert.ok(p.rows.some(x => x.std === 'bis' && x.status === 'supplier'));
+  assert.ok(/^https:\/\/www\.bis\.gov\.in\//.test(As.STANDARDS.bis.url));
+  const Parts = require('../../web/parts/parts-core.js'), ix = Parts.index(require('../../web/parts/parts.json'));
+  const d = Object.assign({}, ctx.d, { seal: 'ip67' }), pk = Parts.pick('battery', d, F.evaluate('battery', d), ix);
+  assert.ok(pk.items.some(i => i.role === 'Pressure vent') && pk.items.some(i => i.role === 'Cable glands'));
+  assert.match(pk.items.find(i => i.role === 'Enclosure').name, /IP67/);
+  assert.ok(!ctx.pick.items.some(i => i.role === 'Pressure vent'), 'IP65 needs no vent');
+});
+
+test('traceability: every check, test and standard row has an ID, a method and evidence; build pack carries the version', () => {
+  const ctx = buildCtx('battery', 'scooter', {}), t = As.trace(ctx), Ver = require('../../web/shared/version.js');
+  assert.strictEqual(t.rows.length, ctx.checks.length + ctx.tests.length + ctx.tests.filter(x => ['desert', 'climb'].includes(x.id)).length + As.precheck(ctx).rows.length);
+  for (const x of t.rows) { assert.match(x.id, /^REQ-\d{3}$/); assert.ok(Object.values(As.METHOD).includes(x.method)); assert.ok(x.evidence, x.requirement); }
+  assert.ok(t.rows.some(x => /high-fidelity solver/.test(x.method)), 'solver-checked tests are marked');
+  assert.ok(new Set(t.rows.map(x => x.id)).size === t.rows.length);
+  const files = BP.files(ctx);
+  assert.ok(files.some(f => f.name.endsWith('traceability.csv')));
+  assert.strictEqual(JSON.parse(files.find(f => f.name.endsWith('design.json')).text).vedaVersion, Ver.VERSION);
+  assert.match(files[0].text, new RegExp('VEDA Design ' + Ver.VERSION.replace(/\./g, '\.')));
+  assert.match(files[0].text, /Uncertainty bands/);
+  assert.strictEqual(As.credibility(ctx).factors.find(f => f.factor === 'Results uncertainty').level, 2);
+});

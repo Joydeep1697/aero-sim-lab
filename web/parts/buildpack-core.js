@@ -9,6 +9,9 @@
   const r = (x, d = 1) => { const p = 10 ** d; return Math.round(x * p) / p; };
   const Verify = (root.VEDA && root.VEDA.Verify) || (typeof require !== 'undefined' ? require('../shared/verify-core.js') : null);
   const As = (root.VEDA && root.VEDA.Assurance) || (typeof require !== 'undefined' ? require('../shared/assurance-core.js') : null);
+  const Unc = (root.VEDA && root.VEDA.Uncertainty) || (typeof require !== 'undefined' ? require('../shared/uncertainty-core.js') : null);
+  const Ver = (root.VEDA && root.VEDA.Version) || (typeof require !== 'undefined' ? require('../shared/version.js') : null);
+  const VTAG = Ver ? `VEDA Design ${Ver.VERSION}` : 'VEDA Design';
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const slug = (s) => String(s || 'design').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'design';
   const money = (x) => '$' + Math.round(x).toLocaleString('en-US');
@@ -462,7 +465,7 @@ print("wrote", NAME + ".step")
   /* ---------------------------------------------------------------- design JSON (Phase 5 input) */
   function designJson(ctx) {
     return {
-      schema: 'veda-design/1', generator: 'VEDA Design', created: ctx.date, fidelity: 'concept estimate', title: ctx.title, lab: ctx.lab, goal: ctx.goal || null,
+      schema: 'veda-design/1', generator: VTAG, vedaVersion: Ver ? Ver.VERSION : null, created: ctx.date, fidelity: 'concept estimate', title: ctx.title, lab: ctx.lab, goal: ctx.goal || null,
       climate: ctx.env && ctx.env.hot ? { ambientC: ctx.env.hot } : null, design: ctx.d,
       results: Object.fromEntries((ctx.metrics || []).map(m => [m.key, m.value])),
       checks: ctx.checks || [], stressTests: ctx.tests || [],
@@ -535,7 +538,7 @@ ${svg ? `<h2>Wiring diagram</h2><div class="svg">${svg.replace(/^<svg[^>]*?width
 ${assuranceHtml(ctx)}
 <h2>Test plan</h2>
 <pre>${esc(plan)}</pre>
-<p class="small">VEDA Design · ${esc(ctx.title)} · ${esc(ctx.date)}</p>
+<p class="small">${esc(VTAG)} · ${esc(ctx.title)} · ${esc(ctx.date)}</p>
 </body></html>
 `;
   }
@@ -545,9 +548,16 @@ ${assuranceHtml(ctx)}
   function assuranceHtml(ctx) {
     if (!As || !ctx.tests || !ctx.tests.length) return '';
     const rows = (list, f) => list.map(f).join('');
+    const mc = ctx.mc, f1 = (x, dp) => (x == null || !isFinite(x) ? '—' : (+x).toFixed(dp));
+    const uncHtml = mc && mc.ok ? `<h2>Uncertainty bands</h2><p class="small">Monte Carlo, ${mc.n} runs${mc.calibrated ? ', narrowed by a measured calibration' : ''}. ${esc(mc.source)}</p>
+<table><thead><tr><th>Result</th><th class="num">Concept</th><th class="num">90% band</th></tr></thead><tbody>
+${rows(mc.metrics, m => `<tr><td>${esc(m.label)}</td><td class="num">${f1(m.nominal, m.dp)} ${esc(m.unit)}</td><td class="num">${f1(m.p5, m.dp)}–${f1(m.p95, m.dp)} ${esc(m.unit)}</td></tr>`)}
+${rows(mc.tests.filter(t => t.temp), t => `<tr><td>${esc(t.name)} (temperature)</td><td class="num">${f1(t.temp.nominal, 0)} °C</td><td class="num">${f1(t.temp.p5, 0)}–${f1(t.temp.p95, 0)} °C</td></tr>`)}
+</tbody></table>
+<p class="small">Stress tests that could go either way: ${esc(mc.tests.filter(t => t.pOk >= 0.05 && t.pOk < 0.95).map(t => `${t.name} (passes in ${Math.round(t.pOk * 100)}% of runs)`).join('; ') || 'none')}.</p>` : '';
     const p = As.precheck(ctx), f = As.dfmea(ctx), c = As.credibility(ctx);
     const badge = (st) => `<span class="st ${PRE[st] || ''}">${esc(As.STATUS[st])}</span>`;
-    return `<h2>Standards pre-check</h2><p class="small">${esc(p.disclaimer)}</p>
+    return `${uncHtml}<h2>Standards pre-check</h2><p class="small">${esc(p.disclaimer)}</p>
 <table><thead><tr><th>Standard</th><th>Requirement</th><th>VEDA screen</th><th>How it was judged</th></tr></thead><tbody>
 ${rows(p.rows, x => `<tr><td><b>${esc(As.STANDARDS[x.std].name)}</b></td><td>${esc(x.item)}</td><td>${badge(x.status)}</td><td class="small">${esc(x.how)}</td></tr>`)}</tbody></table>
 <p class="small">Sources: ${p.standards.map(s => `${esc(s.name)}: ${esc(s.src)} (${esc(s.url)})`).join('; ')}.</p>
@@ -562,6 +572,7 @@ ${rows(c.factors, x => `<tr><td><b>${esc(x.factor)}</b></td><td>${x.level} · ${
   /* ---------------------------------------------------------------- everything as files */
   function files(ctx) {
     const base = slug(ctx.title), out = [];
+    if (Unc && ctx.Forge && !ctx.mc && ctx.tests && ctx.tests.length) ctx.mc = Unc.monteCarlo(ctx.Forge, ctx.lab, ctx.d, ctx.env || {}, { n: 300 });
     const svg = wiringSvg(ctx), plan = testPlan(ctx), cad = cadScript(ctx);
     out.push({ name: `${base}-spec-sheet.html`, mime: 'text/html', text: specSheet(ctx, { svg, plan }), label: 'Spec sheet (open, then print to PDF)' });
     if (ctx.pick && ctx.pick.items.length) out.push({ name: `${base}-bom.csv`, mime: 'text/csv', text: bomCsv(ctx), label: 'Bill of materials (CSV)' });
@@ -573,6 +584,7 @@ ${rows(c.factors, x => `<tr><td><b>${esc(x.factor)}</b></td><td>${x.level} · ${
     if (As && ctx.tests && ctx.tests.length) {
       out.push({ name: `${base}-standards-precheck.csv`, mime: 'text/csv', text: '﻿' + As.precheckCsv(ctx), label: 'Standards pre-check (CSV)' });
       out.push({ name: `${base}-dfmea.csv`, mime: 'text/csv', text: '﻿' + As.dfmeaCsv(ctx), label: 'Design FMEA (CSV)' });
+      out.push({ name: `${base}-traceability.csv`, mime: 'text/csv', text: '\ufeff' + As.traceCsv(ctx), label: 'Requirements traceability (CSV)' });
       out.push({ name: `${base}-credibility.txt`, mime: 'text/plain', text: As.credibilityText(ctx), label: 'Model credibility report' });
     }
     out.push({ name: `${base}-design.json`, mime: 'application/json', text: JSON.stringify(designJson(ctx), null, 2), label: 'Design data (JSON, for verification)' });

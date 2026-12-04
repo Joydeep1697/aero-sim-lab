@@ -1,0 +1,43 @@
+﻿# VEDA 0.9.0 requirements traceability: First build: 48 V e-bike. Each requirement, where it comes from, how it is verified and where the evidence is. "open" means the check has not been done yet.
+ID,Requirement,Source,Verification method,Status,Evidence
+REQ-001,Voltage class,Design check,Analysis (VEDA concept model),pass,"47 V nominal: low-voltage pack, touch-safe."
+REQ-002,Power for the vehicle,Design check,Analysis (VEDA concept model),pass,3 kW peak vs about 1 kW a e-bike needs.
+REQ-003,Range,Design check,Analysis (VEDA concept model),pass,About 52 km on a e-bike at 15 Wh/km.
+REQ-004,Fast-charge heat,Design check,Analysis (VEDA concept model),pass,Cells reach about 25 °C charging 10→80% in 241 min at 25 °C.
+REQ-005,Cell count,Design check,Analysis (VEDA concept model),pass,52 cells (13s4p). Manageable assembly.
+REQ-006,Charge rate vs chemistry,Design check,Analysis (VEDA concept model),pass,0.2C requested; NMC 811 handles about 2.5C.
+REQ-007,"Hot fast charge: 45 °C air (or the mission heat), fastest allowed charge 10→80%",Stress test,Analysis (VEDA concept model),pass,Peak cell temperature 48 °C in 48 °C air
+REQ-008,Hot fast charge: measured temperature within 15% of the prediction,Model validation,"Test (bench, see test plan)",open,test-plan.txt; import the CSV in Measured data (sim-to-real)
+REQ-009,"Cold start: −20 °C (or the mission cold if colder), full power demand",Stress test,Analysis (VEDA concept model),pass,"75% capacity, 1 kW peak"
+REQ-010,Hill climb: Peak power for 2 minutes at 35 °C (or the mission heat),Stress test,Analysis (VEDA concept model),pass,Cells reach 53 °C after 2 min
+REQ-011,Hill climb: measured temperature within 15% of the prediction,Model validation,"Test (bench, see test plan)",open,test-plan.txt; import the CSV in Measured data (sim-to-real)
+REQ-012,Sandstorm: Dust-clogged air filters and continuous power for 30 minutes in the mission heat,Stress test,Analysis (VEDA concept model),pass,Cells reach 53 °C with clogged filters
+REQ-013,Flooded street: Monsoon rain and a flooded underpass: the pack goes under water (IEC 60529 water digit),Stress test,Analysis (VEDA concept model),warning,"IP65: handles jets and heavy rain, not immersion"
+REQ-014,Crash pulse 30 g: Pack mounts and enclosure under a 30 g deceleration,Stress test,Analysis (VEDA concept model),pass,Safety factor 1.83
+REQ-015,Single-cell thermal runaway: One cell fails; does the fire spread?,Stress test,Analysis (VEDA concept model),pass,Contained; neighbours reach 64 °C
+REQ-016,T1 Altitude: 11.6 kPa for at least 6 h,UN 38.3,Test (accredited lab),open,Tests the pack seals and vents; VEDA does not model them.
+REQ-017,T2 Thermal cycling: −40 °C to +72 °C,UN 38.3,Test (accredited lab),open,"VEDA checks operating heat, not storage cycling."
+REQ-018,T3 Vibration and T4 Shock,UN 38.3,Test (accredited lab),open,"Cell holders and welds decide it. Indicator: VEDA's 30 g crash test, safety factor 1.83."
+REQ-019,T5 External short circuit at about 55 °C,UN 38.3,Analysis (VEDA concept model),likely to pass (concept),"Main fuse (DC fuse 30 A, 125 V DC) and BMS over-current cut-off in the parts list."
+REQ-020,T6 Impact/crush and T8 Forced discharge (cell tests),UN 38.3,Inspection (supplier documents),open,These are cell tests: ask the cell maker for its UN 38.3 test summary.
+REQ-021,T7 Overcharge: twice the charge current for 24 h,UN 38.3,Analysis (VEDA concept model),likely to pass (concept),BMS over-voltage cut-off (Smart BMS 13S 30A); confirm it trips in the bench test.
+REQ-022,Test summary document for shipping,UN 38.3,Test (accredited lab),open,Shippers must hand over a UN 38.3 test summary; it comes from the lab report.
+REQ-023,"Thermal propagation (clause 6.11, Annex 8J): no external fire or explosion after one cell runs away",AIS-156 Amendment 3,Analysis (VEDA concept model),likely to pass (concept),VEDA single-cell thermal runaway test: Contained; neighbours reach 64 °C.
+REQ-024,Pack-level fuse,AIS-156 Amendment 3,Analysis (VEDA concept model),likely to pass (concept),"DC fuse 30 A, 125 V DC."
+REQ-025,Temperature sensors inside the pack (practitioner reading: at least four; check the official text),AIS-156 Amendment 3,Analysis (VEDA concept model),likely to pass (concept),"4 sensors in the parts list (centre, both ends and near the fuse; the hottest place comes from the heat tests)."
+REQ-026,Audio-visual warning of a thermal event (practitioner reading),AIS-156 Amendment 3,Analysis (VEDA concept model),likely to pass (concept),"Thermal-event warning (buzzer and lamp) in the parts list, on the BMS alarm output. Confirm it triggers in the bench test."
+REQ-027,Overcharge and short circuit,UL 2271 / EN 50604-1,Analysis (VEDA concept model),likely to pass (concept),BMS cut-offs and main fuse present.
+REQ-028,Crush and drop,UL 2271 / EN 50604-1,Analysis (VEDA concept model),likely to pass (concept),Indicator only: Safety factor 1.83. Drop is a lab test.
+REQ-029,Immersion / water,UL 2271 / EN 50604-1,Analysis (VEDA concept model),at risk,Enclosure IP65 (IEC 60529).
+REQ-030,Fire propagation between cells,UL 2271 / EN 50604-1,Analysis (VEDA concept model),likely to pass (concept),Contained; neighbours reach 64 °C.
+REQ-031,Cells registered with BIS under IS 16046 Part 2 (R-number on the cell or its paperwork),IS 16046 (BIS),Inspection (supplier documents),open,Registration is granted to the cell maker: ask the seller for the R-number and check it on the BIS site.
+REQ-032,Whether this pack needs its own BIS registration,IS 16046 (BIS),Test (accredited lab),open,IS 16046 covers portable lithium batteries; whether a light-EV pack falls under it or only under AIS-156 depends on the current BIS order: check with BIS or a test lab before selling.
+REQ-033,Dust: first digit 6,IEC 60529,Analysis (VEDA concept model),likely to pass (concept),Dust-tight.
+REQ-034,Water: second digit 5,IEC 60529,Analysis (VEDA concept model),at risk,"IP65: handles jets and heavy rain, not immersion."
+REQ-035,Method 501 High temperature,MIL-STD-810H,Analysis (VEDA concept model),likely to pass (concept),VEDA hot fast charge test: Peak cell temperature 48 °C in 48 °C air.
+REQ-036,Method 502 Low temperature,MIL-STD-810H,Analysis (VEDA concept model),likely to pass (concept),"VEDA cold start test: 75% capacity, 1 kW peak."
+REQ-037,Method 500 Low pressure (altitude),MIL-STD-810H,Test (accredited lab),open,Not modelled by VEDA.
+REQ-038,Method 510 Sand and dust,MIL-STD-810H,Analysis (VEDA concept model),likely to pass (concept),VEDA sandstorm test: Cells reach 53 °C with clogged filters.
+REQ-039,Method 506 Rain,MIL-STD-810H,Analysis (VEDA concept model),at risk,"VEDA flooded street test: IP65: handles jets and heavy rain, not immersion."
+REQ-040,Method 514 Vibration,MIL-STD-810H,Test (accredited lab),open,Not modelled by VEDA.
+REQ-041,Method 516 Shock,MIL-STD-810H,Analysis (VEDA concept model),likely to pass (concept),VEDA crash pulse 30 g test: Safety factor 1.83.

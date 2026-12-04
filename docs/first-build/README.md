@@ -19,7 +19,7 @@ Open the Battery Lab and pick the preset **First build: 48 V e-bike**. Or ask VE
 | Range | about 52 km at 15 Wh/km (an e-bike with little pedalling) |
 | Power | 1 kW motor; the 30 A BMS limits the pack to about 1.4 kW |
 | Enclosure | IP65 (dust-tight, jets of water; not for flooded streets) |
-| Parts | about $346 (₹30,400) in Hardware mode |
+| Parts | about $351 (₹30,900) in Hardware mode, including 4 temperature sensors and a thermal warning (buzzer and lamp) |
 
 Stress tests in the Delhi climate (48 °C, dust storms, monsoon): heat, cold, hill climb, sandstorm, crash and single-cell runaway pass; **flooded street is a warning** (IP65 is not waterproof). That warning stays until you change the seal or keep the bike out of deep water.
 
@@ -40,7 +40,8 @@ Turn on **Hardware** (top bar). Every generic part becomes a real one with a pri
 | wiring.svg | Groups, BMS balance leads, fuse, connector |
 | assembly-guide.txt | Step by step, from buying cells to the first charge |
 | test-plan.txt | The bench tests and VEDA's predictions to compare |
-| standards-precheck.csv | UN 38.3, AIS-156, UL 2271 / EN 50604-1, IEC 60529, MIL-STD-810H: what is likely, at risk, missing |
+| standards-precheck.csv | UN 38.3, AIS-156, IS 16046 (BIS), UL 2271 / EN 50604-1, IEC 60529, MIL-STD-810H: what is likely, at risk, missing |
+| traceability.csv | Every requirement, how it is verified and where the evidence is |
 | dfmea.csv | Design FMEA (AIAG & VDA columns) |
 | credibility.txt | How far to trust the model (NASA-STD-7009A factors) |
 | cad.py | CadQuery script: run it to get a STEP file of the pack and box |
@@ -79,10 +80,11 @@ Follow `assembly-guide.txt` from the build pack (a copy for Delhi is in [build-p
 
 VEDA's **Standards pre-check** is a screen, not a certificate. It marks each clause as likely, at risk, will fail, missing, or "needs a lab test". Only an accredited lab certifies.
 
-For this pack it says: fuse, BMS and propagation look fine; a thermal-event warning (buzzer and lamp) is **missing**; immersion is **at risk** at IP65; vibration, altitude and thermal cycling **need a lab**.
+For this pack it says: fuse, BMS, temperature sensors, thermal warning and propagation look fine; immersion is **at risk** at IP65; vibration, altitude, thermal cycling and the BIS question **need a lab**; the cells' UN 38.3 summary and BIS number come **from the cell maker**.
 
 ## 7. After the first pack
 
 - Import the measured CSV and recalibrate.
-- Fix what the pre-check flagged: add the buzzer, choose IP67 if it must survive floods.
+- Fix what the pre-check flagged: choose IP67 (about $16 more: gasket, vent, glands) if it must survive floods.
+- See [industry-readiness.md](../industry-readiness.md) for the full path and the lab and reviewer templates.
 - Then scale up: a 60–72 V scooter pack, liquid cooling, LFP for delivery fleets.

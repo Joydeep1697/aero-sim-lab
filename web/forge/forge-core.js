@@ -91,8 +91,10 @@
   const sealOf = (d) => SEAL[d.seal] ? d.seal : d.cooling === 'air' ? 'ip54' : 'ip67';
   function batteryCalc(d) {
     const c = CHEM[d.chem], f = FORMAT[d.format], k = COOL[d.cooling], e = ENCL[d.enclosure], t = TARGET[d.target];
-    const cellKg = f.g / 1000, cellWh = cellKg * c.whkg, cellAh = cellWh / c.v;
-    const cellR = c.rs * f.rf / cellAh / 1000;          // ohm
+    // d.unc (optional): multipliers drawn by the Monte Carlo uncertainty run (web/shared/uncertainty-core.js); 1 = the plain model
+    const u = d.unc || {}, uf = (k) => (u[k] > 0 ? u[k] : 1);
+    const cellKg = f.g / 1000, cellWh = cellKg * c.whkg * uf('cap'), cellAh = cellWh / c.v;
+    const cellR = c.rs * f.rf / cellAh / 1000 * uf('res');   // ohm
     const n = d.s * d.p, cellsKg = n * cellKg;
     const fracAdj = k.frac + (d.ctp ? 0.08 : 0) - (d.barrier ? 0.02 : 0);
     const packKg = cellsKg / fracAdj, enclKg = cellsKg * e.m;
@@ -104,17 +106,17 @@
     // Phase 6: correction factors fitted to a real test (d.cal). They only apply to the same cell chemistry, format and
     // cooling they were measured with; change any of those and the plain concept model is back.
     const cal = calibrationFor(d), kHeat = cal ? cal.kHeat : 1, kCool = cal ? cal.kCool : 1;
-    const hEff = k.h * kCool;
+    const hEff = k.h * kCool * uf('cool');
     const tau = cellKg * CELL_CP / (hEff * area);        // s, cell thermal time constant
     // hMul (optional) scales the cooling, e.g. a sandstorm that clogs the air filters
     const heatAt = (amps, secs, amb, hMul = 1) => { const h = hEff * hMul, tu = tau / hMul, q = amps / d.p * (amps / d.p) * cellR * kHeat; const dss = q / (h * area); return { t: amb + dss * (1 - Math.exp(-secs / tu)), q, dss }; };
     const usable = kwh * A.usable;
-    const range = usable * 1000 / t.whkm;
+    const range = usable * 1000 / (t.whkm * uf('use'));
     const chargeC = Math.min(c.cC, d.chargeC);
     const chargeMin = A.chargeWindow / chargeC * 60 * A.chargeTaper;
     const ch = heatAt(chargeC * ah, chargeMin * 60, 25);
     const cycles = c.cycles * (d.chargeC > c.cC ? 0.6 : d.chargeC > 0.7 * c.cC ? 0.85 : 1) * (d.cooling === 'air' ? A.airCycleLife : 1);
-    const seal = sealOf(d), cost = kwh * (c.cost + k.cost + (d.barrier ? 6 : 0)) + A.packFixedUsd + n * A.perCellUsd + A.sealUsd[seal];
+    const seal = sealOf(d), cost = (kwh * (c.cost + k.cost + (d.barrier ? 6 : 0)) + A.packFixedUsd + n * A.perCellUsd + A.sealUsd[seal]) * uf('cost');
     const res = {
       vnom, vmax, ah, kwh, packKg, volL, whkg: kwh * 1000 / packKg, whl: kwh * 1000 / volL, peakKw, contKw: peakKw * A.contFrac[d.cooling],
       range, chargeMin, chargeTemp: ch.t, cycles, concept: c.note ? 1 : 0, lifeKm: cycles * range * 0.9, cost, cells: n, cellWh, cellAh, cellR, packR, tau, enclKg, cellKg, area, hEff, kHeat, cal, seal, ip: SEAL[seal], chem: c, fmt: f, cool: k, encl: e, tgt: t, heatAt,
@@ -291,7 +293,7 @@
 
   function vehicleCalc(d) {
     const b = BODY[d.body], m = MAT[d.mat];
-    const a = d.rail, t = d.wall;
+    const a = d.rail, t = d.wall, uUse = d.unc && d.unc.use > 0 ? d.unc.use : 1;   // Monte Carlo energy-use multiplier
     const railArea = (a * a - (a - 2 * t) ** 2) * 1e-6;     // m²
     const frameLen = d.wb * 1.5 * 2 * b.railMult * (b.bike ? 1.2 : 1);
     const frameKg = railArea * frameLen * m.rho * 1.15;
@@ -306,8 +308,8 @@
     const accKJ = testMass * 0.04 * 3.6 * (ev ? 0.4 : 1);
     const wheelKJ = roll + drag + accKJ;   // kJ/km (N·km)
     let whkm, range, lper100 = null;
-    if (ev) { whkm = wheelKJ / 3.6 / 0.88 + (b.bike ? 2 : 10); range = d.kwh * 0.9 * 1000 / whkm; }
-    else { const mj = wheelKJ / (b.bike ? 0.19 : 0.24) / 1000; lper100 = mj * 100 / 32; whkm = mj / 3.6 * 1000; range = d.tank / lper100 * 100; }
+    if (ev) { whkm = (wheelKJ / 3.6 / 0.88 + (b.bike ? 2 : 10)) * uUse; range = d.kwh * 0.9 * 1000 / whkm; }
+    else { const mj = wheelKJ / (b.bike ? 0.19 : 0.24) / 1000 * uUse; lper100 = mj * 100 / 32; whkm = mj / 3.6 * 1000; range = d.tank / lper100 * 100; }
     // acceleration
     const mu = b.mu || 1.0;
     const tractionN = b.bike ? testMass * G * Math.min(mu, (d.wb * 0.5) / b.cgh) : mu * testMass * G * DRIVE_FRAC[d.drive || b.drive];

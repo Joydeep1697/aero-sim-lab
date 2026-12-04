@@ -7,6 +7,9 @@
    Pure functions; runs in node and the browser. */
 (function (root) {
   'use strict';
+  const req = (p) => (typeof require !== 'undefined' ? require(p) : null);
+  const Unc = (root.VEDA && root.VEDA.Uncertainty) || req('./uncertainty-core.js');
+  const Ver = (root.VEDA && root.VEDA.Version) || req('./version.js');
   const r = (x, d = 0) => (x == null || !isFinite(x) ? '—' : (+x).toFixed(d));
 
   const STATUS = {
@@ -31,6 +34,8 @@
     iec60034: { name: 'IEC 60034-1 / IEC 60085', title: 'Rotating electrical machines: rating and insulation thermal class (F 155 °C, H 180 °C)', why: 'Motor ratings and winding temperature limits.', src: 'IEC 60034-1, IEC 60085 thermal classes', url: 'https://en.wikipedia.org/wiki/Insulation_class' },
     drone: { name: 'Drone rules and ASTM F3322', title: 'Aviation rules (India Drone Rules 2021, UAE GCAA, EASA, SORA risk assessment) and parachutes for small drones (ASTM F3322)', why: 'Registration, type certification and flight over people.',
       src: 'National aviation authority rules; ASTM F3322 parachute standard', url: 'https://www.astm.org/f3322-22.html' },
+    bis: { name: 'IS 16046 (BIS)', title: 'India: safety of portable sealed lithium cells and batteries (IS 16046 Part 2, like IEC 62133-2) and compulsory BIS registration', why: 'Lithium cells and portable batteries sold in India need a BIS registration number (R-number) under the Compulsory Registration Scheme.',
+      src: 'BIS Compulsory Registration Scheme (Scheme II) product list; consultancy summaries for the scope (secondary)', url: 'https://www.bis.gov.in/product-certification/products-under-compulsory-certification/scheme-ii-registration-scheme' },
     nasa7009: { name: 'NASA-STD-7009A', title: 'Standard for models and simulations: credibility assessment scale (8 factors)', why: 'How to say how far a simulation result can be trusted.',
       src: 'NASA-STD-7009A (2016) and NASA-HDBK-7009', url: 'https://ntrs.nasa.gov/api/citations/20160011121/downloads/20160011121.pdf' },
   };
@@ -64,12 +69,17 @@
       const [s, h] = fromTest('runaway', 'single-cell thermal runaway');
       add('ais156', 'Thermal propagation (clause 6.11, Annex 8J): no external fire or explosion after one cell runs away', ctx.lab === 'battery' ? s : 'lab', ctx.lab === 'battery' ? h : 'Check the pack in the Battery Lab.');
       add('ais156', 'Pack-level fuse', fuse ? 'likely' : 'missing', fuse ? `${fuse.pn}.` : 'Add a pack fuse.');
-      add('ais156', 'Temperature sensors inside the pack (practitioner reading: at least four; check the official text)', 'lab', 'VEDA does not count sensors yet: place at least four NTCs, including the hottest cell found by the heat test.');
-      add('ais156', 'Audio-visual warning of a thermal event (practitioner reading)', 'missing', 'Not in VEDA\'s parts list yet: drive a buzzer and lamp from the BMS over-temperature alarm.');
+      const ntc = role(/temperature sensors/i), warn = role(/thermal warning/i);
+      add('ais156', 'Temperature sensors inside the pack (practitioner reading: at least four; check the official text)', ntc && ntc.qty >= 4 ? 'likely' : 'missing', ntc && ntc.qty >= 4 ? `${ntc.qty} sensors in the parts list (${ntc.spec}).` : 'Add at least four NTC sensors, including the hottest cell found by the heat test.');
+      add('ais156', 'Audio-visual warning of a thermal event (practitioner reading)', warn ? 'likely' : 'missing', warn ? `${warn.name} in the parts list, on the BMS alarm output. Confirm it triggers in the bench test.` : 'Add a buzzer and lamp driven by the BMS over-temperature alarm.');
       add('lev', 'Overcharge and short circuit', fuse && bms ? 'likely' : 'missing', fuse && bms ? 'BMS cut-offs and main fuse present.' : 'Needs a BMS and a fuse.');
       add('lev', 'Crush and drop', ctx.lab === 'battery' ? (st('crash') || 'lab') : 'lab', ctx.lab === 'battery' && T('crash') ? `Indicator only: ${T('crash').headline}. Drop is a lab test.` : 'Lab test.');
       add('lev', 'Immersion / water', ip ? (ip.water >= 7 ? 'likely' : ip.water >= 5 ? 'risk' : 'fail') : 'lab', ip ? `Enclosure ${ip.name} (IEC 60529).` : 'Set the enclosure seal in the Battery Lab.');
       add('lev', 'Fire propagation between cells', ctx.lab === 'battery' ? (st('runaway') || 'lab') : 'lab', ctx.lab === 'battery' && T('runaway') ? T('runaway').headline + '.' : 'Lab test.');
+    }
+    if (ctx.lab === 'battery') {
+      add('bis', 'Cells registered with BIS under IS 16046 Part 2 (R-number on the cell or its paperwork)', 'supplier', 'Registration is granted to the cell maker: ask the seller for the R-number and check it on the BIS site.');
+      add('bis', 'Whether this pack needs its own BIS registration', 'lab', isLev(ctx) ? 'IS 16046 covers portable lithium batteries; whether a light-EV pack falls under it or only under AIS-156 depends on the current BIS order: check with BIS or a test lab before selling.' : 'Traction packs for cars and buses follow AIS-156 / UN R100 type approval; confirm with BIS whether the registration scheme also applies.');
     }
     if (isRoad(ctx)) {
       const [s, h] = ctx.lab === 'battery' ? fromTest('runaway', 'single-cell thermal runaway') : ['lab', 'Check the pack in the Battery Lab.'];
@@ -156,13 +166,46 @@
       ['Verification', 2, 'Model code is pure functions with automated tests in node; reference designs are held within ±15% (e.g. a long-range EV pack ≈ 80 kWh / 468 kg).'],
       ['Validation', measured ? 3 : ver.length ? 2 : 1, measured ? 'Calibrated against a measured test of this cell, format and cooling.' : ver.length ? `${ver.length} result${ver.length > 1 ? 's' : ''} of this exact design checked by high-fidelity solvers (${[...new Set(ver.map(c => ({ pybamm: 'PyBaMM', calculix: 'CalculiX', openfoam: 'OpenFOAM' })[c.solver] || c.solver || 'solver'))].join(', ')}); no physical test yet.` : 'Only the reference designs; this design has no solver check or measurement yet.'],
       ['Input pedigree', confs.includes('estimate') ? 1 : confs.every(c => c === 'datasheet') && confs.length ? 3 : 2, `Model tables: ${confs.filter(c => c === 'datasheet').length} datasheet, ${confs.filter(c => c === 'typical').length} typical, ${confs.filter(c => c === 'estimate').length} estimate. Real parts in hardware mode carry their own datasheet source.`],
-      ['Results uncertainty', 1, 'Concept models are taken as ±15%; the agent flags targets that a 15% error would break. No formal uncertainty propagation yet.'],
+      uncertaintyFactor(ctx),
       ['Results robustness', robust ? 2 : 1, robust || 'Sensitivity to the main assumptions is not reported for this lab yet.'],
       ['Use history', 0, 'New tool: no field history yet. The first prototype pack starts it.'],
       ['M&S management', 2, 'Version-controlled on GitHub; every change runs the test suite; results carry cache stamps and the design key they belong to.'],
       ['People qualification and review', 1, 'Built by one aeronautical engineer; no independent review yet.'],
     ].map(([factor, level, evidence]) => ({ factor, level, levelName: LEVEL[level], evidence }));
     return { factors: f, note: 'VEDA\'s self-assessment on the eight factors of the NASA-STD-7009A credibility assessment scale (levels 0–4). It is not an official NASA assessment.', source: STANDARDS.nasa7009 };
+  }
+
+  /* the uncertainty factor: a Monte Carlo band where the lab has one (uncertainty-core.js), else the old ±15% rule */
+  function uncertaintyFactor(ctx) {
+    const mc = ctx.mc || (Unc && ctx.Forge ? Unc.monteCarlo(ctx.Forge, ctx.lab, ctx.d, ctx.env || {}, { n: 200 }) : null);
+    if (!mc || !mc.ok) return ['Results uncertainty', 1, 'Concept models are taken as ±15%; the agent flags targets that a 15% error would break. No uncertainty propagation for this lab yet.'];
+    const m = mc.metrics[0], unsure = mc.tests.filter(t => t.pOk >= 0.05 && t.pOk < 0.95);
+    return ['Results uncertainty', 2, `Monte Carlo over ${mc.n} runs of ${mc.inputs.map(i => i.label).join(', ')}${mc.calibrated ? ' (narrowed by a measured calibration)' : ''}: ${m.label.toLowerCase()} ${r(m.nominal, m.dp)} ${m.unit}, 90% band ${r(m.p5, m.dp)}–${r(m.p95, m.dp)}. ${unsure.length ? `Could go either way: ${unsure.map(t => t.name.toLowerCase()).join(', ')}.` : 'Each stress-test result holds in at least 95% of runs or fails in nearly all.'} The input spreads are engineering estimates.`];
+  }
+
+  /* ---------------------------------------------------------------- requirements traceability */
+  const METHOD = { analysis: 'Analysis (VEDA concept model)', solver: 'Analysis, checked by a high-fidelity solver', bench: 'Test (bench, see test plan)', lab: 'Test (accredited lab)', supplier: 'Inspection (supplier documents)' };
+  function trace(ctx) {
+    const rows = [], ver = ctx.verified && ctx.verified.cases ? ctx.verified.cases.filter(c => c.verified) : [];
+    const add = (requirement, source, method, status, evidence) => rows.push({ id: 'REQ-' + String(rows.length + 1).padStart(3, '0'), requirement, source, method: METHOD[method], status, evidence });
+    const word = { ok: 'pass', warn: 'warning', fail: 'FAIL' };
+    if (ctx.goal) add(ctx.goal, 'Mission goal', 'analysis', 'see below', 'Agent report and the checks below');
+    for (const c of ctx.checks || []) add(c.name, 'Design check', 'analysis', word[c.status] || c.status, c.detail);
+    for (const t of ctx.tests || []) {
+      const vc = VERIFY_CASE[t.id] && ver.find(c => c.id === VERIFY_CASE[t.id]);
+      add(`${t.name}: ${t.desc}`, 'Stress test', vc ? 'solver' : 'analysis', word[t.status] || t.status, vc ? `${t.headline}; ${vc.title} verified (web/verified/${ctx.verified.key}.json)` : t.headline);
+      if (ctx.lab === 'battery' && ['desert', 'climb'].includes(t.id)) add(`${t.name}: measured temperature within 15% of the prediction`, 'Model validation', 'bench', 'open', 'test-plan.txt; import the CSV in Measured data (sim-to-real)');
+    }
+    for (const x of precheck(ctx).rows) {
+      const m = x.status === 'supplier' ? 'supplier' : x.status === 'lab' ? 'lab' : 'analysis';
+      add(x.item, STANDARDS[x.std].name, m, x.status === 'lab' || x.status === 'supplier' ? 'open' : STATUS[x.status].toLowerCase(), x.how);
+    }
+    return { rows, version: Ver ? Ver.VERSION : null, note: 'Each requirement, where it comes from, how it is verified and where the evidence is. "open" means the check has not been done yet.' };
+  }
+  function traceCsv(ctx) {
+    const t = trace(ctx);
+    return `# VEDA ${t.version || ''} requirements traceability: ${ctx.title || ctx.lab}. ${t.note}\nID,Requirement,Source,Verification method,Status,Evidence\n` +
+      t.rows.map(x => [x.id, x.requirement, x.source, x.method, x.status, x.evidence].map(csvCell).join(',')).join('\n') + '\n';
   }
 
   function credibilityText(ctx) {
@@ -180,7 +223,7 @@ What raises it: run the solver checks (verify workflow), then measure the first 
 `;
   }
 
-  const Assurance = { STANDARDS, STATUS, DISCLAIMER, precheck, precheckCsv, dfmea, dfmeaCsv, credibility, credibilityText, LEVEL };
+  const Assurance = { STANDARDS, STATUS, DISCLAIMER, precheck, precheckCsv, dfmea, dfmeaCsv, credibility, credibilityText, trace, traceCsv, METHOD, LEVEL };
   if (typeof module !== 'undefined' && module.exports) module.exports = Assurance;
   root.VEDA = root.VEDA || {}; root.VEDA.Assurance = Assurance;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -98,7 +98,7 @@
   }
 
   /* All parts of a pack around a chosen cell option. kind: 'vehicle' (BMS, fuse, contactors...) or 'drone' (balance-charged, no BMS) */
-  function packParts(ix, o, kind = 'vehicle') {
+  function packParts(ix, o, kind = 'vehicle', ip = null) {
     const items = [], checks = [], c = o.c, hv = o.vfull > 60, hvBig = o.vfull > 120;
     const cyl = CYL[c.format] != null;
     items.push(item('Cells', c, o.n, c.usd, { spec: `${o.s}S${o.p}P · ${r(o.vnom, 1)} V · ${r(o.ah, 1)} Ah · ${r(o.kwh, 2)} kWh` }));
@@ -138,7 +138,17 @@
       checks.push(ch ? { name: 'Charger', status: 'ok', detail: `Charge to exactly ${r(o.vfull, 1)} V (${r(c.vmax, 2)} V per cell) at ${ch.a} A.` }
         : { name: 'Charger', status: 'warn', detail: `${r(o.vfull, 0)} V needs an on-board or DC fast charger; none is in the library yet.` });
       const vol = o.n * (cyl ? Math.PI / 4 * c.dia ** 2 * c.len : c.box[0] * c.box[1] * c.box[2]) / 1e6 / 0.55;   // litres, cells fill about 55% of a box
-      items.push(item('Enclosure', null, 1, 25 + 1.6 * vol, { name: `Aluminium enclosure, about ${r(vol, 1)} L`, source: 'VEDA estimate: bent and riveted aluminium sheet, IP65 seals, about 55% cell fill' }));
+      const seal = ip ? ip.name : 'IP65';
+      items.push(item('Enclosure', null, 1, 25 + 1.6 * vol + (ip && ip.water >= 7 ? 12 : 0), { name: `Aluminium enclosure, about ${r(vol, 1)} L, ${seal}`, source: `VEDA estimate: bent and riveted aluminium sheet, ${seal} gaskets${ip && ip.water >= 7 ? ' (continuous gasket, screwed lid)' : ''}, about 55% cell fill` }));
+      if (ip && ip.water >= 7) {   // a sealed box needs to breathe without letting water in, and sealed cable exits
+        const v = (ix.by.vent || [])[0], g = (ix.by.gland || [])[0];
+        if (v) items.push(item('Pressure vent', v, 1, v.usd, { spec: `keeps the ${seal} seal while the air inside heats and cools` }));
+        if (g) items.push(item('Cable glands', g, 2, g.usd, { spec: 'main leads and charge port' }));
+      }
+      // AIS-156 practice (as practitioners read it): several temperature sensors and a warning a rider sees and hears
+      const ntc = (ix.by.sensor || [])[0], al = (ix.by.alarm || [])[0];
+      if (ntc) items.push(item('Temperature sensors', ntc, 4, ntc.usd, { spec: 'centre, both ends and near the fuse; the hottest place comes from the heat tests' }));
+      if (al) items.push(item('Thermal warning', al, 1, al.usd, { spec: 'buzzer and lamp on the BMS alarm output' }));
     }
     const w = wireFor(ix, o.I);
     if (w) items.push(item('Main leads', w, o.vfull > 120 ? 4 : 1, w.usdPerM, { unit: 'm', spec: `${w.amps} A rating vs ${r(o.I, 0)} A` }));
@@ -214,7 +224,7 @@
       return { items: [missing('Cells', `No ${R.chem.name} cells in the library: they are not sold as parts yet.`)], checks: [{ name: 'Real cell', status: 'fail', detail: `No buyable ${R.chem.name} cells in the library. Try NMC or LFP for hardware.` }], snap: null, real: null };
     }
     const o = opts[0];
-    const pp = packParts(ix, o, 'vehicle');
+    const pp = packParts(ix, o, 'vehicle', R.ip);
     const checks = cellChecks(o, spec, R).concat(pp.checks);
     const conceptCellsKg = R.cells * R.fmt.g / 1000;
     checks.push({ name: 'Cell mass vs concept', status: Math.abs(o.kg / conceptCellsKg - 1) <= 0.15 ? 'ok' : 'warn', detail: `${r(o.kg, 1)} kg of real cells vs ${r(conceptCellsKg, 1)} kg in the concept.` });

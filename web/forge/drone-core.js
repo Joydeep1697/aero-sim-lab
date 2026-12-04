@@ -113,6 +113,7 @@
   /* ================================================================ CALC */
   function droneCalc(d) {
     const cfg = CONFIG[d.config], cell = CELLS[d.chem], arm = ARM[d.armMat], vtol = d.config === 'vtol';
+    const uPow = d.unc && d.unc.power > 0 ? d.unc.power : 1;   // Monte Carlo rotor-power multiplier (uncertainty-core.js)
     const n = cfg.n, nMot = n + (vtol ? 1 : 0), B = +d.blades;
     const R = d.propD * IN / 2, A = Math.PI * R * R, co = hoverCoeffs(d.propD, d.propP, B);
 
@@ -142,7 +143,7 @@
       const wMax = Math.min(wV, wP), T1 = co.CT * rho * A * (wMax * R) ** 2, Pmax1 = co.CP * rho * A * (wMax * R) ** 3;
       const Th1 = Wt / n, wH = Math.sqrt(Th1 / (co.CT * rho * A * R * R)), Ph1 = co.CP * rho * A * (wH * R) ** 3;
       const avionics = 5 + 0.5 * Wt / G;
-      const pHover = n * Ph1 / (ETA_M * ETA_ESC) + avionics;
+      const pHover = n * Ph1 * uPow / (ETA_M * ETA_ESC) + avionics;
       return { wMax, wH, T1, Tmax: n * T1, Pmax1, Th1, Ph1, pHover, canHover: wH <= wMax, limitedBy: wV < wP ? 'voltage' : 'power', vLoad };
     }
     const P0 = perf(RHO0, vnom, W);

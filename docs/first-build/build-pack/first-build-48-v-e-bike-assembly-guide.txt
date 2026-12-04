@@ -24,6 +24,8 @@ PARTS (from the build pack BOM)
 - BMS: Daly Smart BMS 13S 30A (13S, 30 A), 1 pcs.
 - Main fuse: Generic DC fuse 30 A, 125 V DC (30 A, rated ≥ 55 V DC), 1 pcs.
 - Charger: Generic CC/CV charger 54.6 V 3 A (54.6 V full charge, 3 A (6.5 h from empty)), 1 pcs.
+- Temperature sensors: Generic NTC 10k B3950 epoxy bead, 1 m lead (centre, both ends and near the fuse; the hottest place comes from the heat tests), 4 pcs.
+- Thermal warning: Generic Piezo buzzer 85 dB + red LED, 5–24 V (buzzer and lamp on the BMS alarm output), 1 pcs.
 - Main leads: Generic Silicone wire 14 AWG (25 A rating vs 21 A), 1 m.
 - Main connector: Amass XT60H (30 A, 60 V), 1 pcs.
 

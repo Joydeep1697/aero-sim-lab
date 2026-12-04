@@ -8,8 +8,8 @@ Validation:                       level 1 (low)
     Only the reference designs; this design has no solver check or measurement yet.
 Input pedigree:                   level 1 (low)
     Model tables: 0 datasheet, 5 typical, 2 estimate. Real parts in hardware mode carry their own datasheet source.
-Results uncertainty:              level 1 (low)
-    Concept models are taken as ±15%; the agent flags targets that a 15% error would break. No formal uncertainty propagation yet.
+Results uncertainty:              level 2 (medium)
+    Monte Carlo over 300 runs of cell capacity, cell resistance (heat), cooling strength, energy use per km, cell and part prices: energy 0.91 kWh, 90% band 0.87–0.96. Each stress-test result holds in at least 95% of runs or fails in nearly all. The input spreads are engineering estimates.
 Results robustness:               level 2 (medium)
     Sensitivity: after an hour at 1.0 kW in 48 °C air the cells reach 51.9 °C; with 20% weaker cooling 52.9 °C, with 20% stronger 51.3 °C.
 Use history:                      level 0 (none)
