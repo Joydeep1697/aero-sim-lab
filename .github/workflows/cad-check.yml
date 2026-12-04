@@ -1,0 +1,36 @@
+name: CAD check
+# Runs every generated build-pack CAD script with real CadQuery and keeps the STEP files as a download.
+on:
+  push:
+    paths:
+      - "web/parts/**"
+      - "web/forge/*-core.js"
+      - "tools/export_buildpacks.js"
+      - ".github/workflows/cad-check.yml"
+  workflow_dispatch:
+jobs:
+  cad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install cadquery
+      - run: node tools/export_buildpacks.js build-packs --hot 50
+      - name: Run every CAD script with real CadQuery
+        run: |
+          set -e
+          for f in build-packs/*/*-cad.py; do
+            echo "== $f"
+            (cd "$(dirname "$f")" && timeout 600 python "$(basename "$f")")
+          done
+          ls -la build-packs/*/*.step
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-packs
+          path: build-packs

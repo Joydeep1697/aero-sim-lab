@@ -10,6 +10,7 @@
   /* ---------------- state, restored from the shared project ---------------- */
   const project0 = Project.load();
   const S = { lab: null, d: {}, preset: {}, R: null, tests: null, testAt: 0 };
+  let HW = null;   // hardware mode and build pack (web/parts/parts-ui.js), created once the console exists
   for (const lab of LAB_IDS) {
     const saved = Project.getDesign(project0, lab);
     S.d[lab] = Object.assign({}, Labs.get(lab).presets[firstPreset(lab)].d, saved || {});
@@ -95,6 +96,7 @@
     if (S.lab === 'vehicle' && R.t100 == null) { $('hBig').textContent = fmt(R.t60, 1); $('hBigU').textContent = 's 0–60 km/h (cannot reach 100)'; }
     else { const [hk, hu] = L().hero; $('hBig').textContent = fmt(R[hk], ['t100', 'kwh', 'enduranceMin'].includes(hk) ? 1 : 0); $('hBigU').textContent = hu; }
     drawCurve();
+    if (HW) HW.render();
   }
   function renderTests() {
     if (!S.tests) { $('tests').innerHTML = '<p class="note">Tap “Stress test” to torture this design.</p>'; return; }
@@ -235,6 +237,8 @@
     { name: 'explore', description: 'Try thousands of random combinations around the current design and plot two results against each other, showing the best trade-offs. Result keys per lab: ' + JSON.stringify(Object.fromEntries(labsHere.map(p => [p.id, Object.keys(p.objectives)]))), parameters: { type: 'object', properties: { x: { type: 'string' }, y: { type: 'string' }, n: { type: 'integer' } }, required: ['x', 'y'] }, run: ({ x, y, n }) => { $('explorer').hidden = false; fillExplorerAxes(); $('exX').value = x; $('exY').value = y; const e = runExplorer(Math.min(n || 3000, 20000)); return { tried: e.points.length, passing: e.passing, front: e.front.slice(0, 8).map(p => ({ [x]: +p.x.toFixed(1), [y]: +p.y.toFixed(1) })) }; } },
     { name: 'optimize', description: 'Search thousands of designs in the current lab for the best value of one result key, subject to constraints, and load the winner. Constraint ops: >=, <=, >, <.', parameters: { type: 'object', properties: { objective: { type: 'string' }, constraints: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, op: { type: 'string' }, value: { type: 'number' } } } }, n: { type: 'integer' } }, required: ['objective'] }, run: ({ objective, constraints, n }) => optimizeNow(objective, constraints || [], n) },
     { name: 'get_state', description: 'Current lab, design, results, checks and stress test results.', parameters: { type: 'object', properties: {} }, run: () => summary() },
+    { name: 'real_parts', description: 'Hardware mode: real, buyable parts for the current design (cells, BMS, fuses, wire, motors, controllers, drone motors, props, ESCs, packs, tubes) with part numbers, quantities, approximate prices in USD and INR, the source of each value and fit checks against the design. apply=true changes the design to use exactly those parts and recalculates. Prices are approximate; say so.', parameters: { type: 'object', properties: { apply: { type: 'boolean' } } }, run: ({ apply } = {}) => { HW.toggle(true); const msg = apply ? HW.snap() : HW.summary(); const p = HW.current(); return p ? { message: msg, totalUsd: p.totalUsd, totalInr: p.totalInr, verdict: p.verdict, items: p.items.map(i => `${i.fit}: ${i.role}: ${i.mfr} ${i.pn} x${i.qty} ${i.unit} $${i.totalUsd} (${i.conf})`), checks: p.checks.map(c => `${c.status}: ${c.name} - ${c.detail}`), results: summary().results } : { message: msg }; } },
+    { name: 'build_pack', description: 'Open the build pack for the current design: spec sheet (print to PDF), bill of materials with prices, wiring diagram, test plan with the predicted values to check, CAD script that makes a STEP file, and the design JSON for verification. The user downloads the files from the window that opens.', parameters: { type: 'object', properties: {} }, run: () => ({ message: HW.openPack() }) },
     { name: 'design_to_mission', description: 'The autonomous design agent. Give it the user\'s design goal as one sentence (machine, targets, budget, climate). It plans, searches thousands of designs, stress-tests the best 5 in the mission climate, diagnoses each failure, applies engineering fixes, retests, verifies the winner and returns a report; the user watches each step on a timeline. Use it for any request to design something to targets.', parameters: { type: 'object', properties: { goal: { type: 'string', description: 'the design goal in one sentence, in the user\'s words' } }, required: ['goal'] }, run: async ({ goal }) => { await runAgent(goal); return agentBrief(AG.result) || { error: 'no result' }; } },
     // lab-specific tools from each plugin, bound to this page
     ...labsHere.flatMap(p => p.tools.map(t => ({ name: t.name, description: t.description, parameters: t.parameters, run: (args) => t.run(args || {}, app) }))),
@@ -302,6 +306,9 @@
   const toAircraft = (q) => { setTimeout(() => Shell.handoff('aircraft', q), 700); return 'That is an aircraft job. Taking it to the aircraft studio…'; };
   const parser = Offline.create()
     .add({ id: 'aircraft', run: (s, q) => forAircraft(s) ? toAircraft(q) : null })
+    .add({ id: 'snap', run: (s) => /\buse (these|those|the|real) (real )?parts|snap (it )?to (the )?real parts|match (the )?real parts/.test(s) ? HW.snap() : null })
+    .add({ id: 'pack', run: (s) => /build ?pack|bill of materials|\bbom\b|spec ?sheet|wiring( diagram)?|\bcad\b|step file|test plan|parts list|shopping list/.test(s) ? HW.openPack() : null })
+    .add({ id: 'hardware', run: (s) => /hardware mode|real parts|buyable|part numbers?|what parts|which parts|cost to build/.test(s) ? (/\b(off|disable|stop)\b|concept mode/.test(s) ? HW.toggle(false) : HW.toggle(true)) : null })
     .add({ id: 'route', run: (s) => { const lab = Offline.pickLab(s, S.lab, labsHere); if (lab !== S.lab) switchLab(lab); return null; } })
     .add({ id: 'open', run: (s) => Offline.openCommand(s, LAB_IDS) ? `Here is the ${L().name}.` : null })
     .add({ id: 'stress', run: (s) => /stress|torture|test it|break it/.test(s) ? stress(climateOf(s)) : null })
@@ -318,7 +325,7 @@
       const r = setParams(S.lab, changes);
       return `Changed ${r.changed.join(', ')}. ${S.R.checks.filter(c => c.status !== 'ok').map(c => c.name + ': ' + c.detail).join(' ') || 'Every check passes.'}`;
     } });
-  const HELP = 'Just type what you want; I move to the right part by myself. I can change anything by name (“bore to 90”, “24 cells in parallel”, “18 inch props”), switch chemistry or fuel (“make it LFP”, “hydrogen”, “make it a hexacopter”), run “stress test”, “explore cost vs range”, “combine”, or design to targets: “design a scooter battery with 150 km range under $900”, “design a delivery drone that carries 5 kg for 25 minutes”. A design goal in one sentence starts the design agent: it plans, searches thousands of designs, stress-tests the best 5, fixes what breaks, verifies and reports. Or tap “Design for me”.';
+  const HELP = 'Just type what you want; I move to the right part by myself. I can change anything by name (“bore to 90”, “24 cells in parallel”, “18 inch props”), switch chemistry or fuel (“make it LFP”, “hydrogen”, “make it a hexacopter”), run “stress test”, “explore cost vs range”, “combine”, or design to targets: “design a scooter battery with 150 km range under $900”, “design a delivery drone that carries 5 kg for 25 minutes”. A design goal in one sentence starts the design agent: it plans, searches thousands of designs, stress-tests the best 5, fixes what breaks, verifies and reports. Or tap “Design for me”. For real hardware: “hardware mode” lists buyable parts with prices, “use these parts” matches the design to them, and “build pack” gives the spec sheet, parts list, wiring diagram, test plan and CAD.';
 
   /* ---------------- autonomous design agent: one sentence in, a visible step timeline, a verified-by-retest design out ----------------
      The loop itself is pure (forge/agent-core.js); this part animates it and shows every candidate it tests in the hologram. */
@@ -435,6 +442,23 @@
     else if (link) { $('q').value = link === '1' ? (EXAMPLES[S.lab] || EXAMPLES.battery) : link; setTimeout(() => con.send(), 1500); }
   })();
 
+  /* ---------------- hardware mode + build pack ---------------- */
+  const agentDesignShown = () => AG.result && AG.result.winner && AG.lab === S.lab && JSON.stringify(AG.result.winner.d) === JSON.stringify(D());
+  const packEnv = () => S.tests && S.testEnv && S.testEnv.hot ? S.testEnv : AG.lab === S.lab && AG.env.hot ? AG.env : {};
+  HW = window.VEDA.PartsUI.create({
+    libUrl: '../parts/parts.json?v=1796600500',
+    lab: () => S.lab, labName: () => L().name, design: () => D(), result: () => S.R, title: () => $('hName').textContent,
+    goal: () => agentDesignShown() ? AG.result.req.text : null,
+    env: packEnv,
+    tests: () => { if (S.tests) return { list: S.tests, ran: false }; const env = packEnv(); S.tests = Labs.runTests(L(), D(), S.R, env); S.testEnv = env; renderTests(); return { list: S.tests, ran: true }; },
+    metrics: () => L().metricsFor(D()).map(([k, l, u, dp]) => ({ key: k, label: l, value: S.R[k] == null ? null : +(+S.R[k]).toFixed(dp + 1), text: `${fmt(S.R[k], dp)} ${u}`.trim() })),
+    params: () => L().params.filter(visible).map(p => ({ label: p.label, text: p.type === 'select' ? ((p.options.find(o => String(o[0]) === String(D()[p.k])) || [0, D()[p.k]])[1]) : p.type === 'bool' ? (D()[p.k] ? 'yes' : 'no') : `${D()[p.k]} ${p.unit || ''}`.trim() })),
+    apply: (changes) => setParams(S.lab, changes),
+    say: (t) => con.say(t),
+  });
+  $('btnPack').onclick = () => con.say(HW.openPack());
+  $('agPack').onclick = () => con.say(HW.openPack());
+
   /* ---------------- wire up ---------------- */
   nowLbl = Shell.nowLabel($('now'), S.lab);
   Shell.projectMenu({
@@ -453,7 +477,7 @@
   $('exX').onchange = $('exY').onchange = () => runExplorer();
   $('btnCombine').onclick = () => con.say(combine(S.lab === 'drone' ? 'drone' : 'vehicle'));
   $('btnSend').onclick = () => con.say(combine());
-  window.VEDAForge = { S, switchLab, setParam, setParams, stress, combine, parser, optimizeNow, runExplorer, TOOLS, summary, runAgent, AG };
+  window.VEDAForge = { S, switchLab, setParam, setParams, stress, combine, parser, optimizeNow, runExplorer, TOOLS, summary, runAgent, AG, HW };
 
   resize(); switchLab(S.lab); requestAnimationFrame(frameLoop);
   if (!Shell.hasPending()) con.say('VEDA ready. Tell me what to build and I bring up the right parts: “design an electric scooter with 120 km range under $1500”, “design a delivery drone that carries 5 kg for 25 minutes”, “bore to 90”, or “make the wing span 40 m”. Give me a whole mission in one sentence and I design it by myself, step by step; or tap “Design for me”.');

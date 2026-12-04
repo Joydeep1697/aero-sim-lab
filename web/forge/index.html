@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VEDA Design — Forge labs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="../shared/veda-shell.css?v=1796491000">
+<link rel="stylesheet" href="../shared/veda-shell.css?v=1796600500">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE  same holographic hangar as the Aero Design Studio, now a forge: every machine VEDA can design
@@ -128,6 +128,26 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
 #boot p{margin:0;opacity:0;transition:opacity .25s}
 #boot p.on{opacity:1}
 .note{font-size:11.5px;color:var(--mute);margin-top:10px;line-height:1.4}
+/* hardware mode + build pack */
+#hwBtn{flex:none}
+#hwBtn[aria-pressed=true]{background:rgba(255,179,71,.22);border-color:var(--heat);color:#ffe2b8}
+#hwBox{margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid var(--edge)}
+#hwBox[hidden]{display:none}
+.hwTot{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid rgba(255,179,71,.5);background:rgba(255,179,71,.08);border-radius:9px;margin-bottom:4px}
+.hwTot b{font:700 20px Rajdhani,Inter,sans-serif;color:#fff}.hwTot span{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:5px}.hwTot .dot{margin:0}
+.hwI span{display:block}.hwSrc{font-size:11px;opacity:.75}
+.hwBtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.hwBtns .btn{flex:1 1 130px}
+#pack{position:fixed;inset:0;z-index:8;background:rgba(3,9,18,.78);display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:24px 12px}
+#pack[hidden]{display:none}
+.pk{width:min(860px,100%);background:#071426;border:1px solid var(--edge);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.pkhead{display:flex;align-items:center;gap:10px}.pkhead b{font:700 12px Orbitron,sans-serif;letter-spacing:.14em;color:var(--heat)}
+.pkhead span{font:600 15px Inter,sans-serif;color:#fff;flex:1}
+.pkhead .btn{min-width:44px}
+#packSum p{margin:0 0 4px}
+#packFiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.pkf{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;white-space:normal;height:auto}
+.pkf span{font-size:11.5px;color:var(--mute);font-weight:400;word-break:break-all}.pkf.primary span{color:#06304a}
+.pksvg{background:#fff;border-radius:10px;overflow:auto;max-height:420px}.pksvg svg{display:block;max-width:100%;height:auto}
 @media (max-width:980px){
   body{overflow:auto}
   #app{display:flex;flex-direction:column;height:auto;min-height:100%}
@@ -139,7 +159,9 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
   #now{order:1}
   header{gap:8px 10px}
   h1{font-size:16px}
-  #proj{order:2;margin-left:auto}
+  #hwBtn{order:2;margin-left:auto;min-width:44px;padding:7px 10px}
+  .pksvg svg{max-width:none;width:760px}
+  #proj{order:2}
   #view{height:min(62vh,460px);flex:none}
   #console{grid-template-columns:1fr;order:2}
   #log{max-height:180px}
@@ -150,6 +172,7 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
   .hudBig b{font-size:30px}
   .hudTop{left:20px;right:118px}.hudBig{right:20px}
 }
+@media (max-width:520px){.hwT{display:none}header{padding:8px 10px;gap:8px 6px}h1{font-size:15px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -160,6 +183,7 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
     <h1>VEDA <span>DESIGN</span></h1>
     <span id="now"></span>
     <div class="presets" id="presets"></div>
+    <button class="chip" id="hwBtn" type="button" aria-pressed="false" aria-label="Hardware mode" title="Hardware mode: real, buyable parts with prices"><span aria-hidden="true">🔩</span><span class="hwT"> Hardware</span></button>
     <div id="proj"></div>
   </header>
   <aside id="left" aria-label="Design parameters"><div id="params"></div>
@@ -175,6 +199,7 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
       <button class="btn primary" id="btnAgent" title="VEDA designs it by itself: plan, explore, stress-test, fix, verify">◎ Design for me</button>
       <button class="btn heat" id="btnStress">🔥 Stress test</button>
       <button class="btn" id="btnExplore">✦ Explore combinations</button>
+      <button class="btn" id="btnPack" title="Spec sheet, parts list, wiring diagram, test plan and CAD for this design">🧰 Build pack</button>
       <button class="btn" id="btnCombine" hidden>⇄ Use my battery + engine</button>
       <button class="btn" id="btnSend" hidden>→ Put in a vehicle</button>
     </div>
@@ -191,6 +216,7 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
     </section>
   </main>
   <aside id="right" aria-label="Results">
+    <section id="hwBox" hidden aria-label="Real parts"><h2>Real parts</h2><div id="hwBody"></div></section>
     <h2>Performance</h2><div class="metrics" id="metrics"></div>
     <h2 id="curveH">Curve</h2><canvas id="curve"></canvas>
     <h2>Design checks</h2><div id="checks"></div>
@@ -200,7 +226,7 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
     <div class="aghead"><b>VEDA AGENT</b><button class="btn" id="agClose" aria-label="Close the agent timeline">✕</button></div>
     <div id="agGoal"></div>
     <ol id="agSteps"></ol>
-    <div class="agend" id="agEnd" hidden><button class="btn heat" id="agStress">🔥 Stress test again</button><button class="btn" id="agSave">⬇ Download report</button></div>
+    <div class="agend" id="agEnd" hidden><button class="btn heat" id="agStress">🔥 Stress test again</button><button class="btn" id="agPack">🧰 Build pack</button><button class="btn" id="agSave">⬇ Download report</button></div>
   </section>
   <section id="console" aria-label="VEDA console">
     <div id="log" aria-live="polite"></div>
@@ -211,19 +237,31 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
     </div>
   </section>
 </div>
-<script src="forge-core.js?v=1796491000"></script>
-<script src="drone-core.js?v=1796491000"></script>
-<script src="agent-core.js?v=1796491000"></script>
-<script src="../shared/lab-api.js?v=1796491000"></script>
-<script src="../shared/project-store.js?v=1796491000"></script>
-<script src="../shared/relay-client.js?v=1796491000"></script>
-<script src="../shared/offline-parser.js?v=1796491000"></script>
-<script src="../shared/holo.js?v=1796491000"></script>
-<script src="../shared/veda-shell.js?v=1796491000"></script>
-<script src="../labs/battery.js?v=1796491000"></script>
-<script src="../labs/engine.js?v=1796491000"></script>
-<script src="../labs/vehicle.js?v=1796491000"></script>
-<script src="../labs/drone.js?v=1796491000"></script>
-<script src="forge.js?v=1796491000"></script>
+<section id="pack" hidden role="dialog" aria-modal="true" aria-labelledby="packTitle">
+  <div class="pk">
+    <div class="pkhead"><b>BUILD PACK</b><span id="packTitle"></span><button class="btn" id="packClose" aria-label="Close the build pack">✕</button></div>
+    <div id="packSum"></div>
+    <div id="packFiles"></div>
+    <div class="pksvg" id="packSvg" aria-label="Wiring diagram"></div>
+    <p class="safety">⚠ Safety: high-voltage packs, motors and propellers can cause fire, burns, electrocution and deep cuts. Every number in this pack is a concept estimate until the test plan has been run on real hardware.</p>
+  </div>
+</section>
+<script src="forge-core.js?v=1796600500"></script>
+<script src="drone-core.js?v=1796600500"></script>
+<script src="agent-core.js?v=1796600500"></script>
+<script src="../shared/lab-api.js?v=1796600500"></script>
+<script src="../shared/project-store.js?v=1796600500"></script>
+<script src="../shared/relay-client.js?v=1796600500"></script>
+<script src="../shared/offline-parser.js?v=1796600500"></script>
+<script src="../shared/holo.js?v=1796600500"></script>
+<script src="../shared/veda-shell.js?v=1796600500"></script>
+<script src="../labs/battery.js?v=1796600500"></script>
+<script src="../labs/engine.js?v=1796600500"></script>
+<script src="../labs/vehicle.js?v=1796600500"></script>
+<script src="../labs/drone.js?v=1796600500"></script>
+<script src="../parts/parts-core.js?v=1796600500"></script>
+<script src="../parts/buildpack-core.js?v=1796600500"></script>
+<script src="../parts/parts-ui.js?v=1796600500"></script>
+<script src="forge.js?v=1796600500"></script>
 </body>
 </html>
