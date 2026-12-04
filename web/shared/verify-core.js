@@ -88,7 +88,8 @@
     return JSON.stringify(x);
   }
   function key(lab, d, env) {
-    const s = canon({ lab, d, hot: (env && env.hot) || 0 });
+    const dd = Object.assign({}, d); delete dd.cal;   // a fitted calibration does not change the design
+    const s = canon({ lab, d: dd, hot: (env && env.hot) || 0 });
     let h = 0x811c9dc5;
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
     return lab + '-' + h.toString(16).padStart(8, '0');

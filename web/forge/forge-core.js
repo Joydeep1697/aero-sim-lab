@@ -36,6 +36,13 @@
     suv: { name: 'SUV', whkm: 200, kw: 250 }, bus: { name: 'City bus', whkm: 1100, kw: 300 }, truck: { name: 'Heavy truck', whkm: 1300, kw: 600 },
   };
 
+  const CELL_CP = 1000;   // J/kg K, lumped cell heat capacity (Li-ion cells measure about 900-1100)
+  /* the calibration in d.cal, if it was measured on this same chemistry, format and cooling */
+  function calibrationFor(d) {
+    const c = d && d.cal;
+    if (!c || !(c.kHeat > 0) || !(c.kCool > 0)) return null;
+    return c.chem === d.chem && c.format === d.format && c.cooling === d.cooling ? c : null;
+  }
   function batteryCalc(d) {
     const c = CHEM[d.chem], f = FORMAT[d.format], k = COOL[d.cooling], e = ENCL[d.enclosure], t = TARGET[d.target];
     const cellKg = f.g / 1000, cellWh = cellKg * c.whkg, cellAh = cellWh / c.v;
@@ -48,8 +55,12 @@
     const iMax = c.dC * ah, peakKw = Math.min(vnom * iMax, vnom * vnom / (4 * packR)) / 1000 * (iMax * packR < vnom * 0.5 ? 1 : 0.8);
     const volL = n * f.ml / 1000 / (fracAdj * 0.85);
     const area = 6 * Math.pow(f.ml * 1e-6, 2 / 3) * 0.8;  // m² per cell (approx)
-    const tau = cellKg * 1000 / (k.h * area);            // s, cell thermal time constant (cp 1000)
-    const heatAt = (amps, secs, amb) => { const q = amps / d.p * (amps / d.p) * cellR; const dss = q / (k.h * area); return { t: amb + dss * (1 - Math.exp(-secs / tau)), q, dss }; };
+    // Phase 6: correction factors fitted to a real test (d.cal). They only apply to the same cell chemistry, format and
+    // cooling they were measured with; change any of those and the plain concept model is back.
+    const cal = calibrationFor(d), kHeat = cal ? cal.kHeat : 1, kCool = cal ? cal.kCool : 1;
+    const hEff = k.h * kCool;
+    const tau = cellKg * CELL_CP / (hEff * area);        // s, cell thermal time constant
+    const heatAt = (amps, secs, amb) => { const q = amps / d.p * (amps / d.p) * cellR * kHeat; const dss = q / (hEff * area); return { t: amb + dss * (1 - Math.exp(-secs / tau)), q, dss }; };
     const usable = kwh * 0.9 * 0.95;
     const range = usable * 1000 / t.whkm;
     const chargeC = Math.min(c.cC, d.chargeC);
@@ -59,7 +70,7 @@
     const cost = kwh * (c.cost + k.cost + (d.barrier ? 6 : 0)) + 150 + n * 0.05;
     const res = {
       vnom, vmax, ah, kwh, packKg, volL, whkg: kwh * 1000 / packKg, whl: kwh * 1000 / volL, peakKw, contKw: peakKw * (d.cooling === 'air' ? 0.35 : d.cooling === 'liquid' ? 0.55 : 0.7),
-      range, chargeMin, chargeTemp: ch.t, cycles, concept: c.note ? 1 : 0, lifeKm: cycles * range * 0.9, cost, cells: n, cellWh, cellAh, cellR, packR, tau, enclKg, chem: c, fmt: f, cool: k, encl: e, tgt: t, heatAt,
+      range, chargeMin, chargeTemp: ch.t, cycles, concept: c.note ? 1 : 0, lifeKm: cycles * range * 0.9, cost, cells: n, cellWh, cellAh, cellR, packR, tau, enclKg, cellKg, area, hEff, kHeat, cal, chem: c, fmt: f, cool: k, encl: e, tgt: t, heatAt,
     };
     res.checks = [
       { name: 'Voltage class', status: vmax > 1000 ? 'fail' : vmax > 60 ? 'ok' : 'ok', detail: vmax > 1000 ? `${r(vmax, 0)} V max is above common EV systems (1000 V).` : vmax > 60 ? `${r(vnom, 0)} V nominal: high-voltage pack, needs HV safety and isolation monitoring.` : `${r(vnom, 0)} V nominal: low-voltage pack, touch-safe.` },
@@ -473,6 +484,6 @@
     return out;
   }
 
-  const Forge = { LABS, evaluate, runTests, explore, optimize, CLIMATES, CLIMATE_SOURCE, climateOf, CHEM, FORMAT, COOL, FUEL, MOTOR, MAG, BODY, MAT, round: r };
+  const Forge = { LABS, evaluate, calibrationFor, CELL_CP, runTests, explore, optimize, CLIMATES, CLIMATE_SOURCE, climateOf, CHEM, FORMAT, COOL, FUEL, MOTOR, MAG, BODY, MAT, round: r };
   if (typeof module !== 'undefined' && module.exports) module.exports = Forge; else root.Forge = Forge;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -67,7 +67,8 @@
 
     function setBadge(n, of) {
       const b = $(o.badge); if (!b) return;
-      b.textContent = n ? `concept estimate · ${n} of ${of} checks verified` : 'concept estimate';
+      const base = o.baseLabel ? o.baseLabel() : 'concept estimate';
+      b.textContent = n ? `${base} · ${n} of ${of} checks verified` : base;
       b.classList.toggle('verified', false);   // the headline numbers stay concept estimates; only the listed checks are verified
       b.classList.toggle('partly', !!n);
     }

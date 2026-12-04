@@ -10,6 +10,7 @@
   /* ---------------- state, restored from the shared project ---------------- */
   const project0 = Project.load();
   const S = { lab: null, d: {}, preset: {}, R: null, tests: null, testAt: 0 };
+  let CAL = null;  // measured data panel (web/shared/calib-ui.js)
   let VER = null;  // high-fidelity check panel (web/shared/verify-ui.js)
   let HW = null;   // hardware mode and build pack (web/parts/parts-ui.js), created once the console exists
   for (const lab of LAB_IDS) {
@@ -82,6 +83,7 @@
   }
 
   /* ---------------- results ---------------- */
+  const fidLabel = (R) => R.fidelity === 'verified' ? R.fidelity : R.cal ? `${R.fidelity} · calibrated to a ${R.cal.simulated ? 'simulated' : 'measured'} test` : R.fidelity;
   function recalc() {
     S.R = Labs.evaluate(L(), D());
     persist();
@@ -93,11 +95,13 @@
     $('hName').textContent = S.preset[S.lab] ? L().presets[S.preset[S.lab]].name : 'Custom ' + L().name.replace(' Lab', '').toLowerCase();
     $('hSub').textContent = L().hud(D(), R);
     const v = $('hVerdict'); v.className = 'verdict v-' + R.verdict; v.textContent = R.verdict === 'ok' ? 'ALL CHECKS PASS' : R.verdict === 'warn' ? 'PASSES WITH WARNINGS' : 'FAILS A CHECK';
-    $('hFid').textContent = R.fidelity; $('hFid').classList.toggle('verified', R.fidelity === 'verified'); $('hFid').classList.remove('partly');
+    $('hFid').textContent = R.fidelity; $('hFid').classList.toggle('verified', R.fidelity === 'verified'); $('hFid').classList.remove('partly'); $('hFid').classList.toggle('calibrated', !!R.cal);
+    $('hFid').textContent = fidLabel(R);
     if (S.lab === 'vehicle' && R.t100 == null) { $('hBig').textContent = fmt(R.t60, 1); $('hBigU').textContent = 's 0–60 km/h (cannot reach 100)'; }
     else { const [hk, hu] = L().hero; $('hBig').textContent = fmt(R[hk], ['t100', 'kwh', 'enduranceMin'].includes(hk) ? 1 : 0); $('hBigU').textContent = hu; }
     drawCurve();
     if (HW) HW.render();
+    if (CAL) CAL.render();
   }
   function renderTests() {
     if (VER) VER.render();   // the mission climate of the tests is part of which verified result applies
@@ -239,6 +243,7 @@
     { name: 'optimize', description: 'Search thousands of designs in the current lab for the best value of one result key, subject to constraints, and load the winner. Constraint ops: >=, <=, >, <.', parameters: { type: 'object', properties: { objective: { type: 'string' }, constraints: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, op: { type: 'string' }, value: { type: 'number' } } } }, n: { type: 'integer' } }, required: ['objective'] }, run: ({ objective, constraints, n }) => optimizeNow(objective, constraints || [], n) },
     { name: 'get_state', description: 'Current lab, design, results, checks and stress test results.', parameters: { type: 'object', properties: {} }, run: () => summary() },
     { name: 'real_parts', description: 'Hardware mode: real, buyable parts for the current design (cells, BMS, fuses, wire, motors, controllers, drone motors, props, ESCs, packs, tubes) with part numbers, quantities, approximate prices in USD and INR, the source of each value and fit checks against the design. apply=true changes the design to use exactly those parts and recalculates. Prices are approximate; say so.', parameters: { type: 'object', properties: { apply: { type: 'boolean' } } }, run: ({ apply } = {}) => { HW.toggle(true); const msg = apply ? HW.snap() : HW.summary(); const p = HW.current(); return p ? { message: msg, totalUsd: p.totalUsd, totalInr: p.totalInr, verdict: p.verdict, items: p.items.map(i => `${i.fit}: ${i.role}: ${i.mfr} ${i.pn} x${i.qty} ${i.unit} $${i.totalUsd} (${i.conf})`), checks: p.checks.map(c => `${c.status}: ${c.name} - ${c.detail}`), results: summary().results } : { message: msg }; } },
+    { name: 'measured_data', description: 'Sim-to-real for the battery lab: compare VEDA\'s prediction with an imported test (CSV of time, cell temperature, current) and the fitted heat and cooling correction factors. action: "status" (default), "example" (load the simulated example ride), "apply" (use the fitted factors) or "clear" (remove the calibration). The user imports real files with the Import CSV button.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'example', 'apply', 'clear'] } } }, run: async (a) => !CAL ? 'Not available.' : a && a.action === 'example' ? await CAL.example() : a && a.action === 'apply' ? CAL.applyFit() : a && a.action === 'clear' ? CAL.clear() : CAL.summary() },
     { name: 'verification', description: 'High-fidelity check of the current design: for each solver case (PyBaMM cell heat, CalculiX frame or arm stress, OpenFOAM air cooling) the concept estimate and, if the verify workflow has run on exactly this design, the verified number and the difference. Use it whenever the user asks whether a result is verified, accurate or checked.', parameters: { type: 'object', properties: {} }, run: async () => VER ? await VER.summary() : 'Verification is not available here.' },
     { name: 'build_pack', description: 'Open the build pack for the current design: spec sheet (print to PDF), bill of materials with prices, wiring diagram, test plan with the predicted values to check, CAD script that makes a STEP file, and the design JSON for verification. The user downloads the files from the window that opens.', parameters: { type: 'object', properties: {} }, run: () => ({ message: HW.openPack() }) },
     { name: 'design_to_mission', description: 'The autonomous design agent. Give it the user\'s design goal as one sentence (machine, targets, budget, climate). It plans, searches thousands of designs, stress-tests the best 5 in the mission climate, diagnoses each failure, applies engineering fixes, retests, verifies the winner and returns a report; the user watches each step on a timeline. Use it for any request to design something to targets.', parameters: { type: 'object', properties: { goal: { type: 'string', description: 'the design goal in one sentence, in the user\'s words' } }, required: ['goal'] }, run: async ({ goal }) => { await runAgent(goal); return agentBrief(AG.result) || { error: 'no result' }; } },
@@ -310,6 +315,12 @@
     .add({ id: 'aircraft', run: (s, q) => forAircraft(s) ? toAircraft(q) : null })
     .add({ id: 'snap', run: (s) => /\buse (these|those|the|real) (real )?parts|snap (it )?to (the )?real parts|match (the )?real parts/.test(s) ? HW.snap() : null })
     .add({ id: 'pack', run: (s) => /build ?pack|bill of materials|\bbom\b|spec ?sheet|wiring( diagram)?|\bcad\b|step file|test plan|parts list|shopping list/.test(s) ? HW.openPack() : null })
+    .add({ id: 'calib', run: (s) => { if (!CAL) return null;
+      if (/try the example|example (test|data|ride)/.test(s)) return CAL.example();
+      if (/use (these|the) factors|apply (the )?(fit|calibration|factors)/.test(s)) return CAL.applyFit();
+      if (/remove (the )?calibration|uncalibrate|reset calibration/.test(s)) return CAL.clear();
+      if (/measured|import (a |my |the )?(test|csv|data|measurement)|upload|csv|test data|sim.?to.?real|calibrat|thermometer|prototype data/.test(s)) { if (S.lab !== 'battery') switchLab('battery'); setTimeout(() => $('calBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50); return CAL.summary(); }
+      return null; } })
     .add({ id: 'verify', run: (s) => /\bverif|high.?fidelity|pybamm|calculix|openfoam|is (it|this|that) (accurate|right|real|checked)|how accurate/.test(s) ? (VER ? VER.summary() : null) : null })
     .add({ id: 'hardware', run: (s) => /hardware mode|real parts|buyable|part numbers?|what parts|which parts|cost to build/.test(s) ? (/\b(off|disable|stop)\b|concept mode/.test(s) ? HW.toggle(false) : HW.toggle(true)) : null })
     .add({ id: 'route', run: (s) => { const lab = Offline.pickLab(s, S.lab, labsHere); if (lab !== S.lab) switchLab(lab); return null; } })
@@ -462,7 +473,13 @@
   });
   VER = window.VEDA.VerifyUI.create({
     base: '../verified/', stamp: (document.querySelector('script[src*="forge.js"]')?.getAttribute('src') || '').replace(/^[^?]*/, ''),
-    lab: () => S.lab, design: () => D(), result: () => S.R, env: packEnv, box: 'verBox', body: 'verBody', badge: 'hFid',
+    lab: () => S.lab, design: () => D(), result: () => S.R, env: packEnv, box: 'verBox', body: 'verBody', badge: 'hFid', baseLabel: () => fidLabel(S.R),
+  });
+  CAL = window.VEDA.CalibUI.create({
+    lab: () => S.lab, design: () => D(), result: () => S.R, presets: () => L().presets, loadPreset: (k) => { if (S.lab !== 'battery') switchLab('battery'); loadPreset(k); },
+    // a calibration is a property of the cells and cooling, not a new design: the preset name and verification key stay
+    apply: (cal) => { const d = Object.assign({}, D()); if (cal) d.cal = cal; else delete d.cal; S.d[S.lab] = d; S.tests = null; recalc(); },
+    say: (t) => con.say(t), exampleUrl: '../verified/examples/scooter-ride-pybamm.csv', box: 'calBox', body: 'calBody',
   });
   $('btnPack').onclick = () => con.say(HW.openPack());
   $('agPack').onclick = () => con.say(HW.openPack());

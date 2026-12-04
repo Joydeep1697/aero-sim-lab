@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VEDA Design — Forge labs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="../shared/veda-shell.css?v=1796700000">
+<link rel="stylesheet" href="../shared/veda-shell.css?v=1796800200">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE  same holographic hangar as the Aero Design Studio, now a forge: every machine VEDA can design
@@ -128,6 +128,14 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
 #boot p{margin:0;opacity:0;transition:opacity .25s}
 #boot p.on{opacity:1}
 .note{font-size:11.5px;color:var(--mute);margin-top:10px;line-height:1.4}
+/* measured data (Phase 6) */
+#calCv{width:100%;height:170px;display:block;margin-top:6px;background:rgba(5,14,26,.6);border-radius:8px}
+.calHead{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px}.calHead div{border:1px solid var(--edge);border-radius:8px;padding:6px 8px}
+.calHead span{display:block;font-size:11px;color:var(--mute)}.calHead b{font:700 20px Rajdhani,Inter,sans-serif;color:#fff}.calHead small{font-size:12px;color:var(--mute)}
+.calLeg{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--mute);margin-top:4px}.calLeg i{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle}
+.calOn{font-size:12px;display:flex;gap:6px;align-items:flex-start;margin:4px 0}.calOn .dot{margin-top:3px}.calErr{font-size:12px;color:#ff8a80}
+label.btn{display:inline-flex;align-items:center;justify-content:center}
+.veda-fidelity.calibrated{border-color:#5ad7ff;color:#bfefff}
 /* high-fidelity check (Phase 5) */
 .verC{border:1px solid var(--edge);border-radius:9px;padding:8px 10px;margin:6px 0;background:rgba(10,30,52,.35)}
 .verH{display:flex;align-items:flex-start;gap:7px;flex-wrap:wrap}.verH .dot{margin-top:4px}.verH b{flex:1 1 160px;font-size:13px}.verS{font-size:11px;color:var(--mute)}
@@ -229,6 +237,7 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
     <h2 id="curveH">Curve</h2><canvas id="curve"></canvas>
     <h2>Design checks</h2><div id="checks"></div>
     <h2>Stress tests</h2><div id="tests"><p class="note">Tap “Stress test” to torture this design.</p></div>
+    <section id="calBox" hidden aria-label="Measured data"><h2>Measured data (sim-to-real)</h2><div id="calBody"></div></section>
     <section id="verBox" hidden aria-label="High-fidelity check"><h2>High-fidelity check</h2><div id="verBody"></div></section>
   </aside>
   <section id="agent" hidden aria-label="VEDA design agent">
@@ -255,24 +264,26 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
     <p class="safety">⚠ Safety: high-voltage packs, motors and propellers can cause fire, burns, electrocution and deep cuts. Every number in this pack is a concept estimate until the test plan has been run on real hardware.</p>
   </div>
 </section>
-<script src="forge-core.js?v=1796700000"></script>
-<script src="drone-core.js?v=1796700000"></script>
-<script src="agent-core.js?v=1796700000"></script>
-<script src="../shared/lab-api.js?v=1796700000"></script>
-<script src="../shared/project-store.js?v=1796700000"></script>
-<script src="../shared/relay-client.js?v=1796700000"></script>
-<script src="../shared/offline-parser.js?v=1796700000"></script>
-<script src="../shared/holo.js?v=1796700000"></script>
-<script src="../shared/veda-shell.js?v=1796700000"></script>
-<script src="../labs/battery.js?v=1796700000"></script>
-<script src="../labs/engine.js?v=1796700000"></script>
-<script src="../labs/vehicle.js?v=1796700000"></script>
-<script src="../labs/drone.js?v=1796700000"></script>
-<script src="../shared/verify-core.js?v=1796700000"></script>
-<script src="../parts/parts-core.js?v=1796700000"></script>
-<script src="../parts/buildpack-core.js?v=1796700000"></script>
-<script src="../parts/parts-ui.js?v=1796700000"></script>
-<script src="../shared/verify-ui.js?v=1796700000"></script>
-<script src="forge.js?v=1796700000"></script>
+<script src="forge-core.js?v=1796800200"></script>
+<script src="drone-core.js?v=1796800200"></script>
+<script src="agent-core.js?v=1796800200"></script>
+<script src="../shared/lab-api.js?v=1796800200"></script>
+<script src="../shared/project-store.js?v=1796800200"></script>
+<script src="../shared/relay-client.js?v=1796800200"></script>
+<script src="../shared/offline-parser.js?v=1796800200"></script>
+<script src="../shared/holo.js?v=1796800200"></script>
+<script src="../shared/veda-shell.js?v=1796800200"></script>
+<script src="../labs/battery.js?v=1796800200"></script>
+<script src="../labs/engine.js?v=1796800200"></script>
+<script src="../labs/vehicle.js?v=1796800200"></script>
+<script src="../labs/drone.js?v=1796800200"></script>
+<script src="../shared/verify-core.js?v=1796800200"></script>
+<script src="../parts/parts-core.js?v=1796800200"></script>
+<script src="../parts/buildpack-core.js?v=1796800200"></script>
+<script src="../parts/parts-ui.js?v=1796800200"></script>
+<script src="../shared/verify-ui.js?v=1796800200"></script>
+<script src="../shared/calib-core.js?v=1796800200"></script>
+<script src="../shared/calib-ui.js?v=1796800200"></script>
+<script src="forge.js?v=1796800200"></script>
 </body>
 </html>
