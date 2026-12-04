@@ -5,3 +5,9 @@ compatibility_date = "2026-11-01"
 [vars]
 MODEL = "openai/gpt-oss-120b"
 ALLOWED_ORIGINS = "https://joydeep1697.github.io,https://claude.ai"
+
+# Per-visitor limit (free on Workers): 20 chat requests a minute per IP. One VEDA answer uses 1 to 8.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 20, period = 60 }
