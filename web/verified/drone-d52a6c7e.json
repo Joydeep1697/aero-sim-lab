@@ -4,7 +4,7 @@
  "lab": "drone",
  "title": "Camera quad (Phantom class)",
  "fidelity": "verified",
- "ran": "2026-12-04 17:05 UTC",
+ "ran": "2026-12-04 19:33 UTC",
  "design": {
   "config": "quad",
   "payload": 0.2,

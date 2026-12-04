@@ -4,7 +4,7 @@
  "lab": "battery",
  "title": "Sodium-ion bus",
  "fidelity": "concept estimate",
- "ran": "2026-12-04 17:05 UTC",
+ "ran": "2026-12-04 19:33 UTC",
  "design": {
   "target": "bus",
   "chem": "na",
