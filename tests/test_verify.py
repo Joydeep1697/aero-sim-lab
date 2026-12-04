@@ -111,3 +111,11 @@ def test_pybamm_scooter_cell_runs():
     c = next(c for c in j["verification"]["cases"] if c["id"] == "cell-heat-peak")
     r = battery_pybamm.run_case(c)
     assert r["status"] == "ok" and c["inputs"]["ambientC"] < r["verified"]["tEndC"] < 80
+
+
+def test_frd_displacement_fallback():
+    frd = "\n".join([" -4  DISP        4    1",
+                     " -1         1" + "".join(f"{v:12.5E}" for v in (0.1, 0, -2.5)),
+                     " -1         2" + "".join(f"{v:12.5E}" for v in (0, 0, 1.0)), " -3"])
+    assert calculix.parse_frd_disp(frd) == pytest.approx(2.5)
+    assert calculix._deflection(frd, "", 41) == pytest.approx(2.5)   # an empty .dat (as on the CI build) falls back to the .frd

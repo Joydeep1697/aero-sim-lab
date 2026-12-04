@@ -137,6 +137,24 @@ def parse_frd_stress(text: str) -> float:
     return peak
 
 
+def parse_frd_disp(text: str) -> float:
+    """Largest vertical (z) displacement over all nodes in the DISP block of a .frd file (mm here).
+    CalculiX expands beams into 3D bricks; the beam's sag is the largest z movement of any node."""
+    peak, inside = 0.0, False
+    for line in text.splitlines():
+        if line.lstrip().startswith("-4  DISP"):
+            inside = True
+            continue
+        if inside and line.startswith(" -3"):
+            break
+        if inside and line.startswith(" -1"):
+            body = line[13:]
+            vals = [float(body[i:i + 12]) for i in range(0, len(body.rstrip()), 12) if body[i:i + 12].strip()]
+            if len(vals) >= 3:
+                peak = max(peak, abs(vals[2]))
+    return peak
+
+
 def parse_dat_disp(text: str) -> dict[int, tuple[float, float, float]]:
     out, inside = {}, False
     for line in text.splitlines():
@@ -164,9 +182,20 @@ def _run(deck: str, work: Path, name: str) -> tuple[str, str]:
     (work / f"{name}.inp").write_text(deck)
     env = dict(os.environ, OMP_NUM_THREADS="1")
     p = subprocess.run([exe, "-i", name], cwd=work, capture_output=True, text=True, timeout=600, env=env)
+    (work / f"log.ccx_{name}").write_text(p.stdout + p.stderr)
     if p.returncode != 0 or not (work / f"{name}.frd").exists():
         raise RuntimeError("ccx failed: " + (p.stdout + p.stderr)[-600:])
     return (work / f"{name}.frd").read_text(errors="replace"), (work / f"{name}.dat").read_text(errors="replace")
+
+
+def _deflection(frd: str, dat: str, node: int) -> float:
+    beam = parse_dat_disp(dat)
+    if node in beam:
+        return abs(beam[node][2])
+    u = parse_frd_disp(frd)
+    if u <= 0:
+        raise RuntimeError("no displacements in the CalculiX output")
+    return u
 
 
 # ------------------------------------------------------------------ cases
@@ -177,7 +206,7 @@ def validate(work: Path) -> dict:
     want_tip, want_s = P * L ** 3 / (3 * E * I), P * L * (D / 2) / I
     deck, tip = cantilever_deck(L, D, t, E, P)
     frd, dat = _run(deck, work / "validate", "cantilever")
-    got_tip = abs(parse_dat_disp(dat)[tip][2])
+    got_tip = _deflection(frd, dat, tip)
     got_s = parse_frd_stress(frd)
     ok = abs(got_tip / want_tip - 1) < 0.05 and abs(got_s / want_s - 1) < 0.10
     return {"status": "ok" if ok else "fail", "tipMm": [round(got_tip, 4), round(want_tip, 4)], "stressMpa": [round(got_s, 2), round(want_s, 2)],
@@ -191,7 +220,7 @@ def run_case(case: dict, work: Path) -> dict:
             return {"status": "unsupported", "note": "Unknown arm material."}
         deck, tip = cantilever_deck(inp["lengthM"] * 1000, inp["odMm"], inp["wallMm"], inp["eGpa"] * 1000, inp["tipLoadN"])
         frd, dat = _run(deck, work / case["id"], "arm")
-        s, u = parse_frd_stress(frd), abs(parse_dat_disp(dat)[tip][2])
+        s, u = parse_frd_stress(frd), _deflection(frd, dat, tip)
         sf = inp["strengthMpa"] / s if s > 0 else None
         return {"status": "ok", "verified": {"stressMpa": round(s, 2), "tipMm": round(u, 3)},
                 "note": f"CalculiX B32R pipe beam, root clamped, {inp['tipLoadN']:.1f} N at the motor. Safety factor {sf:.1f} on {inp['strengthMpa']:.0f} MPa." if sf else "CalculiX B32R pipe beam."}
@@ -199,7 +228,7 @@ def run_case(case: dict, work: Path) -> dict:
         W = inp["testMassKg"] * 9.81 * inp["gLoad"]
         deck, mid = ladder_deck(inp["railMm"], inp["wallMm"], inp["wheelbaseM"] * 1000, max(300.0, inp["railGapM"] * 1000), W, inp["eGpa"] * 1000)
         frd, dat = _run(deck, work / case["id"], "frame")
-        s, u = parse_frd_stress(frd), abs(parse_dat_disp(dat)[mid][2])
+        s, u = parse_frd_stress(frd), _deflection(frd, dat, mid)
         return {"status": "ok", "verified": {"stressMpa": round(s, 1), "deflMm": round(u, 2)},
                 "note": f"CalculiX B32R box-section ladder ({inp['railMm']} x {inp['wallMm']} mm rails, three cross members). {inp['loadCase']}. "
                         f"The concept puts the whole load at mid-wheelbase, which gives twice the bending moment of an even spread."}

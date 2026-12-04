@@ -404,11 +404,23 @@ print("wrote", NAME + ".step")
       climate: ctx.env && ctx.env.hot ? { ambientC: ctx.env.hot } : null, design: ctx.d,
       results: Object.fromEntries((ctx.metrics || []).map(m => [m.key, m.value])),
       checks: ctx.checks || [], stressTests: ctx.tests || [],
+      basis: (root.Forge && root.Forge.basis) ? root.Forge.basis(ctx.lab) : null,
       parts: ctx.pick ? { totalUsd: ctx.pick.totalUsd, totalInr: ctx.pick.totalInr, verdict: ctx.pick.verdict, real: Object.fromEntries(Object.entries(ctx.pick.real || {}).filter(([k]) => !/Part$/.test(k))), items: ctx.pick.items } : null,
       // what the Phase 5 solvers will check (verify/run.py reads this block); key matches web/verified/<key>.json
       verification: Verify ? { status: 'not verified', key: Verify.key(ctx.lab, ctx.d, ctx.env), cases: Verify.cases(ctx.lab, ctx.d, ctx.R, ctx.env) }
         : { status: 'not verified', key: null, cases: [] },
     };
+  }
+
+  /* assumptions and sources behind the numbers (Forge.basis), so the printed sheet says what it rests on */
+  function basisHtml(ctx) {
+    const F = (root.Forge && root.Forge.basis) ? root.Forge : (typeof require !== 'undefined' ? (() => { try { return require('../forge/forge-core.js'); } catch (e) { return null; } })() : null);
+    if (!F || !F.basis) return '';
+    const bs = F.basis(ctx.lab);
+    if (!bs.assumptions.length && !bs.sources.length) return '';
+    return `<h2>Model assumptions and sources</h2>
+${bs.assumptions.length ? `<table><tr><th>Assumption</th><th>Value</th><th>Why</th></tr>${bs.assumptions.map(a => `<tr><td>${esc(a.label)}</td><td>${esc(a.value)}${a.unit ? ' ' + esc(a.unit) : ''}</td><td>${esc(a.why)}</td></tr>`).join('')}</table>` : ''}
+<table><tr><th>Data</th><th>Confidence</th><th>Where it comes from</th></tr>${bs.sources.map(s => `<tr><td>${esc(s.table)}</td><td>${esc(s.conf)}</td><td>${esc(s.basis)}</td></tr>`).join('')}</table>`;
   }
 
   /* ---------------------------------------------------------------- spec sheet (HTML, print to PDF) */
@@ -449,6 +461,7 @@ ${ctx.goal ? `<p><b>Mission:</b> ${esc(ctx.goal)}</p>` : ''}
 <table><tbody>${rows(ctx.checks || [], c => `<tr><td>${dot(c.status)}</td><td><b>${esc(c.name)}</b><br>${esc(c.detail)}</td></tr>`)}</tbody></table>
 <h2>Stress tests${ctx.env && ctx.env.hot ? ` (heat tests at ${ctx.env.hot} °C)` : ''}</h2>
 ${ctx.tests && ctx.tests.length ? `<table><tbody>${rows(ctx.tests, t => `<tr><td>${dot(t.status)}</td><td><b>${esc(t.name)}</b>: ${esc(t.headline)}<br><span class="small">${esc(t.detail || '')}</span></td></tr>`)}</tbody></table>` : '<p>Not run yet. Run the stress tests in VEDA before building.</p>'}
+${basisHtml(ctx)}
 <h2>Real parts and cost</h2>
 ${pk && pk.items.length ? `<table><thead><tr><th>Part</th><th>Qty</th><th class="num">USD</th><th class="num">INR</th><th>Fit</th><th>Source</th></tr></thead><tbody>
 ${rows(pk.items, i => `<tr><td><b>${esc(i.role)}</b><br>${esc(i.mfr)} ${esc(i.pn)}${i.spec ? `<br><span class="small">${esc(i.spec)}</span>` : ''}${i.why ? `<br><span class="small">${esc(i.why)}</span>` : ''}</td><td class="num">${esc(i.qty)} ${esc(i.unit)}</td><td class="num">${money(i.totalUsd)}</td><td class="num">${rupees(i.totalUsd * pk.fx)}</td><td>${dot(i.fit)}</td><td class="small">${esc(i.conf)}: ${esc(i.source)}</td></tr>`)}

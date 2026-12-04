@@ -36,7 +36,41 @@
     suv: { name: 'SUV', whkm: 200, kw: 250 }, bus: { name: 'City bus', whkm: 1100, kw: 300 }, truck: { name: 'Heavy truck', whkm: 1300, kw: 600 },
   };
 
-  const CELL_CP = 1000;   // J/kg K, lumped cell heat capacity (Li-ion cells measure about 900-1100)
+  /* Every modelling assumption that is a bare number lives here, with why. VEDA lists them ("what do you assume?"). */
+  const A = {
+    cellCp: 1000,          // J/kg K, lumped cell heat capacity
+    coolArea: 0.8,         // fraction of a cell's surface that touches the coolant or air
+    interconnect: 1.1,     // pack resistance = cells x 1.1 for busbars, welds and fuses
+    chargeWindow: 0.7,     // a "fast charge" is 10 -> 80 % state of charge
+    chargeTaper: 1.15,     // the last part of a fast charge slows down (constant-voltage taper)
+    usable: 0.9 * 0.95,    // usable energy: 90 % depth of discharge x 95 % drivetrain-side efficiency
+    contFrac: { air: 0.35, liquid: 0.55, immersion: 0.7 },   // continuous power as a share of peak, by cooling
+    airCycleLife: 0.85,    // air-cooled packs run hotter and age faster
+    packFixedUsd: 150,     // BMS, enclosure hardware and assembly per pack
+    perCellUsd: 0.05,      // welding and holders per cell
+    frameLoadArm: 4,       // frame bending: whole load at mid-wheelbase (W L / 4), the worst simple case
+    bikeLoadArm: 8,        // a bike's twin-spar frame carries most load along its tubes
+  };
+  const CELL_CP = A.cellCp;
+  const ASSUMPTIONS = {
+    battery: [
+      ['Cell heat capacity', A.cellCp, 'J/kg·K', 'Li-ion cells measure about 900–1100 J/kg·K.'],
+      ['Cooled share of cell surface', A.coolArea, '', 'Cells touch neighbours and holders on part of their surface.'],
+      ['Pack resistance factor', A.interconnect, '×', 'Busbars, welds and fuses add about 10% to the cells’ resistance.'],
+      ['Fast-charge window', '10 → 80', '%', 'The usual fast-charge figure quoted for EVs.'],
+      ['Charge taper', A.chargeTaper, '×', 'The charge slows near full (constant-voltage phase).'],
+      ['Usable energy', +(A.usable * 100).toFixed(1), '%', '90% depth of discharge × 95% efficiency.'],
+      ['Continuous / peak power', 'air 35, liquid 55, immersion 70', '%', 'Better cooling holds more power for longer.'],
+      ['Air-cooled cycle life', A.airCycleLife, '×', 'Hotter packs age faster.'],
+      ['Fixed cost per pack', A.packFixedUsd, 'USD', 'BMS, enclosure hardware and assembly; approximate.'],
+      ['Assembly cost per cell', A.perCellUsd, 'USD', 'Welding and holders; approximate.'],
+    ],
+    vehicle: [
+      ['Frame load case', 'W·L/' + A.frameLoadArm, '', 'Whole test mass at mid-wheelbase: the worst simple case (the CalculiX check spreads it out).'],
+      ['Bike frame load case', 'W·L/' + A.bikeLoadArm, '', 'A twin-spar bike frame carries most load along its tubes.'],
+      ['Pothole', 3, 'g', 'Frame stress test.'],
+    ],
+  };
   /* the calibration in d.cal, if it was measured on this same chemistry, format and cooling */
   function calibrationFor(d) {
     const c = d && d.cal;
@@ -51,25 +85,25 @@
     const fracAdj = k.frac + (d.ctp ? 0.08 : 0) - (d.barrier ? 0.02 : 0);
     const packKg = cellsKg / fracAdj, enclKg = cellsKg * e.m;
     const vnom = d.s * c.v, vmax = d.s * c.vmax, ah = d.p * cellAh, kwh = vnom * ah / 1000;
-    const packR = d.s * cellR / d.p * 1.1;
+    const packR = d.s * cellR / d.p * A.interconnect;
     const iMax = c.dC * ah, peakKw = Math.min(vnom * iMax, vnom * vnom / (4 * packR)) / 1000 * (iMax * packR < vnom * 0.5 ? 1 : 0.8);
     const volL = n * f.ml / 1000 / (fracAdj * 0.85);
-    const area = 6 * Math.pow(f.ml * 1e-6, 2 / 3) * 0.8;  // m² per cell (approx)
+    const area = 6 * Math.pow(f.ml * 1e-6, 2 / 3) * A.coolArea;  // m² per cell (cube of the same volume)
     // Phase 6: correction factors fitted to a real test (d.cal). They only apply to the same cell chemistry, format and
     // cooling they were measured with; change any of those and the plain concept model is back.
     const cal = calibrationFor(d), kHeat = cal ? cal.kHeat : 1, kCool = cal ? cal.kCool : 1;
     const hEff = k.h * kCool;
     const tau = cellKg * CELL_CP / (hEff * area);        // s, cell thermal time constant
     const heatAt = (amps, secs, amb) => { const q = amps / d.p * (amps / d.p) * cellR * kHeat; const dss = q / (hEff * area); return { t: amb + dss * (1 - Math.exp(-secs / tau)), q, dss }; };
-    const usable = kwh * 0.9 * 0.95;
+    const usable = kwh * A.usable;
     const range = usable * 1000 / t.whkm;
     const chargeC = Math.min(c.cC, d.chargeC);
-    const chargeMin = 0.7 / chargeC * 60 * 1.15;
+    const chargeMin = A.chargeWindow / chargeC * 60 * A.chargeTaper;
     const ch = heatAt(chargeC * ah, chargeMin * 60, 25);
-    const cycles = c.cycles * (d.chargeC > c.cC ? 0.6 : d.chargeC > 0.7 * c.cC ? 0.85 : 1) * (d.cooling === 'air' ? 0.85 : 1);
-    const cost = kwh * (c.cost + k.cost + (d.barrier ? 6 : 0)) + 150 + n * 0.05;
+    const cycles = c.cycles * (d.chargeC > c.cC ? 0.6 : d.chargeC > 0.7 * c.cC ? 0.85 : 1) * (d.cooling === 'air' ? A.airCycleLife : 1);
+    const cost = kwh * (c.cost + k.cost + (d.barrier ? 6 : 0)) + A.packFixedUsd + n * A.perCellUsd;
     const res = {
-      vnom, vmax, ah, kwh, packKg, volL, whkg: kwh * 1000 / packKg, whl: kwh * 1000 / volL, peakKw, contKw: peakKw * (d.cooling === 'air' ? 0.35 : d.cooling === 'liquid' ? 0.55 : 0.7),
+      vnom, vmax, ah, kwh, packKg, volL, whkg: kwh * 1000 / packKg, whl: kwh * 1000 / volL, peakKw, contKw: peakKw * A.contFrac[d.cooling],
       range, chargeMin, chargeTemp: ch.t, cycles, concept: c.note ? 1 : 0, lifeKm: cycles * range * 0.9, cost, cells: n, cellWh, cellAh, cellR, packR, tau, enclKg, cellKg, area, hEff, kHeat, cal, chem: c, fmt: f, cool: k, encl: e, tgt: t, heatAt,
     };
     res.checks = [
@@ -267,7 +301,7 @@
     const vmaxPower = vt * 3.6, vmax = Math.min(vmaxPower, b.vcap);
     // chassis stress
     const Z = (a ** 4 - (a - 2 * t) ** 4) / (6 * a);   // mm³ per rail
-    const rails = 2, arm = b.bike ? 8 : 4;   // bikes: triangulated twin-spar frame carries most load axially
+    const rails = 2, arm = b.bike ? A.bikeLoadArm : A.frameLoadArm;
     const bend = (gLoad) => (testMass * gLoad * G * d.wb / arm) * 1000 / (rails * Z);   // MPa
     const cost = (ev ? d.kwh * 130 + d.motorKw * 18 : d.engKw * 30 + 800) + frameKg * m.cost * 6 + b.glider * 9;
     const res = { vmaxPower, mass, testMass, frameKg, ptKg, cda, whkm, range, lper100, t100, t60, vmax, accel, bend, Z, cost, ev, energyKwh, body: b, matl: m, ssf: b.bike ? null : b.track / (2 * b.cgh), tractionN };
@@ -465,6 +499,24 @@
     return { best: ok[0] || null, tried: ex.points.length, passing: ok.length };
   }
 
+  /* ---- where each table's numbers come from. conf: datasheet (one named product), typical (the usual range
+     across products, from manufacturer data and textbooks), estimate (engineering judgement, check before building) */
+  const SOURCES = {
+    CHEM: { conf: 'typical', basis: 'Cell-level values from manufacturer datasheets: NMC 811 like LG INR21700-M50, NCA like Panasonic NCR18650B, LFP prismatic cells, Toshiba SCiB for LTO, first-generation sodium-ion. Costs follow 2024 industry cell-price surveys. Thermal-runaway onsets are typical accelerating-rate calorimetry results. Solid-state numbers are projections, not products.' },
+    FORMAT: { conf: 'typical', basis: 'Cell masses and volumes of common 18650, 21700 and 4680 cells; pouch and blade sizes are representative.' },
+    COOL: { conf: 'typical', basis: 'Heat transfer coefficients from textbook ranges (forced air 10–50, cold plate 100–300, immersion 200–1000 W/m²K). The air value is checked with OpenFOAM in the verify workflow.' },
+    ENCL: { conf: 'estimate', basis: 'Enclosure mass as a share of cell mass, from published pack teardowns; approximate.' },
+    TARGET: { conf: 'typical', basis: 'Energy per km from published vehicle and fleet figures (scooter 30–40 Wh/km, car about 150, city bus about 1.1 kWh/km).' },
+    FUEL: { conf: 'typical', basis: 'Lower heating values and densities from fuel property tables; achievable BMEP and knock limits from engine textbooks.' },
+    BLOCK: { conf: 'estimate', basis: 'Peak cylinder pressure limits and block masses by material, from engine design references; approximate.' },
+    COOLM: { conf: 'estimate', basis: 'Motor cooling: allowed shear stress and continuous share from published EV motor reviews; approximate.' },
+    MAG: { conf: 'typical', basis: 'Magnet grades: maximum working temperatures from NdFeB grade tables (N42 80 °C, N52 60 °C, SH grades 150 °C).' },
+    MOTOR: { conf: 'typical', basis: 'Relative torque, mass and efficiency of radial, axial-flux and induction machines from published reviews. Reference: an EV drive motor near 226 kW, 400 Nm, 49 kg.' },
+    BODY: { conf: 'typical', basis: 'Drag area, rolling resistance and wheelbase of typical vehicles in each class.' },
+    MAT: { conf: 'typical', basis: 'Yield strengths and densities from material data (S275-type mild steel, 6061-T6 aluminium, Ti-6Al-4V); carbon fibre is a design allowable, not a peak value.' },
+    CLIMATES: { conf: 'typical', basis: 'Design hot-day air temperature near each place\'s recorded summer highs.' },
+  };
+
   /* ---- mission climate: one table for VEDA's typed commands and the design agent ----
      hot = design hot-day air temperature in °C, close to each place's recorded summer highs
      (source: national weather-service records; a typical value, not a datasheet). A typed temperature always wins. */
@@ -484,6 +536,21 @@
     return out;
   }
 
-  const Forge = { LABS, evaluate, calibrationFor, CELL_CP, runTests, explore, optimize, CLIMATES, CLIMATE_SOURCE, climateOf, CHEM, FORMAT, COOL, FUEL, MOTOR, MAG, BODY, MAT, round: r };
+  const LAB_TABLES = { battery: ['CHEM', 'FORMAT', 'COOL', 'ENCL', 'TARGET'], engine: ['FUEL', 'BLOCK', 'COOLM', 'MAG', 'MOTOR'], vehicle: ['BODY', 'MAT'], drone: ['CELLS', 'ARM', 'POLAR'] };
+  /* what a lab's numbers rest on: { assumptions: [{label, value, unit, why}], sources: [{table, conf, basis}] } */
+  function basis(lab) {
+    return {
+      assumptions: (ASSUMPTIONS[lab] || []).map(([label, value, unit, why]) => ({ label, value, unit, why })),
+      sources: (LAB_TABLES[lab] || []).filter(t => SOURCES[t]).map(t => Object.assign({ table: t }, SOURCES[t])),
+    };
+  }
+  function basisText(lab) {
+    const b = basis(lab);
+    if (!b.assumptions.length && !b.sources.length) return 'No assumptions are listed for this lab yet.';
+    return (b.assumptions.length ? 'Assumptions: ' + b.assumptions.map(a => `${a.label} ${a.value}${a.unit ? ' ' + a.unit : ''} (${a.why.replace(/\.$/, '')})`).join('; ') + '. ' : '')
+      + 'Where the numbers come from: ' + b.sources.map(s => `${s.basis} [${s.conf}]`).join(' ');
+  }
+
+  const Forge = { LABS, evaluate, calibrationFor, CELL_CP, ASSUMPTIONS, SOURCES, basis, basisText, runTests, explore, optimize, CLIMATES, CLIMATE_SOURCE, climateOf, CHEM, FORMAT, COOL, FUEL, MOTOR, MAG, BODY, MAT, round: r };
   if (typeof module !== 'undefined' && module.exports) module.exports = Forge; else root.Forge = Forge;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -131,7 +131,10 @@ boundaryField
 }}""")
 
 
-def write_case(case: Path, d: float, u: float, nu: float, iters: int = 4000, intensity: float = 0.05) -> None:
+INTENSITY = 0.05   # inlet turbulence intensity behind a cooling fan (assumed)
+
+
+def write_case(case: Path, d: float, u: float, nu: float, iters: int = 4000, intensity: float = INTENSITY) -> None:
     case = Path(case)
     (case / "system").mkdir(parents=True, exist_ok=True)
     (case / "system" / "blockMeshDict").write_text(block_mesh(d))
@@ -244,6 +247,6 @@ def run_case(case: dict, work: Path) -> dict:
     return {"status": "ok" if abs(gap) <= 30 else "warn",
             "verified": {"hW": round(h_cfd, 1)},
             "check": {"hCorrelation": round(h_cb, 1), "gapPct": round(gap, 1), "re": round(re)},
-            "note": (f"OpenFOAM simpleFoam, k-omega SST, {inp['dMm']} mm cell, {u} m/s air, Re {re:.0f}. "
+            "note": (f"OpenFOAM simpleFoam, k-omega SST, {inp['dMm']} mm cell, {u} m/s air with {INTENSITY * 100:.0f}% turbulence (assumed), Re {re:.0f}. "
                      f"Churchill-Bernstein correlation gives {h_cb:.0f} W/m²K ({gap:+.0f}% from the CFD). "
                      f"A single cell in free cross-flow; a tightly packed bank and its duct change h, so treat this as the order of magnitude.")}

@@ -4,9 +4,15 @@
  "fidelity": "verified",
  "title": "NACA 0012 at Re = 6 million, Spalart-Allmaras",
  "solver": "OpenFOAM simpleFoam (2D, steady RANS)",
- "reference": "NASA Langley Turbulence Modeling Resource, case 2DN00 (CFL3D, FUN3D, NTS)",
+ "reference": "NASA Langley Turbulence Modeling Resource, case 2DN00 (CFL3D, FUN3D and NTS with SA on an 897\u00d7257 grid)",
  "referenceUrl": "https://tmbwg.github.io/turbmodels/naca0012_val_sa.html",
  "runDir": "runs/tmr0012_SA_Re6e06",
+ "facts": {
+  "openfoam": "v2412",
+  "model": "SpalartAllmaras",
+  "farfieldChords": 50,
+  "yPlusAvg": 0.43
+ },
  "runs": [
   {
    "level": "medium",

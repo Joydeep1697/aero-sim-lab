@@ -488,13 +488,13 @@
     const ckBad = fresh.R.checks.filter(c => c.status !== 'ok');
     vLines.push(ckBad.length ? `◐ Design checks: ${ckBad.map(c => `${c.name.toLowerCase()} ${c.status === 'fail' ? 'fails' : 'warns'}`).join(', ')}.` : `✓ All ${fresh.R.checks.length} design checks pass.`);
     vLines.push(`${worst(fresh.tests) === 'ok' ? '✓' : worst(fresh.tests) === 'warn' ? '◐' : '✕'} Stress tests: ${fresh.tests.filter(t => t.status === 'ok').length} of ${fresh.tests.length} pass${fresh.tests.some(t => t.status !== 'ok') ? `; ${fresh.tests.filter(t => t.status !== 'ok').map(t => `${lc1(t.name)} ${t.status === 'fail' ? 'fails' : 'warns'}`).join(', ')}` : ''}.`);
-    const hotter = (env.hot || 45) + 5, hotTests = F.runTests(lab, dW, fresh.R, { hot: hotter });
+    const hotter = (env.hot || HEAT_CHECK.base) + HEAT_CHECK.margin, hotTests = F.runTests(lab, dW, fresh.R, { hot: hotter });
     const hotBroke = hotTests.filter((t, i) => RANK[t.status] > RANK[fresh.tests[i].status]);
-    vLines.push(hotBroke.length ? `◐ With 5 °C more heat (${hotter} °C): ${hotBroke.map(t => `${lc1(t.name)} → ${lc1(t.headline)}`).join('; ')}. Little heat margin.` : `✓ With 5 °C more heat (${hotter} °C) nothing new fails.`);
+    vLines.push(hotBroke.length ? `◐ With ${HEAT_CHECK.margin} °C more heat (${hotter} °C): ${hotBroke.map(t => `${lc1(t.name)} → ${lc1(t.headline)}`).join('; ')}. Little heat margin.` : `✓ With ${HEAT_CHECK.margin} °C more heat (${hotter} °C) nothing new fails.`);
     vLines.push(`${same ? '✓' : '✕'} Recomputed from scratch: ${same ? 'identical results' : 'results differ, which is a bug'}.`);
     vLines.push('Fidelity: concept estimate (simplified physics, ±15%). Not verified by a high-fidelity solver or a real test yet.');
     const vStatus = worst(fresh.tests) === 'fail' || fresh.misses.length || fresh.checkFails.length || !same ? 'fail' : (tight.length || hotBroke.length || worst(fresh.tests) === 'warn' || ckBad.length) ? 'warn' : 'ok';
-    yield { step: 'verify', state: 'done', status: vStatus, summary: vStatus === 'ok' ? 'The winner holds up: targets met with margin, every test passes, and 5 °C more heat breaks nothing.' : vStatus === 'warn' ? 'The winner works, with caveats listed below.' : 'The best design still fails something; see the report.', lines: vLines, data: { tight, hotBroke: hotBroke.map(t => t.name) } };
+    yield { step: 'verify', state: 'done', status: vStatus, summary: vStatus === 'ok' ? `The winner holds up: targets met with margin, every test passes, and ${HEAT_CHECK.margin} °C more heat breaks nothing.` : vStatus === 'warn' ? 'The winner works, with caveats listed below.' : 'The best design still fails something; see the report.', lines: vLines, data: { tight, hotBroke: hotBroke.map(t => t.name) } };
 
     /* 8. REPORT */
     yield { step: 'report', state: 'run' };
@@ -506,7 +506,7 @@
       ms.map(([k, l, u, dp]) => `${l} ${k === 'cost' ? '$' + fmt(fresh.R[k], 0) : fmt(fresh.R[k], dp) + (u && u !== 'USD' ? ' ' + u : '')}`).join(', ') + '.',
       `Stress tests${req.env.hot ? ` at ${req.env.hot} °C` : ''}: ${fresh.tests.filter(t => t.status === 'ok').length} of ${fresh.tests.length} pass${fails.length ? `, ${fails.length} fail` : ''}${fresh.tests.some(t => t.status === 'warn') ? `, ${fresh.tests.filter(t => t.status === 'warn').length} warn` : ''}.`,
       ckBad.length ? `Design checks: ${ckBad.map(c => `${lc1(c.name)} ${c.status === 'fail' ? 'fails' : 'warns'} (${c.detail.replace(/\.$/, '')})`).join('; ')}.` : '',
-      hotBroke.length ? `With 5 °C more heat: ${hotBroke.map(t => `${lc1(t.name)} becomes ${t.status === 'fail' ? 'a fail' : 'a warning'}`).join(', ')}.` : '',
+      hotBroke.length ? `With ${HEAT_CHECK.margin} °C more heat: ${hotBroke.map(t => `${lc1(t.name)} becomes ${t.status === 'fail' ? 'a fail' : 'a warning'}`).join(', ')}.` : '',
       fixesWin.length ? `I changed it myself: ${fixesWin.map(e => `${e.rule.toLowerCase()} (${e.change}) because ${lc1(e.test)} was ${lc1(e.before)}`).join('; ')}.` : '',
       rejWin.length ? `Rejected: ${rejWin.slice(0, 2).map(e => `${e.rule.toLowerCase()}, because ${e.why}`).join('; ')}.` : '',
       stuck.length ? `Still open: ${stuck.map(e => `${lc1(e.test)} (${lc1(e.headline)}): ${e.why}`).join(' ')}` : '',
@@ -526,6 +526,8 @@
   }
 
   /* run to the end in one go (node tests, the online tool) */
+  /* the verify step's extra heat check: mission heat (or the battery lab's 45 °C desert-charge case) plus 5 °C of margin */
+  const HEAT_CHECK = { base: 45, margin: 5 };
   function runAll(goal, opts) { const it = run(goal, opts), events = []; let x; while (!(x = it.next()).done) events.push(x.value); return { events, result: x.value }; }
   /* does this sentence ask for a design to a mission? (the console sends these to the agent) */
   function isMission(text) {

@@ -20,6 +20,7 @@
 (function (root) {
 'use strict';
 const G = 9.80665, D2R = Math.PI / 180, LB = 2.20462, FT = 3.28084;
+const CARRIER_T = { b52: 25, max: 250 };   // air-launch carriers: B-52 underwing (Pegasus/X-43A) and Stratolaunch, tonnes
 
 /* ---------------- atmosphere ---------------- */
 function isa(h) {
@@ -523,7 +524,8 @@ function analyse(d) {
   if (C.jet && d.mach < 1) chk(d.mach <= out.Mdd + 0.005, d.mach <= out.Mdd + 0.03, 'Cruise below drag-divergence Mach', `Mdd ${out.Mdd.toFixed(3)}`);
   if (C.jet) chk(d.mach >= E.lo && d.mach <= E.hi, d.mach <= E.hi * 1.05 && d.mach >= E.lo * 0.95, `${E.label} works at Mach ${E.lo}–${E.hi}`, `cruise Mach ${d.mach.toFixed(2)}` + (hs ? `, ${ispMode(d.eng.type, d.mach, fuel)} mode, Isp ${Math.round(ispC)} s` : ''));
   if (hs) chk(q >= 20e3 && q <= 95e3, q >= 12e3 && q <= 120e3, 'Dynamic pressure in the air-breathing corridor 20–95 kPa', `${(q / 1000).toFixed(0)} kPa`);
-  if (!selfTO) checks.push(d.eng.boost ? { state: 'ok', label: `Launch: carrier drop + rocket booster to Mach ${E.start}`, val: `booster ≈ ${(boostM / 1000).toFixed(1)} t` }
+  // drop mass (vehicle + booster) against real carrier aircraft: B-52 class about 25 t (X-43A + Pegasus), Stratolaunch about 250 t
+  if (!selfTO) checks.push(d.eng.boost ? { state: (W0 + boostM) <= CARRIER_T.b52 * 1000 ? 'ok' : (W0 + boostM) <= CARRIER_T.max * 1000 ? 'warn' : 'fail', label: `Launch: carrier drop + rocket booster to Mach ${E.start}`, val: `drop mass ≈ ${((W0 + boostM) / 1000).toFixed(1)} t (booster ${(boostM / 1000).toFixed(1)} t)${(W0 + boostM) > CARRIER_T.max * 1000 ? `; no aircraft can carry more than about ${CARRIER_T.max} t` : (W0 + boostM) > CARRIER_T.b52 * 1000 ? '; needs a Stratolaunch-class carrier' : ''}` }
     : { state: 'fail', label: `${E.label} gives no thrust standing still`, val: 'add a turbine stage (combined cycle) or a rocket booster' });
   if (sup) chk(out.LD >= 0.55 * 4 * (d.mach + 3) / d.mach, out.LD >= 0.35 * 4 * (d.mach + 3) / d.mach, 'Cruise L/D near the Küchemann limit 4(M+3)/M', `${out.LD.toFixed(1)} of ${(4 * (d.mach + 3) / d.mach).toFixed(1)}`);
   if (C.jet) chk(thrustOK, cruiseT > 0.9 * cruiseD, 'Enough thrust at cruise altitude', `${Math.round(cruiseT / 1000)} vs ${Math.round(cruiseD / 1000)} kN`);

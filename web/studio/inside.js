@@ -249,10 +249,11 @@ function weather(d, R, I, wx) {
   const Vlof = 1.1 * Math.sqrt(2 * WS * G / (rho * CLto)), headTO = Math.max(0, -Math.min(0, -wx.wind)) ; // wind <0 is headwind
   const vw = -wx.wind;                                        // headwind positive
   const sg = 1.21 * WS / (rho * CLto * Math.max(Tavg - mu, 0.02)) * Math.pow(Math.max(Vlof - Math.max(Math.min(vw, 15), -5), 1) / Vlof, 2);
-  const tofl = sg * (C.jet ? 1.66 : 1.35) + (C.jet ? 150 : 60);
-  const fix = C.jet ? 150 : 60, k = C.jet ? 1.66 : 1.35;
+  const fix = C.jet ? 150 : 60, k = C.jet ? 1.66 : 1.35;   // field length = ground run x k + fixed air segment (m)
+  const tofl = sg * k + fix;
   const wAllow = tofl <= wx.rwy ? R.W0 : R.W0 * Math.sqrt(Math.max(wx.rwy - fix, 10) / Math.max(tofl - fix, 10));
-  if (R.selfTO === false) res.push({ state: 'ok', label: 'Take-off', val: d.eng.boost ? 'air-launched with a rocket booster' : 'no static thrust: needs a booster' });
+  // no static thrust: it can only leave the ground on a booster, so without one this is a failure, not a pass
+  if (R.selfTO === false) res.push({ state: d.eng.boost ? 'ok' : 'fail', label: 'Take-off', val: d.eng.boost ? 'air-launched with a rocket booster (see the launch check)' : 'no static thrust and no booster: it cannot take off' });
   else chk(tofl <= wx.rwy, tofl <= wx.rwy * 1.1, `Take-off on a ${wx.rwy} m runway`, tofl <= wx.rwy ? `${Math.round(tofl)} m needed` : `${Math.round(tofl)} m: limit weight ${(wAllow / 1000).toFixed(1)} t`);
   // landing
   const Vs = Math.sqrt(2 * R.Wland * G / (rho * R.S * clmax)), Vapp = 1.23 * Vs;

@@ -367,6 +367,17 @@
     : [['enduranceMin', 'Hover time', 'min', 1], ['tw', 'Thrust / weight', '', 2], ['mass', 'Take-off mass', 'kg', 2], ['maxPayload', 'Max payload', 'kg', 2], ['vmax', 'Top speed', 'km/h', 0], ['rangeKm', 'Range', 'km', 1], ['hoverW', 'Hover power', 'W', 0], ['wh', 'Battery', 'Wh', 0], ['vnom', 'Voltage', 'V', 1], ['rpmHover', 'Hover speed', 'rpm', 0], ['fm', 'Rotor figure of merit', '', 2], ['cost', 'Cost', 'USD', 0]];
 
   F.LABS.drone = LAB;
+  F.SOURCES.CELLS = { conf: 'typical', basis: 'LiPo and LiHV pouch packs: energy, C-ratings and resistance from hobby-pack datasheets; Li-ion and LFP drone packs derived from the battery lab cells.' };
+  F.SOURCES.ARM = { conf: 'typical', basis: 'Tube strength and stiffness from material data (6061-T6, pultruded carbon and glass fibre, printed nylon); thinnest walls from suppliers.' };
+  F.SOURCES.POLAR = { conf: 'typical', basis: 'Blade aerofoil polar from aerolab/rotor.py; small props calibrated to the UIUC propeller database (10×4.7: CT 0.11, CP 0.044).' };
+  F.ASSUMPTIONS.drone = [
+    ['Motor efficiency', ETA_M, '', 'Small brushless motors at hover load.'],
+    ['ESC efficiency', ETA_ESC, '', 'Typical for modern ESCs.'],
+    ['Usable battery', USABLE * 100, '%', 'Land with about 15% left to protect the pack.'],
+    ['Avionics power', '5 + 0.5 per kg', 'W', 'Flight controller, GPS, radio and camera.'],
+    ['Motor heating', '80 K at half power', '', 'Winding rise grows with current squared.'],
+    ['Arm load case', 3, 'g', 'Arm bending stress test.'],
+  ];
   Object.assign(F, { Drone: { bemtSolve, propRotor, hoverCoeffs, polar, rhoAt, droneFromParts, designMission, CELLS, ARM, CONFIG } });
   if (typeof module !== 'undefined' && module.exports) module.exports = F;
 })(typeof window !== 'undefined' ? window : globalThis);
