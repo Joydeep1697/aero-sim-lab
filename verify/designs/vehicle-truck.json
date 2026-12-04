@@ -131,6 +131,7 @@
    "detail": "Stability factor 1.13. Lower the centre of gravity (battery in the floor helps)."
   }
  ],
+ "basis": null,
  "parts": {
   "totalUsd": 42326,
   "totalInr": 3724700,

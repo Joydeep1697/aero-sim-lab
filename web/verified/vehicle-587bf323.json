@@ -3,8 +3,8 @@
  "key": "vehicle-587bf323",
  "lab": "vehicle",
  "title": "Petrol hatchback",
- "fidelity": "concept estimate",
- "ran": "2026-12-04 16:48 UTC",
+ "fidelity": "verified",
+ "ran": "2026-12-04 17:02 UTC",
  "design": {
   "body": "hatch",
   "pt": "ice",
@@ -22,11 +22,21 @@
   "aero": 1
  },
  "climate": null,
- "solvers": {},
+ "solvers": {
+  "calculix": "CalculiX 2.21"
+ },
  "validation": {
   "calculix": {
-   "status": "error",
-   "note": "41"
+   "status": "ok",
+   "tipMm": [
+    3.474,
+    3.4847
+   ],
+   "stressMpa": [
+    43.35,
+    43.28
+   ],
+   "note": "Cantilever check against beam theory (CalculiX vs textbook): tip deflection within 5%, root stress within 10%."
   }
  },
  "cases": [
@@ -45,8 +55,12 @@
     "stressMpa": "Peak rail stress",
     "deflMm": "Mid-wheelbase sag"
    },
-   "status": "error",
-   "note": "CalculiX failed its own cantilever check, so this result is not trusted."
+   "status": "ok",
+   "verified": {
+    "stressMpa": 189.1,
+    "deflMm": 11.26
+   },
+   "note": "CalculiX B32R box-section ladder (95 x 3 mm rails, three cross members). Whole test mass spread evenly along both rails, rails resting on the axles. The concept puts the whole load at mid-wheelbase, which gives twice the bending moment of an even spread."
   }
  ]
 }

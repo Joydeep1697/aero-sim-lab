@@ -4,7 +4,7 @@
  "lab": "battery",
  "title": "LFP blade pack",
  "fidelity": "verified",
- "ran": "2026-12-04 16:55 UTC",
+ "ran": "2026-12-04 17:08 UTC",
  "design": {
   "target": "car",
   "chem": "lfp",

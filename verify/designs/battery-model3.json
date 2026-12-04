@@ -111,6 +111,7 @@
    "runaway": false
   }
  ],
+ "basis": null,
  "parts": {
   "totalUsd": 23261,
   "totalInr": 2047000,

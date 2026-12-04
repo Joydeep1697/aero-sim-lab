@@ -4,7 +4,7 @@
  "lab": "battery",
  "title": "Scooter pack",
  "fidelity": "verified",
- "ran": "2026-12-04 16:51 UTC",
+ "ran": "2026-12-04 17:05 UTC",
  "design": {
   "target": "scooter",
   "chem": "nmc",
@@ -501,7 +501,7 @@
     "gapPct": 13.6,
     "re": 2901
    },
-   "note": "OpenFOAM simpleFoam, k-omega SST, 18 mm cell, 3 m/s air, Re 2901. Churchill-Bernstein correlation gives 43 W/m\u00b2K (+14% from the CFD). A single cell in free cross-flow; a tightly packed bank and its duct change h, so treat this as the order of magnitude."
+   "note": "OpenFOAM simpleFoam, k-omega SST, 18 mm cell, 3 m/s air with 5% turbulence (assumed), Re 2901. Churchill-Bernstein correlation gives 43 W/m\u00b2K (+14% from the CFD). A single cell in free cross-flow; a tightly packed bank and its duct change h, so treat this as the order of magnitude."
   }
  ]
 }

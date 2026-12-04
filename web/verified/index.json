@@ -5,7 +5,7 @@
    "key": "battery-068741f5",
    "lab": "battery",
    "title": "LFP blade pack",
-   "ran": "2026-12-04 16:55 UTC",
+   "ran": "2026-12-04 17:08 UTC",
    "cases": {
     "cell-heat-peak": "ok",
     "cell-heat-charge": "ok"
@@ -15,7 +15,7 @@
    "key": "battery-7576782c",
    "lab": "battery",
    "title": "Scooter pack",
-   "ran": "2026-12-04 16:55 UTC",
+   "ran": "2026-12-04 17:08 UTC",
    "cases": {
     "cell-heat-peak": "ok",
     "cell-heat-charge": "ok",
@@ -26,7 +26,7 @@
    "key": "battery-9694c8ff",
    "lab": "battery",
    "title": "Long-range EV car",
-   "ran": "2026-12-04 16:48 UTC",
+   "ran": "2026-12-04 17:02 UTC",
    "cases": {
     "cell-heat-peak": "ok",
     "cell-heat-charge": "ok"
@@ -36,7 +36,7 @@
    "key": "battery-d51c1b05",
    "lab": "battery",
    "title": "Scooter pack",
-   "ran": "2026-12-04 16:51 UTC",
+   "ran": "2026-12-04 17:05 UTC",
    "cases": {
     "cell-heat-peak": "ok",
     "cell-heat-charge": "ok",
@@ -47,7 +47,7 @@
    "key": "battery-f5f895ce",
    "lab": "battery",
    "title": "Sodium-ion bus",
-   "ran": "2026-12-04 16:51 UTC",
+   "ran": "2026-12-04 17:05 UTC",
    "cases": {
     "cell-heat-peak": "unsupported",
     "cell-heat-charge": "unsupported"
@@ -57,45 +57,45 @@
    "key": "drone-3e2d8a6c",
    "lab": "drone",
    "title": "Dubai delivery octo",
-   "ran": "2026-12-04 16:55 UTC",
+   "ran": "2026-12-04 17:08 UTC",
    "cases": {
-    "arm-3g": "error"
+    "arm-3g": "ok"
    }
   },
   {
    "key": "drone-d52a6c7e",
    "lab": "drone",
    "title": "Camera quad (Phantom class)",
-   "ran": "2026-12-04 16:51 UTC",
+   "ran": "2026-12-04 17:05 UTC",
    "cases": {
-    "arm-3g": "error"
+    "arm-3g": "ok"
    }
   },
   {
    "key": "vehicle-49358694",
    "lab": "vehicle",
    "title": "Electric pickup",
-   "ran": "2026-12-04 16:55 UTC",
+   "ran": "2026-12-04 17:08 UTC",
    "cases": {
-    "frame-3g": "error"
+    "frame-3g": "ok"
    }
   },
   {
    "key": "vehicle-587bf323",
    "lab": "vehicle",
    "title": "Petrol hatchback",
-   "ran": "2026-12-04 16:48 UTC",
+   "ran": "2026-12-04 17:02 UTC",
    "cases": {
-    "frame-3g": "error"
+    "frame-3g": "ok"
    }
   },
   {
    "key": "vehicle-e99db410",
    "lab": "vehicle",
    "title": "EV sedan",
-   "ran": "2026-12-04 16:55 UTC",
+   "ran": "2026-12-04 17:08 UTC",
    "cases": {
-    "frame-3g": "error"
+    "frame-3g": "ok"
    }
   }
  ]

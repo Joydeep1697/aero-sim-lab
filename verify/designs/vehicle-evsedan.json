@@ -131,6 +131,7 @@
    "detail": "Stability factor 1.58. "
   }
  ],
+ "basis": null,
  "parts": {
   "totalUsd": 27227,
   "totalInr": 2396000,

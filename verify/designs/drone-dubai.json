@@ -133,6 +133,7 @@
    "detail": "Pack 40.2 V resting at 15%.  Enough thrust left to land safely."
   }
  ],
+ "basis": null,
  "parts": {
   "totalUsd": 8895,
   "totalInr": 782800,

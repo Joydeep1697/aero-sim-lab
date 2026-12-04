@@ -3,8 +3,8 @@
  "key": "drone-d52a6c7e",
  "lab": "drone",
  "title": "Camera quad (Phantom class)",
- "fidelity": "concept estimate",
- "ran": "2026-12-04 16:51 UTC",
+ "fidelity": "verified",
+ "ran": "2026-12-04 17:05 UTC",
  "design": {
   "config": "quad",
   "payload": 0.2,
@@ -23,11 +23,21 @@
   "mah": 5870
  },
  "climate": null,
- "solvers": {},
+ "solvers": {
+  "calculix": "CalculiX 2.21"
+ },
  "validation": {
   "calculix": {
-   "status": "error",
-   "note": "41"
+   "status": "ok",
+   "tipMm": [
+    3.474,
+    3.4847
+   ],
+   "stressMpa": [
+    43.35,
+    43.28
+   ],
+   "note": "Cantilever check against beam theory (CalculiX vs textbook): tip deflection within 5%, root stress within 10%."
   }
  },
  "cases": [
@@ -47,8 +57,12 @@
     "stressMpa": "Peak arm stress",
     "tipMm": "Tip deflection"
    },
-   "status": "error",
-   "note": "CalculiX failed its own cantilever check, so this result is not trusted."
+   "status": "ok",
+   "verified": {
+    "stressMpa": 10.35,
+    "tipMm": 0.19
+   },
+   "note": "CalculiX B32R pipe beam, root clamped, 9.9 N at the motor. Safety factor 48.3 on 500 MPa."
   }
  ]
 }
