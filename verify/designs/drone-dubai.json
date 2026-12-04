@@ -93,16 +93,17 @@
    "status": "fail",
    "headline": "In 50 °C air: pack 68 °C, motors 56 °C, thrust/weight 1.91",
    "temp": 68.42662225413554,
-   "motorTemp": 56.18112358202417,
+   "motorTemp": 56.18112358202418,
    "detail": "Hover power rises to 3259 W. The pack passes its 60 °C limit: shade it, add airflow or land earlier."
   },
   {
    "id": "gust",
-   "name": "15 m/s gust",
-   "desc": "Side gust of 54 km/h while hovering",
+   "name": "Gust",
+   "desc": "Side gust of 15 m/s (54 km/h) while hovering, or the mission gusts if stronger",
    "status": "ok",
-   "headline": "Gust force 89 N, tilt 20°, thrust margin 1.75×",
+   "headline": "54 km/h gust: 89 N, tilt 20°, thrust margin 1.75×",
    "gust": 88.65427263494041,
+   "gustMs": 15,
    "tilt": 20.261387296090785,
    "detail": "Holds position."
   },

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VEDA Design · pitch</title>
+<meta name="description" content="VEDA: an AI agent that designs machines for Dubai conditions, stress-tests them, fixes them and hands over a build pack.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE an engineer presenting evidence: short claims, big numbers, every number traceable
+   IDEA the VEDA control room: dark glass, cyan for the agent, amber for heat, green/red for pass/fail
+   LAYOUT laptop: one 16:9 slide per screen, arrow keys or buttons; phone: slides stack and scroll; print: one slide per landscape page */
+:root{color-scheme:dark;--bg:#060d18;--glass:rgba(10,24,44,.82);--edge:rgba(90,215,255,.22);--holo:#5ad7ff;--heat:#ffb347;--ink:#e7f3ff;--mute:#8aa3bf;--ok:#3ddc97;--warn:#ffc04d;--fail:#ff5d73}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif}
+body{background:radial-gradient(circle at 70% 10%,#0b2238 0,#060d18 55%) fixed}
+a{color:var(--holo)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--holo);outline-offset:2px}
+.deck{display:grid;gap:22px;padding:18px;max-width:1280px;margin:0 auto}
+.slide{position:relative;background:var(--glass);border:1px solid var(--edge);border-radius:16px;padding:clamp(18px,3.2vw,44px);display:flex;flex-direction:column;gap:14px;overflow:hidden}
+.slide .no{position:absolute;right:18px;top:14px;font:600 12px Inter;color:var(--mute)}
+.kicker{font:700 12px Inter;letter-spacing:.18em;text-transform:uppercase;color:var(--holo)}
+h1,h2{font-family:Orbitron,Inter,sans-serif;margin:0;line-height:1.1;letter-spacing:.02em}
+h1{font-size:clamp(34px,6vw,72px);text-shadow:0 0 28px rgba(90,215,255,.5)}
+h1 span,h2 span{color:var(--heat)}
+h2{font-size:clamp(22px,3vw,36px)}
+.lead{font-size:clamp(17px,2vw,22px);color:#cfe6ff;max-width:60ch;margin:0}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.card{background:rgba(0,0,0,.28);border:1px solid var(--edge);border-radius:12px;padding:14px}
+.card h3{margin:0 0 6px;font-size:15px;color:#fff}
+.card p{margin:0;color:var(--mute);font-size:14px}
+.big{font:900 clamp(28px,4vw,46px)/1 Orbitron,Inter,sans-serif;color:#fff;display:block;margin-bottom:6px}
+.big.heat{color:var(--heat)}.big.ok{color:var(--ok)}
+.src{font-size:12px;color:var(--mute)}
+.src a{color:var(--mute)}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ol.steps li{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:start;font-size:14px;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.25);border-left:3px solid var(--holo)}
+ol.steps li b{text-transform:uppercase;font-size:12px;letter-spacing:.1em;color:var(--holo)}
+ol.steps li.warn{border-color:var(--warn)}ol.steps li.fail{border-color:var(--fail)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid rgba(90,215,255,.12);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:12px}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.d-ok{background:var(--ok)}.d-warn{background:var(--warn)}.d-fail{background:var(--fail)}
+.badge{display:inline-block;font:700 11px Inter;letter-spacing:.08em;text-transform:uppercase;border:1px solid currentColor;border-radius:6px;padding:2px 7px;color:var(--heat)}
+.badge.v{color:var(--ok)}
+.safety{border:1px solid var(--heat);color:#ffe3bd;border-radius:10px;padding:10px 12px;font-size:14px}
+.cta{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--edge);background:rgba(90,215,255,.12);color:#fff;font:600 15px Inter;text-decoration:none;cursor:pointer}
+.btn.primary{background:var(--holo);color:#02101c;border-color:var(--holo)}
+.nav{position:fixed;right:14px;bottom:14px;display:none;gap:8px;z-index:5}
+.nav .btn{min-width:44px;justify-content:center}
+.wait{color:var(--mute);font-style:italic}
+@media (min-width:900px) and (min-height:560px){
+  html{scroll-snap-type:y mandatory}
+  .deck{padding:0;gap:0;max-width:none}
+  .slide{height:100vh;border-radius:0;border:0;border-bottom:1px solid var(--edge);scroll-snap-align:start;justify-content:center;padding:4vh 7vw}
+  .nav{display:flex}
+  #val th,#val td{padding:3px 8px;font-size:12.5px}
+  .slide.dense{justify-content:flex-start;padding-top:3vh}
+  .slide.dense .card{padding:10px 12px}
+}
+@media print{
+  @page{size:A4 landscape;margin:0}
+  html,body{background:#060d18;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .deck{padding:0;gap:0}
+  .slide{height:100vh;break-after:page;border-radius:0;justify-content:center;padding:5vh 6vw}
+  .nav,.noprint{display:none!important}
+}
+</style>
+</head>
+<body>
+<main class="deck" id="deck">
+
+<section class="slide" aria-labelledby="s1">
+  <div class="kicker">Create AI Agents Championship · Best Business AI Agent</div>
+  <h1 id="s1">VEDA <span>DESIGN</span></h1>
+  <p class="lead">Tell VEDA what you need in one sentence. It designs the machine, breaks it in a Dubai summer, fixes what failed, checks the result with real solvers and hands you a build pack.</p>
+  <div class="grid">
+    <div class="card"><span class="big" id="c-tried">…</span><p>designs VEDA builds and tests for one goal, in your browser</p></div>
+    <div class="card"><span class="big heat">50 °C</span><p>plus sandstorm and Shamal wind: the Dubai stress test</p></div>
+    <div class="card"><span class="big ok" id="c-ver">…</span><p>results checked by PyBaMM, CalculiX and OpenFOAM</p></div>
+  </div>
+  <div class="cta noprint"><a class="btn primary" href="../forge/#battery">Open VEDA</a><a class="btn" href="#s9">Try it yourself</a><button class="btn" type="button" onclick="print()">Save as PDF</button></div>
+  <p class="src">Joydeep Das, aeronautical engineer · every number on these slides is computed live from VEDA's models and verified results, or quoted with its source.</p>
+</section>
+
+<section class="slide" aria-labelledby="s2">
+  <div class="kicker">The problem</div>
+  <h2 id="s2">Dubai is hard on <span>machines</span></h2>
+  <div class="grid" id="facts"></div>
+  <p class="lead">A battery pack that is fine in Europe can overheat here. Getting it right takes battery, thermal and structures know-how, and rounds of prototypes. Most fleets and small builders do not have that team.</p>
+</section>
+
+<section class="slide" aria-labelledby="s3">
+  <div class="kicker">The agent, live</div>
+  <h2 id="s3">One sentence in, a tested design out</h2>
+  <p class="lead" id="goal"></p>
+  <ol class="steps" id="steps"><li><b>running</b><span class="wait">VEDA is designing in your browser…</span></li></ol>
+  <p class="src">This run happens now, on this page, with VEDA's offline planner (no server). Online, VEDA's reasoning drives the same tools and writes the explanations.</p>
+</section>
+
+<section class="slide" aria-labelledby="s4">
+  <div class="kicker">Dubai scenario</div>
+  <h2 id="s4">50 °C, sandstorm, <span>Shamal</span> wind</h2>
+  <div class="grid" id="dubai"></div>
+  <p class="src">Concept estimates. Sandstorm: clogged filters pass half the cooling air (an estimate, labelled in the app). Shamal: 47 km/h steady, 61 km/h gusts.</p>
+</section>
+
+<section class="slide dense" aria-labelledby="s5">
+  <div class="kicker">Proof</div>
+  <h2 id="s5">Concept estimate vs <span>verified</span></h2>
+  <div class="scroll"><table id="val"><thead><tr><th>Design</th><th>What</th><th>Solver</th><th>Concept</th><th>Verified</th><th>Difference</th></tr></thead><tbody><tr><td colspan="6" class="wait">Loading verified results…</td></tr></tbody></table></div>
+  <div class="grid">
+    <div class="card"><h3>CFD pipeline vs NASA</h3><p id="cfd" class="wait">…</p></div>
+    <div class="card"><h3>Sim-to-real</h3><p id="s2r" class="wait">…</p></div>
+    <div class="card"><h3>Honest by design</h3><p>VEDA never hides a failing check. The car frame model is about twice as cautious as the beam solver, and the app says so.</p></div>
+  </div>
+</section>
+
+<section class="slide" aria-labelledby="s6">
+  <div class="kicker">From screen to workshop</div>
+  <h2 id="s6">A build pack, not just a <span>picture</span></h2>
+  <div class="grid">
+    <div class="card"><h3>Spec sheet</h3><p>Every result, its assumptions and their sources, ready to print.</p></div>
+    <div class="card"><h3>Real parts + prices</h3><p>Cells, BMS, fuses, wire, motors and controllers with part numbers, in USD and INR, each marked datasheet, typical or estimate.</p></div>
+    <div class="card"><h3>Wiring, test plan, CAD</h3><p>Wiring diagram, a test plan with the predicted values to check, and a CadQuery script that writes a STEP file.</p></div>
+  </div>
+  <p class="lead" id="pack"></p>
+  <p class="safety">Safety: battery packs and motors can cause fire, burns and electric shock. Build and test with a qualified person, fusing, a BMS and a fire-safe test area.</p>
+</section>
+
+<section class="slide" aria-labelledby="s7">
+  <div class="kicker">Value</div>
+  <h2 id="s7">Delivery fleets: the first <span>market</span></h2>
+  <div class="grid" id="market"></div>
+  <p class="src" id="marketNote"></p>
+</section>
+
+<section class="slide" aria-labelledby="s8">
+  <div class="kicker">Plan</div>
+  <h2 id="s8">What comes <span>next</span></h2>
+  <div class="grid">
+    <div class="card"><h3>Now</h3><p>Working agent: battery, motor, vehicle, drone and aircraft labs; Dubai scenario; build packs; solver checks on free GitHub runners; works offline and on a phone.</p></div>
+    <div class="card"><h3>Next: a real pack</h3><p>Build a small 48 V scooter pack from a VEDA build pack, log temperature, voltage and current, and fit the model to the measurement.</p></div>
+    <div class="card"><h3>Then: a fleet pilot</h3><p>Design and test packs for one Dubai delivery fleet with its real routes, prices and swap stations. Partner wanted.</p></div>
+    <div class="card"><h3>Business model (proposed)</h3><p>The concept tool stays free. Fleets and builders pay for verified build packs, fleet studies and measured calibration.</p></div>
+  </div>
+</section>
+
+<section class="slide" aria-labelledby="s9">
+  <div class="kicker">Try it</div>
+  <h1 id="s9" style="font-size:clamp(30px,5vw,60px)">VEDA <span>DESIGN</span></h1>
+  <p class="lead">Open the Battery Lab, tap “Design for me”, or type: <em>“Design a battery pack for Dubai delivery scooters: 50 °C summers, 150 km a day, under $800.”</em></p>
+  <div class="cta"><a class="btn primary" href="../forge/#battery">Battery, vehicle and drone labs</a><a class="btn" href="../studio/">Aircraft studio</a><a class="btn" href="https://github.com/Joydeep1697/aero-sim-lab">Source code</a></div>
+  <p class="src">joydeep1697.github.io/aero-sim-lab · Joydeep Das · Results are concept estimates unless marked verified.</p>
+  <p class="src" id="cites"></p>
+</section>
+
+</main>
+<nav class="nav noprint" aria-label="Slides"><button class="btn" id="prev" type="button" aria-label="Previous slide">↑</button><button class="btn" id="next" type="button" aria-label="Next slide">↓</button></nav>
+<script src="../forge/forge-core.js?v=1797100001"></script>
+<script src="../forge/drone-core.js?v=1797100001"></script>
+<script src="../forge/agent-core.js?v=1797100001"></script>
+<script src="../shared/calib-core.js?v=1797100001"></script>
+<script src="pitch-core.js?v=1797100001"></script>
+<script src="pitch.js?v=1797100001"></script>
+</body>
+</html>

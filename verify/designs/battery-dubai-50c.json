@@ -1,0 +1,402 @@
+{
+ "schema": "veda-design/1",
+ "generator": "VEDA Design",
+ "created": "2026-12-04",
+ "fidelity": "concept estimate",
+ "title": "Dubai delivery pack",
+ "lab": "battery",
+ "goal": null,
+ "climate": {
+  "ambientC": 50
+ },
+ "design": {
+  "target": "scooter",
+  "chem": "lfp",
+  "format": "c21700",
+  "s": 20,
+  "p": 20,
+  "cooling": "air",
+  "barrier": true,
+  "enclosure": "aluminium",
+  "ctp": false,
+  "chargeC": 1
+ },
+ "results": {
+  "kwh": 4.62,
+  "range": 112.9,
+  "vnom": 64,
+  "peakKw": 13.9,
+  "packKg": 40,
+  "whkg": 115.5,
+  "volL": 16.3,
+  "chargeMin": 48.3,
+  "cycles": 3400,
+  "lifeKm": 345351.6,
+  "cost": 636.6
+ },
+ "checks": [
+  {
+   "name": "Voltage class",
+   "status": "ok",
+   "detail": "64 V nominal: high-voltage pack, needs HV safety and isolation monitoring."
+  },
+  {
+   "name": "Power for the vehicle",
+   "status": "ok",
+   "detail": "14 kW peak vs about 6 kW a scooter needs."
+  },
+  {
+   "name": "Range",
+   "status": "ok",
+   "detail": "About 113 km on a scooter at 35 Wh/km."
+  },
+  {
+   "name": "Fast-charge heat",
+   "status": "ok",
+   "detail": "Cells reach about 27 °C charging 10→80% in 48 min at 25 °C."
+  },
+  {
+   "name": "Cell count",
+   "status": "ok",
+   "detail": "400 cells (20s20p). Manageable assembly."
+  },
+  {
+   "name": "Charge rate vs chemistry",
+   "status": "ok",
+   "detail": "1C requested; LFP handles about 2C."
+  }
+ ],
+ "stressTests": [
+  {
+   "id": "desert",
+   "name": "Desert fast charge",
+   "desc": "45 °C air (or the mission heat), fastest allowed charge 10→80%",
+   "status": "ok",
+   "headline": "Peak cell temperature 52 °C in 50 °C air",
+   "detail": "Stays in the safe window.",
+   "temp": 51.592442099903685
+  },
+  {
+   "id": "cold",
+   "name": "Himalayan cold start",
+   "desc": "−20 °C, full power demand",
+   "status": "ok",
+   "headline": "60% capacity, 5 kW peak",
+   "detail": "Range drops to about 68 km. Power stays usable.",
+   "temp": -20
+  },
+  {
+   "id": "climb",
+   "name": "Ghat hill climb",
+   "desc": "Peak power for 2 minutes at 35 °C (or the mission heat)",
+   "status": "ok",
+   "headline": "Cells reach 52 °C after 2 min",
+   "detail": "Holds full power.",
+   "temp": 52.30214543244434
+  },
+  {
+   "id": "crash",
+   "name": "Crash pulse 30 g",
+   "desc": "Pack mounts and enclosure under a 30 g deceleration",
+   "status": "ok",
+   "headline": "Safety factor 1.83",
+   "detail": "12 kN load vs 22 kN enclosure capacity (Aluminium)."
+  },
+  {
+   "id": "runaway",
+   "name": "Single-cell thermal runaway",
+   "desc": "One cell fails; does the fire spread?",
+   "status": "ok",
+   "headline": "Contained; neighbours reach 37 °C",
+   "detail": "Runaway starts near 260 °C for LFP. Good margin.",
+   "temp": 37.474,
+   "runaway": false
+  }
+ ],
+ "basis": null,
+ "parts": {
+  "totalUsd": 1042,
+  "totalInr": 91700,
+  "verdict": "warn",
+  "real": {
+   "cell": "IFR32700 6000 mAh",
+   "s": 20,
+   "p": 12,
+   "kwh": 4.608,
+   "cellsKg": 34.8,
+   "vnom": 64,
+   "vfull": 73,
+   "ah": 72,
+   "amps": 93.75
+  },
+  "items": [
+   {
+    "role": "Cells",
+    "id": "lfp-32700-6ah",
+    "mfr": "Generic (several makers)",
+    "pn": "IFR32700 6000 mAh",
+    "name": "LFP 32700 6 Ah",
+    "qty": 240,
+    "unit": "pcs",
+    "unitUsd": 3,
+    "totalUsd": 720,
+    "conf": "typical",
+    "source": "Typical IFR32700 6000 mAh vendor datasheets (3C continuous); quality varies by maker",
+    "spec": "20S12P · 64 V · 72 Ah · 4.61 kWh",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Cell spacers",
+    "id": "holder-32700",
+    "mfr": "Generic",
+    "pn": "32700 cell spacer (single)",
+    "name": "32700 cell spacer",
+    "qty": 480,
+    "unit": "pcs",
+    "unitUsd": 0.07,
+    "totalUsd": 33.6,
+    "conf": "estimate",
+    "source": "Generic snap-together plastic spacers, two per cell",
+    "spec": "two per cell",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Cell interconnect",
+    "id": "nickel-0.2x8",
+    "mfr": "Generic",
+    "pn": "Pure nickel strip 0.2 × 8 mm",
+    "name": "Nickel strip 0.2 × 8 mm",
+    "qty": 10.5,
+    "unit": "m",
+    "unitUsd": 1.2,
+    "totalUsd": 12.6,
+    "conf": "typical",
+    "source": "Typical ampacity for short spot-welded pure nickel strip; stack strips for more current",
+    "spec": "1 layer per link for 7.8 A per cell",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "BMS",
+    "id": "daly-smart",
+    "mfr": "Daly",
+    "pn": "Smart BMS 20S 100A",
+    "name": "Daly smart BMS",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 46,
+    "totalUsd": 46,
+    "conf": "typical",
+    "source": "Daly smart BMS listings (3-24S, 20-250 A); price varies by seller",
+    "spec": "20S, 100 A",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Main fuse",
+    "id": "fuse-dc-125v",
+    "mfr": "Generic",
+    "pn": "DC fuse 125 A, 125 V DC",
+    "name": "DC-rated fuse, 125 V class",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 14,
+    "totalUsd": 14,
+    "conf": "estimate",
+    "source": "Generic: choose a fuse rated for DC at or above the pack's full-charge voltage",
+    "spec": "125 A, rated ≥ 73 V DC",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Pre-charge",
+    "id": "precharge-kit",
+    "mfr": "Generic",
+    "pn": "Pre-charge relay + resistor",
+    "name": "Pre-charge circuit",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 45,
+    "totalUsd": 45,
+    "conf": "estimate",
+    "source": "Generic pre-charge relay and power resistor for capacitor inrush",
+    "spec": "limits the inrush into the controller capacitors",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Charger",
+    "id": "charger-cccv",
+    "mfr": "Generic",
+    "pn": "CC/CV charger 73 V 10 A",
+    "name": "Constant-current / constant-voltage charger",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 83.7,
+    "totalUsd": 83.7,
+    "conf": "estimate",
+    "source": "Generic e-bike and scooter chargers; set to the pack's full-charge voltage",
+    "spec": "73 V full charge, 10 A (7.2 h from empty)",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Enclosure",
+    "id": null,
+    "mfr": "Custom",
+    "pn": "—",
+    "name": "Aluminium enclosure, about 25.1 L",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 65.08,
+    "totalUsd": 65.08,
+    "conf": "estimate",
+    "source": "VEDA estimate: bent and riveted aluminium sheet, IP65 seals, about 55% cell fill",
+    "spec": "",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Main leads",
+    "id": "wire-6awg",
+    "mfr": "Generic",
+    "pn": "Welding cable 6 AWG",
+    "name": "6 AWG cable",
+    "qty": 1,
+    "unit": "m",
+    "unitUsd": 4.5,
+    "totalUsd": 4.5,
+    "conf": "estimate",
+    "source": "Conservative ampacity for short runs in free air; derate in heat",
+    "spec": "100 A rating vs 94 A",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Main connector",
+    "id": "anderson-sb120",
+    "mfr": "Anderson Power Products",
+    "pn": "SB120",
+    "name": "Anderson SB120 pair",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 18,
+    "totalUsd": 18,
+    "conf": "datasheet",
+    "source": "Anderson Power SB120 datasheet (120 A, 600 V)",
+    "spec": "120 A, 600 V",
+    "fit": "ok",
+    "why": ""
+   }
+  ]
+ },
+ "verification": {
+  "status": "not verified",
+  "key": "battery-67d0ee76",
+  "cases": [
+   {
+    "id": "cell-heat-peak",
+    "solver": "pybamm",
+    "title": "Cell heat: 2 min at peak power",
+    "inputs": {
+     "chem": "lfp",
+     "chemName": "LFP",
+     "format": "c21700",
+     "cellAh": 3.6094,
+     "cellR": 0.012468,
+     "cellKg": 0.07,
+     "areaM2": 0.004016,
+     "hW": 25,
+     "vMax": 3.65,
+     "vNom": 3.2,
+     "paramSet": "Prada2013",
+     "geom": {
+      "dMm": 21,
+      "hMm": 70
+     },
+     "mode": "discharge",
+     "cellA": 10.828,
+     "seconds": 120,
+     "ambientC": 50,
+     "startSoc": 1
+    },
+    "concept": {
+     "tEndC": 52.3
+    },
+    "units": {
+     "tEndC": "°C",
+     "tMaxC": "°C",
+     "vMinV": "V"
+    },
+    "labels": {
+     "tEndC": "Cell temperature at the end",
+     "tMaxC": "Hottest moment",
+     "vMinV": "Lowest cell voltage"
+    }
+   },
+   {
+    "id": "cell-heat-charge",
+    "solver": "pybamm",
+    "title": "Cell heat: 1C fast charge in 50 °C air",
+    "inputs": {
+     "chem": "lfp",
+     "chemName": "LFP",
+     "format": "c21700",
+     "cellAh": 3.6094,
+     "cellR": 0.012468,
+     "cellKg": 0.07,
+     "areaM2": 0.004016,
+     "hW": 25,
+     "vMax": 3.65,
+     "vNom": 3.2,
+     "paramSet": "Prada2013",
+     "geom": {
+      "dMm": 21,
+      "hMm": 70
+     },
+     "mode": "charge",
+     "cellA": 3.609,
+     "seconds": 2898,
+     "ambientC": 50,
+     "startSoc": 0.1,
+     "endSoc": 0.8
+    },
+    "concept": {
+     "tEndC": 51.6
+    },
+    "units": {
+     "tEndC": "°C",
+     "tMaxC": "°C",
+     "vMaxV": "V"
+    },
+    "labels": {
+     "tEndC": "Cell temperature at the end",
+     "tMaxC": "Hottest moment",
+     "vMaxV": "Highest cell voltage"
+    }
+   },
+   {
+    "id": "air-cooling-h",
+    "solver": "openfoam",
+    "title": "Air cooling: heat transfer around one 21 mm cell at 3 m/s",
+    "inputs": {
+     "dMm": 21,
+     "airSpeed": 3,
+     "ambientC": 50,
+     "wallC": 65
+    },
+    "concept": {
+     "hW": 25
+    },
+    "units": {
+     "hW": "W/m²K"
+    },
+    "labels": {
+     "hW": "Heat transfer coefficient"
+    }
+   }
+  ]
+ }
+}

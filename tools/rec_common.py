@@ -33,4 +33,4 @@ def to_mp4(webm, mp4):
     tmp = str(mp4) + '.part.mp4'
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(webm), '-vf', 'fps=30,format=yuv420p,scale=1280:720',
                     '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-movflags', '+faststart', '-an', tmp], check=True)
-    Path(tmp).rename(mp4)
+    Path(tmp).replace(mp4)   # replace, not rename: Windows will not rename over an existing file

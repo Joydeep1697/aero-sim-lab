@@ -481,7 +481,7 @@
     for (const c of cands) { c.after = assess(lab, c.after.d, env, cons); c.name = describe(lab, c.after.d); }
     const clean = cands.filter(c => worst(c.after.tests) !== 'fail' && !c.after.misses.length && !c.after.checkFails.length);
     yield { step: 'retest', state: 'done', status: clean.length ? 'ok' : 'fail',
-      summary: `${clean.length} of ${cands.length} now pass every stress test${relaxed ? '' : ' and target'} (before: ${cands.filter(c => worst(c.before.tests) !== 'fail').length}).`,
+      summary: `${relaxed ? cands.filter(c => worst(c.after.tests) !== 'fail').length : clean.length} of ${cands.length} now pass every stress test${relaxed ? '' : ' and target'} (before: ${cands.filter(c => worst(c.before.tests) !== 'fail' && (relaxed || (!c.before.misses.length && !c.before.checkFails.length))).length}).`,
       lines: cands.map(c => `#${c.i} ${dots(c.before.tests)} → ${dots(c.after.tests)}  ${c.name}${c.after.misses.length ? ` (misses ${c.after.misses.map(m => keyName(m.key)).join(', ')})` : ''}`),
       data: cands.map(c => ({ i: c.i, name: c.name, d: c.after.d, tests: c.after.tests.map(t => ({ id: t.id, name: t.name, status: t.status, headline: t.headline })), before: c.before.tests.map(t => t.status) })) };
 

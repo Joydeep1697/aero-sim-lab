@@ -98,11 +98,12 @@
   },
   {
    "id": "gust",
-   "name": "15 m/s gust",
-   "desc": "Side gust of 54 km/h while hovering",
+   "name": "Gust",
+   "desc": "Side gust of 15 m/s (54 km/h) while hovering, or the mission gusts if stronger",
    "status": "ok",
-   "headline": "Gust force 5 N, tilt 19°, thrust margin 2.7×",
+   "headline": "54 km/h gust: 5 N, tilt 19°, thrust margin 2.7×",
    "gust": 4.676684407672313,
+   "gustMs": 15,
    "tilt": 19.481718260701236,
    "detail": "Holds position."
   },

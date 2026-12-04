@@ -1,62 +1,112 @@
-"""Record the VEDA demo video from the live studio (run in CI: python tools/record_veda_demo.py out.mp4)."""
-import sys, time, shutil
+"""Record the 2-minute VEDA demo video (script: docs/demo-script.md).
+
+    python tools/record_veda_demo.py videos/veda-demo.mp4
+
+Films the live site by default. VEDA_URL points it elsewhere (e.g. http://localhost:8765/),
+VEDA_CHANNEL=chrome uses the installed Google Chrome instead of Playwright's Chromium.
+Numbers in captions are read from the page at recording time, never typed in here.
+"""
+import os, sys, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).parent))
 from rec_common import setup, caption, card, to_mp4
 
-URL = 'https://joydeep1697.github.io/aero-sim-lab/studio/'
+BASE = os.environ.get('VEDA_URL', 'https://joydeep1697.github.io/aero-sim-lab/').rstrip('/') + '/'
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else 'veda-demo.mp4')
-GOAL = 'Design a 180 seat airliner for 5000 km that can handle monsoon storms and hot and high airports'
+GOAL = 'Design a battery pack for Dubai delivery scooters: 50 °C summers, 150 km a day, under $800.'
+SITE = 'joydeep1697.github.io/aero-sim-lab'
+
+
+def lab(pg, name):
+    """Open a Forge lab; on the live site, wait until the deployed page has the Dubai test (a push deploys it)."""
+    for attempt in range(40):
+        pg.goto(f'{BASE}forge/?demo={int(time.time())}#{name}', wait_until='networkidle')
+        if pg.query_selector('#btnDubai'):
+            break
+        print('waiting for the site to deploy the Dubai test...'); time.sleep(15)
+    else:
+        raise SystemExit('the site has no Dubai test button')
+    pg.wait_for_selector('#boot', state='hidden', timeout=20000) if pg.query_selector('#boot') else None
+    time.sleep(1.5); setup(pg)
+
 
 def click(pg, sel):
     pg.evaluate("s => document.querySelector(s)?.click()", sel)
 
-def ask(pg, text):
-    pg.fill('#q', ''); pg.type('#q', text, delay=28); pg.keyboard.press('Enter')
 
-def drag(pg, dx, steps=40):
-    pg.mouse.move(640, 330); pg.mouse.down()
-    for i in range(steps): pg.mouse.move(640 + dx * (i + 1) / steps, 330 + 6 * (i + 1) / steps); time.sleep(0.03)
-    pg.mouse.up()
+def preset(pg, name):
+    pg.evaluate("n => [...document.querySelectorAll('#presets .chip')].find(b => b.textContent.trim() === n)?.click()", name)
+
+
+def show(pg, sel):
+    pg.evaluate("s => document.querySelector(s)?.scrollIntoView({block: 'start', behavior: 'smooth'})", sel)
+
+
+def last_log(pg):
+    return pg.evaluate("() => { const p = [...document.querySelectorAll('#log p')].pop(); return p ? p.innerText.replace(/^VEDA\\s*/, '') : ''; }")
+
+
+def ask(pg, text):
+    pg.click('#q'); pg.fill('#q', ''); pg.type('#q', text, delay=26); click(pg, '#send')
+
 
 with sync_playwright() as p:
-    b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'])
+    opts = dict(args=['--autoplay-policy=no-user-gesture-required'])
+    if os.environ.get('VEDA_CHANNEL'):
+        opts['channel'] = os.environ['VEDA_CHANNEL']
+    b = p.chromium.launch(**opts)
     ctx = b.new_context(viewport={'width': 1280, 'height': 720}, record_video_dir='rec', record_video_size={'width': 1280, 'height': 720})
     pg = ctx.new_page()
-    pg.goto(URL + '?v=demo', wait_until='networkidle'); time.sleep(6); setup(pg)
-    card(pg, 'VEDA', ['An autonomous aircraft design agent', 'Give it a goal. It designs, tests and fixes the aircraft by itself.'], 'Create AI Agents Championship · Best Business AI Agent · Joydeep Das', 5)
-    caption(pg, 'A complete aircraft design studio in the browser: sizing, aerodynamics, stability, structure, cabin, fuel and landing gear.')
-    drag(pg, 260); time.sleep(3)
-    caption(pg, 'Every number is computed live with textbook methods (Raymer sizing, vortex-lattice aerodynamics, Breguet range).', 4)
-    caption(pg, 'Now VEDA gets a goal in plain English, the way a customer would write it.')
-    ask(pg, GOAL); time.sleep(4)
-    caption(pg, 'The agent turns the goal into requirements, picks a concept and sizes the wing for the weight...')
-    time.sleep(7)
-    caption(pg, '...then loops by itself: run every check and weather stress test, fix the most basic failure, keep only fixes that help.')
-    time.sleep(10)
-    caption(pg, 'Watch the aircraft change as VEDA engineers it: engines, flaps, landing gear, tanks.')
-    time.sleep(10)
-    caption(pg, 'It finishes with a design that passes, and flags what it could not fix instead of hiding it.')
-    time.sleep(6)
-    btn = pg.query_selector('#log button:has-text("Open design report")')
-    if btn:
-        btn.evaluate('e => e.click()'); time.sleep(1.5); caption(pg, 'A design report: requirements, final design, every decision VEDA made, weather results and open items.')
-        for _ in range(6): pg.mouse.wheel(0, 260); time.sleep(1.1)
-        time.sleep(2); click(pg, '#repClose'); time.sleep(1)
-    caption(pg, 'X-ray view: the structure VEDA sized, with spars coloured by skin thickness.')
-    click(pg, '#vXray'); time.sleep(5); click(pg, '#vXray'); time.sleep(1)
-    caption(pg, 'Pressure on the whole aircraft: thin-airfoil theory plus the vortex-lattice loads.')
-    click(pg, '#vCp'); time.sleep(5); click(pg, '#vCp'); time.sleep(1)
-    caption(pg, 'CFD Lab: a live 2D flow solver on the graphics card. At 14 degrees the wing stalls and sheds vortices.')
-    click(pg, '#cfdOpen'); time.sleep(2)
-    pg.evaluate("() => { const a = document.getElementById('cfdA'); a.value = 14; a.dispatchEvent(new Event('input')); document.querySelector('#cfdModes [data-m=\"1\"]').click(); }")
-    time.sleep(12)
-    caption(pg, 'For full 3D CFD, VEDA exports the aircraft to OpenFOAM. Here: 328,000 cells, lift within 4 % of the studio estimate.')
-    click(pg, '#cfdExample'); time.sleep(3); click(pg, '#cfdPause'); click(pg, '#cfdClose'); time.sleep(1); click(pg, '#vHolo'); time.sleep(6); click(pg, '#vHolo'); time.sleep(1)
-    caption(pg, 'The same agent handles business jets, fighters and even Mach 6 hypersonic aircraft with combined-cycle engines.')
-    click(pg, '#presets [data-k="hypersonic"]'); time.sleep(2); drag(pg, -220); time.sleep(4)
+
+    # 0:00 title
+    lab(pg, 'battery')
+    card(pg, 'VEDA DESIGN', ['An AI agent that designs machines for Dubai,', 'stress-tests them and hands over a build pack.'],
+         'Create AI Agents Championship · Best Business AI Agent · Joydeep Das', 5)
+    # 0:06 the problem
+    caption(pg, 'Dubai has about 46,600 delivery bikes, 50 °C summers, sandstorms and Shamal winds. Their batteries have to survive all of it.', 6)
+    # 0:12 one sentence in
+    caption(pg, 'One sentence in, the way a fleet manager would say it.')
+    ask(pg, GOAL); time.sleep(1.5)
+    # 0:20 the agent runs; captions follow its timeline
+    caption(pg, 'VEDA turns the sentence into targets, then builds and tests thousands of packs, right in the browser.')
+    pg.wait_for_function("() => { const s = document.querySelector('#ag_stress'); return s && !/s-run|s-wait/.test(s.className); }", timeout=120000)
+    caption(pg, 'The best five face the Dubai stress test: 50 °C, a sandstorm and the Shamal wind. VEDA explains each failure and fixes it.')
+    pg.wait_for_function("() => { const s = document.querySelector('#ag_retest'); return s && !/s-run|s-wait/.test(s.className); }", timeout=120000)
+    caption(pg, 'It retests, checks the winner in hotter air, and reports what it could not fix instead of hiding it.')
+    pg.wait_for_selector('#agEnd', state='visible', timeout=120000); time.sleep(5)
+    caption(pg, 'Winner: ' + pg.evaluate("() => (document.querySelector('#ag_report .ags') || {}).textContent || ''").replace('Design: ', ''), 4)
+    click(pg, '#agClose'); time.sleep(0.8)
+
+    # 0:52 verified
+    preset(pg, 'Scooter pack'); time.sleep(0.8); click(pg, '#btnDubai'); time.sleep(1)
+    show(pg, '#verBox'); time.sleep(0.8)
+    caption(pg, 'Concept estimates are checked with real solvers: PyBaMM for cell heat, CalculiX for frames, OpenFOAM for airflow.', 6)
+    # 1:04 sim-to-real
+    show(pg, '#calBox'); time.sleep(0.6); click(pg, '#calEx'); time.sleep(2.5); show(pg, '#calBox')
+    caption(pg, 'Sim-to-real: VEDA compares its prediction with a test and corrects its own model. This example test is simulated; prototype data replaces it.', 6)
+    s2r = last_log(pg)
+    if s2r:
+        caption(pg, s2r[:180], 5)
+    # 1:16 build pack
+    preset(pg, 'Dubai delivery pack'); time.sleep(0.8)
+    click(pg, '#btnPack'); time.sleep(1.5)
+    caption(pg, 'A build pack: spec sheet, real parts with prices, wiring diagram, test plan and CAD. Safety warnings included.')
+    for _ in range(4):
+        pg.mouse.move(640, 400); pg.mouse.wheel(0, 300); time.sleep(1.2)
+    time.sleep(1.5); click(pg, '#packClose'); time.sleep(0.5)
+
+    # 1:26 vehicle and fleet
+    lab(pg, 'vehicle'); preset(pg, 'Dubai delivery scooter'); time.sleep(0.8); click(pg, '#btnDubai'); time.sleep(1)
+    caption(pg, last_log(pg)[:180], 4)
+    show(pg, '#fleetBox'); time.sleep(0.8)
+    caption(pg, 'The same pack in a delivery scooter. Into a Shamal wind its range drops sharply; the fleet panel shows the energy bill.', 6)
+    # 1:40 drone
+    lab(pg, 'drone'); preset(pg, 'Dubai delivery octo'); time.sleep(1); click(pg, '#btnDubai'); time.sleep(1)
+    caption(pg, 'Drones too: thinner hot air, Shamal gusts, a motor failing. A failing check stays red until it is fixed.', 7)
     caption(pg, '')
-    card(pg, 'VEDA', ['Weeks of conceptual design, in minutes.', 'For drone and aircraft startups, universities and engineering teams.'], 'joydeep1697.github.io/aero-sim-lab/studio · github.com/Joydeep1697/aero-sim-lab', 6)
+    # 1:50 close
+    card(pg, 'VEDA DESIGN', ['Works offline, on a phone, free to use.', 'Batteries, motors, vehicles, drones and aircraft.'], SITE + ' · github.com/Joydeep1697/aero-sim-lab', 6)
+
     vid = pg.video.path(); ctx.close(); b.close()
     to_mp4(vid, OUT); print('wrote', OUT)

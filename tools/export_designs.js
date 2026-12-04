@@ -11,6 +11,7 @@ const LIST = [
   'battery/scooter', 'battery/scooter@50', 'battery/model3', 'battery/blade', 'battery/bus',
   'vehicle/evsedan', 'vehicle/hatch', 'vehicle/truck',
   'drone/camera', 'drone/dubai',
+  'battery/dubai@50',
 ];
 
 const out = process.argv[2] || path.join(__dirname, '..', 'verify', 'designs');
