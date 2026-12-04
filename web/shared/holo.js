@@ -24,12 +24,12 @@
   }
   const fmt = (v, dp) => v == null || !isFinite(v) ? '—' : (Math.abs(v) >= 10000 && dp === 0 ? Math.round(v).toLocaleString('en-US') : (+v).toFixed(dp));
   /* worst stress-test result across the top of the view; never hides a failure */
-  function banner(ctx, W, tests) {
+  function banner(ctx, W, tests, y) {
     if (!tests) return;
     const worst = tests.find(x => x.status === 'fail') || tests.find(x => x.status === 'warn');
     ctx.textAlign = 'center'; ctx.font = '700 13px Orbitron, Rajdhani, sans-serif';
     ctx.fillStyle = worst ? (worst.status === 'fail' ? '#ff5d73' : '#ffc04d') : '#3ddc97';
-    ctx.fillText(worst ? `${worst.name.toUpperCase()}: ${worst.headline.toUpperCase()}` : 'SURVIVED EVERY STRESS TEST', W / 2, W < 600 ? 122 : 96);
+    ctx.fillText(worst ? `${worst.name.toUpperCase()}: ${worst.headline.toUpperCase()}` : 'SURVIVED EVERY STRESS TEST', W / 2, y || (W < 600 ? 122 : 96), W - 24);   // squeezed to fit narrow screens
     ctx.textAlign = 'left';
   }
 

@@ -401,11 +401,11 @@
 
   /* ---- combination explorer: random sweep + Pareto front ---- */
   function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
-  function sample(lab, base, rand, lockType) {
+  function sample(lab, base, rand, lockType, keep) {
     const d = Object.assign({}, base);
     for (const p of LABS[lab].params) {
       if (p.k === 'type' && lockType) continue;
-      if (p.k === 'body' || p.k === 'target' || p.k === 'pt') continue;   // keep the mission fixed
+      if (p.fixed || (keep && keep.includes(p.k)) || p.k === 'body' || p.k === 'target' || p.k === 'pt') continue;   // keep the mission fixed
       if (p.type === 'select') d[p.k] = p.options[Math.floor(rand() * p.options.length)][0];
       else if (p.type === 'bool') d[p.k] = rand() < 0.5;
       else {
@@ -420,7 +420,7 @@
   function explore(lab, base, n, xKey, yKey, opt = {}) {
     const rand = rng(opt.seed || 12345), L = LABS[lab], out = [];
     for (let i = 0; i < n; i++) {
-      const d = sample(lab, base, rand, true);
+      const d = sample(lab, base, rand, true, opt.keep);
       let R; try { R = evaluate(lab, d); } catch (e) { continue; }
       const x = R[xKey], y = R[yKey];
       if (x == null || y == null || !isFinite(x) || !isFinite(y)) continue;
@@ -435,9 +435,9 @@
     front.forEach(p => p.pareto = true);
     return { points: out, front, passing: good.length };
   }
-  function optimize(lab, base, objective, constraints, n = 3000, seed = 7) {
+  function optimize(lab, base, objective, constraints, n = 3000, seed = 7, keep) {   // keep: parameter keys the search must not change
     const dir = LABS[lab].objectives[objective] || 1;
-    const ex = explore(lab, base, n, objective, objective, { constraints, seed });
+    const ex = explore(lab, base, n, objective, objective, { constraints, seed, keep });
     const ok = ex.points.filter(p => p.ok).sort((a, b) => dir * (b.x - a.x));
     return { best: ok[0] || null, tried: ex.points.length, passing: ok.length };
   }

@@ -1,10 +1,10 @@
-/* VEDA Forge page: battery, engine/motor and vehicle labs on the shared VEDA Design platform.
+/* VEDA Forge page: battery, engine/motor, vehicle and drone labs on the shared VEDA Design platform.
    Labs come from VEDA.Labs (web/labs/*.js); the console, tabs, relay, offline parser and project store are shared (web/shared/). */
 (() => {
   'use strict';
   const { Labs, Project, Relay, Offline, Shell, Holo } = window.VEDA;
   const F = window.Forge, $ = (id) => document.getElementById(id), fmt = Holo.fmt;
-  const PAGE = 'forge/index.html', LAB_IDS = ['battery', 'engine', 'vehicle'];
+  const PAGE = 'forge/index.html', LAB_IDS = ['battery', 'engine', 'vehicle', 'drone'];
   const firstPreset = (lab) => Object.keys(Labs.get(lab).presets)[0];
 
   /* ---------------- state, restored from the shared project ---------------- */
@@ -20,7 +20,7 @@
   const persist = () => Project.saveLab(S.lab, D(), S.preset[S.lab]);
 
   /* ---------------- parameters panel ---------------- */
-  function visible(p) { const d = D(); if (!p.when) return true; return d.type === p.when || d.pt === p.when; }
+  function visible(p) { const d = D(); if (!p.when) return true; return d.type === p.when || d.pt === p.when || d.config === p.when; }
   function buildParams() {
     const box = $('params'); box.innerHTML = ''; let group = null;
     for (const p of L().params) {
@@ -46,7 +46,7 @@
   }
   function setParam(k, v, live) {
     const before = D()[k]; D()[k] = v; S.preset[S.lab] = null;
-    if (['type', 'pt', 'aspiration'].includes(k) && before !== v) buildParams();
+    if (['type', 'pt', 'aspiration', 'config'].includes(k) && before !== v) buildParams();
     S.tests = null; recalc(); if (!live) markPresets();
   }
   /* Apply several changes through the plugin's own coercion (clamps ranges, checks options). */
@@ -74,7 +74,8 @@
     S.lab = lab; S.tests = null; closeExplorer();
     if (nowLbl) nowLbl.set(lab);
     try { history.replaceState(null, '', '#' + lab); } catch (e) { }
-    $('btnCombine').hidden = lab !== 'vehicle'; $('btnSend').hidden = lab === 'vehicle';
+    $('btnCombine').hidden = lab !== 'vehicle' && lab !== 'drone'; $('btnSend').hidden = lab === 'vehicle' || lab === 'drone';
+    $('btnCombine').textContent = lab === 'drone' ? '⇄ Use my battery + motor' : '⇄ Use my battery + engine';
     buildPresets(); buildParams(); recalc(); fillExplorerAxes();
   }
 
@@ -92,7 +93,7 @@
     const v = $('hVerdict'); v.className = 'verdict v-' + R.verdict; v.textContent = R.verdict === 'ok' ? 'ALL CHECKS PASS' : R.verdict === 'warn' ? 'PASSES WITH WARNINGS' : 'FAILS A CHECK';
     $('hFid').textContent = R.fidelity; $('hFid').classList.toggle('verified', R.fidelity === 'verified');
     if (S.lab === 'vehicle' && R.t100 == null) { $('hBig').textContent = fmt(R.t60, 1); $('hBigU').textContent = 's 0–60 km/h (cannot reach 100)'; }
-    else { const [hk, hu] = L().hero; $('hBig').textContent = fmt(R[hk], hk === 't100' ? 1 : hk === 'kwh' ? 1 : 0); $('hBigU').textContent = hu; }
+    else { const [hk, hu] = L().hero; $('hBig').textContent = fmt(R[hk], ['t100', 'kwh', 'enduranceMin'].includes(hk) ? 1 : 0); $('hBigU').textContent = hu; }
     drawCurve();
   }
   function renderTests() {
@@ -111,7 +112,8 @@
     const c = $('curve'), W = c.clientWidth, H = c.clientHeight, dpr = devicePixelRatio || 1;
     c.width = W * dpr; c.height = H * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
     const R = S.R; if (!R) return; let series = [], xl = '', h = '';
-    if (S.lab === 'engine') { h = 'Torque & power'; xl = 'rpm'; series = [{ pts: R.curve.map(p => [p.rpm, p.tq]), col: '#5ad7ff', lab: 'Nm' }, { pts: R.curve.map(p => [p.rpm, p.kw]), col: '#ffb347', lab: 'kW' }]; }
+    if (L().curve) ({ h, xl, series } = L().curve(D(), R));
+    else if (S.lab === 'engine') { h = 'Torque & power'; xl = 'rpm'; series = [{ pts: R.curve.map(p => [p.rpm, p.tq]), col: '#5ad7ff', lab: 'Nm' }, { pts: R.curve.map(p => [p.rpm, p.kw]), col: '#ffb347', lab: 'kW' }]; }
     else if (S.lab === 'vehicle') { h = 'Acceleration'; xl = 's'; series = [{ pts: R.accel, col: '#5ad7ff', lab: 'km/h' }]; }
     else { h = 'Range vs temperature'; xl = '°C'; const pts = []; for (let T = -30; T <= 50; T += 5) { const cap = T < 20 ? 1 - (1 - R.chem.cold) * Math.min(1, (20 - T) / 40) : T > 35 ? 0.92 : 1; pts.push([T, R.range * cap]); } series = [{ pts, col: '#5ad7ff', lab: 'km' }]; }
     $('curveH').textContent = h;
@@ -189,8 +191,18 @@
     if (best && bd < 24) { S.d[S.lab] = Object.assign({}, best.d); S.preset[S.lab] = null; S.tests = null; buildParams(); markPresets(); recalc(); drawExplorer(); con.say(`Loaded that design: ${objLabel(EX.x).toLowerCase()} ${fmt(best.x, 0)}, ${objLabel(EX.y).toLowerCase()} ${fmt(best.y, 0)}${best.ok ? '' : '. It fails a check, so look at the red lights'}.`); }
   });
 
-  /* ---------------- cross-lab link: vehicle <- battery + engine/motor ---------------- */
-  function combine() {
+  /* ---------------- cross-lab links: vehicle <- battery + engine/motor, drone <- battery + motor ---------------- */
+  function combineDrone() {
+    const B = Labs.evaluate(Labs.get('battery'), S.d.battery), E = Labs.evaluate(Labs.get('engine'), S.d.engine);
+    const link = F.Drone.droneFromParts(S.d.drone, S.d.battery, B, S.d.engine, E);
+    S.d.drone = Labs.applyParams(Labs.get('drone'), S.d.drone, link.changes).d;
+    S.preset.drone = null; S.tests = null; if (S.lab !== 'drone') switchLab('drone'); else { buildParams(); recalc(); }
+    markPresets();
+    const R = S.R, fails = R.checks.filter(c => c.status === 'fail');
+    return `Fitted your ${D().cells}S ${R.cell.name} pack (${fmt(D().mah / 1000, 1)} Ah)${S.d.engine.type === 'motor' ? ` and ${fmt(D().motorW / 1000, 1)} kW motors at ${D().kv} Kv` : ''}. ${link.notes.join(' ')} ${R.enduranceMin > 0 ? `Flight time ${fmt(R.enduranceMin, 1)} min, thrust/weight ${fmt(R.tw, 2)}` : 'It cannot take off'}${fails.length ? `; fails: ${fails.map(c => c.name.toLowerCase()).join(', ')}` : ''}.`.replace(/\s+/g, ' ');
+  }
+  function combine(target) {
+    if (target === 'drone') return combineDrone();
     const B = Labs.evaluate(Labs.get('battery'), S.d.battery), E = Labs.evaluate(Labs.get('engine'), S.d.engine);
     const link = Project.links.powertrainForVehicle(B, E, S.d.engine);
     Object.assign(S.d.vehicle, link.changes);
@@ -203,13 +215,14 @@
 
   /* ---------------- tools: shared by the online model and the offline planner ---------------- */
   const app = { design: (lab) => S.d[lab], result: (lab) => lab === S.lab ? S.R : Labs.evaluate(Labs.get(lab), S.d[lab]), setParams, combine, switchLab };
+  const DRONE_WORDS = Offline.LAB_ALIASES.drone;
   function summary() {
     const ms = L().metricsFor(D());
     return { lab: S.lab, fidelity: S.R.fidelity, design: D(), results: Object.fromEntries(ms.map(([k, , , dp]) => [k, S.R[k] == null ? null : +(+S.R[k]).toFixed(dp + 1)])), checks: S.R.checks.map(c => `${c.status}: ${c.name} - ${c.detail}`), stress: S.tests ? S.tests.map(t => `${t.status}: ${t.name} - ${t.headline}`) : 'not run' };
   }
   const labsHere = LAB_IDS.map(id => Labs.get(id));
   const TOOLS = [
-    { name: 'switch_lab', description: 'Open a lab: battery, engine (combustion engines and electric motors), vehicle (cars, bikes, scooters, trucks) or aircraft (opens the aircraft studio page).', parameters: { type: 'object', properties: { lab: { type: 'string', enum: [...LAB_IDS, 'aircraft'] } }, required: ['lab'] }, run: ({ lab }) => { if (lab === 'aircraft') { setTimeout(() => Shell.go('aircraft', PAGE), 1200); return { note: 'Opening the aircraft studio.' }; } switchLab(lab); return summary(); } },
+    { name: 'switch_lab', description: 'Open a lab: battery, engine (combustion engines and electric motors), vehicle (cars, bikes, scooters, trucks), drone (quad, hexa and octo multirotors, VTOL quad-planes) or aircraft (opens the aircraft studio page).', parameters: { type: 'object', properties: { lab: { type: 'string', enum: [...LAB_IDS, 'aircraft'] } }, required: ['lab'] }, run: ({ lab }) => { if (lab === 'aircraft') { setTimeout(() => Shell.go('aircraft', PAGE), 1200); return { note: 'Opening the aircraft studio.' }; } switchLab(lab); return summary(); } },
     { name: 'set_params', description: 'Change design parameters in the current lab. Use these exact keys. ' + labsHere.map(p => `${p.id}: ${Labs.paramSpec(p)}`).join('. '), parameters: { type: 'object', properties: { params: { type: 'object', description: 'key: value pairs, keys exactly as listed' } }, required: ['params'] }, run: ({ params }) => { const r = setParams(S.lab, params); return Object.assign(summary(), r.ignored.length ? { ignored: r.ignored, note: 'Those keys or values are not valid in this lab.' } : {}); } },
     { name: 'load_preset', description: 'Load a starting design. Presets per lab: ' + JSON.stringify(Object.fromEntries(labsHere.map(p => [p.id, Object.keys(p.presets)]))), parameters: { type: 'object', properties: { lab: { type: 'string', enum: LAB_IDS }, preset: { type: 'string' } }, required: ['preset'] }, run: ({ lab, preset }) => { if (lab && lab !== S.lab) switchLab(lab); if (L().presets[preset]) loadPreset(preset); return summary(); } },
     { name: 'stress_test', description: 'Run every stress test on the current design.', parameters: { type: 'object', properties: {} }, run: () => ({ verdict: stress(), ...summary() }) },
@@ -235,6 +248,7 @@
     if (tgt) { const t = tgt[0]; if (lab === 'battery') D().target = t === 'scooter' ? 'scooter' : /bike/.test(t) ? 'bike' : t === 'bus' ? 'bus' : t === 'truck' ? 'truck' : t === 'suv' ? 'suv' : 'car';
       if (lab === 'vehicle') D().body = t === 'scooter' ? 'scooter' : /bike/.test(t) ? 'bike' : t === 'truck' ? 'truck' : t === 'suv' ? 'suv' : /super|hyper/.test(t) ? 'super' : t === 'hatch' ? 'hatch' : 'sedan'; }
     if (lab === 'vehicle' && /electric|\bev\b|battery/.test(s)) D().pt = 'ev';
+    if (lab === 'drone') return autoDrone(s);
     S.R = Labs.evaluate(L(), D());
     const cons = []; let m;
     if ((m = s.match(/(\d+(?:\.\d+)?)\s*km(?! ?\/)/)) && !/km\/h/.test(m[0])) cons.push({ key: 'range', op: '>=', value: +m[1] });
@@ -242,22 +256,50 @@
     if ((m = s.match(/(\d+(?:\.\d+)?)\s*kw\b/))) cons.push({ key: 'peakKw', op: '>=', value: +m[1] });
     if ((m = s.match(/(\d+(?:\.\d+)?)\s*(?:s|sec|seconds)\b.*100|0.?100.*?(\d+(?:\.\d+)?)\s*s/))) cons.push({ key: 't100', op: '<=', value: +(m[1] || m[2]) });
     if ((m = s.match(/under\s*(\d+)\s*kg|(?:lighter|less) than\s*(\d+)\s*kg/))) cons.push({ key: lab === 'battery' ? 'packKg' : 'mass', op: '<=', value: +(m[1] || m[2]) });
-    let obj = /cheap|cost|budget/.test(s) && !cons.some(c => c.key === 'cost') ? 'cost' : /light/.test(s) ? (lab === 'battery' ? 'packKg' : 'mass') : /power|fast|quick/.test(s) ? (lab === 'vehicle' ? 't100' : 'peakKw') : /range|far/.test(s) && !cons.some(c => c.key === 'range') ? 'range' : 'cost';
+    let obj = /cheap|cost|budget/.test(s) && !cons.some(c => c.key === 'cost') ? 'cost' : /\blight(?:er|est)?\b/.test(s) ? (lab === 'battery' ? 'packKg' : 'mass') : /power|fast|quick/.test(s) ? (lab === 'vehicle' ? 't100' : 'peakKw') : /range|far/.test(s) && !cons.some(c => c.key === 'range') ? 'range' : 'cost';
     if (!(obj in L().objectives)) obj = Object.keys(L().objectives)[0];
     const r = optimizeNow(obj, cons.filter(c => S.R[c.key] !== undefined || c.key in L().objectives));
     if (!r.found) return `I tried ${r.tried.toLocaleString()} designs and none met ${cons.map(c => `${c.key} ${c.op} ${c.value}`).join(', ') || 'every check'}. Try relaxing a target.`;
     return `Tried ${r.tried.toLocaleString()} designs, ${r.passing.toLocaleString()} met your targets. Loaded the ${(L().objectives[obj] > 0 ? 'highest ' : 'lowest ') + objLabel(obj).toLowerCase()} one: ${L().metricsFor(D()).slice(0, 4).map(([k, l, u, dp]) => `${l.toLowerCase()} ${fmt(S.R[k], dp)} ${u}`).join(', ')}. Run a stress test next?`;
   }
+  /* Drone missions: "a delivery drone that carries 5 kg for 25 minutes under $3000", "hexacopter with 40 min hover". */
+  function autoDrone(s) {
+    const d = D(); let m;
+    const cfg = /vtol|quad-?plane|fixed.?wing/.test(s) ? 'vtol' : /octo/.test(s) ? 'octo' : /hexa/.test(s) ? 'hexa' : /\bquad/.test(s) ? 'quad' : null;
+    if (cfg) d.config = cfg;
+    if ((m = s.match(/(?:carr(?:y|ies|ying)|payload(?: of)?|lift(?:s|ing)?|deliver(?:s|ing)?|with)\D{0,14}?(\d+(?:\.\d+)?)\s*kg/) || s.match(/(\d+(?:\.\d+)?)\s*kg\s*(?:payload|parcel|package|camera|load|cargo)/))) d.payload = Math.min(500, +m[1]);
+    if (/passenger|person|people|air taxi/.test(s) && !m) d.payload = Math.max(d.payload, 100);
+    S.R = Labs.evaluate(L(), d);
+    const cons = [];
+    if ((m = s.match(/(\d+(?:\.\d+)?)\s*(?:min|minute)/))) cons.push({ key: 'enduranceMin', op: '>=', value: +m[1] });
+    if ((m = s.match(/(\d+(?:\.\d+)?)\s*km(?! ?\/)/))) cons.push({ key: 'rangeKm', op: '>=', value: +m[1] });
+    if ((m = s.match(/(?:under|below|less than|within|budget)\s*\$?\s*(\d+(?:,\d{3})*)(?!\s*(?:kg|min|km|\d))/))) cons.push({ key: 'cost', op: '<=', value: +m[1].replace(/,/g, '') });
+    if ((m = s.match(/(?:under|lighter than|less than)\s*(\d+(?:\.\d+)?)\s*kg/))) cons.push({ key: 'mass', op: '<=', value: +m[1] });
+    let span = null;
+    if ((m = s.match(/(\d+(?:\.\d+)?)\s*m(?:etre|eter)?s?\s*(?:wing|span)|(?:wing ?span|span)\D{0,8}(\d+(?:\.\d+)?)\s*m\b/))) { span = +(m[1] || m[2]); if (!cfg) { d.config = 'vtol'; } }
+    const obj = /cheap|cost/.test(s) && !cons.some(c => c.key === 'cost') ? 'cost' : /\blight(?:er|est)?\b/.test(s) ? 'mass' : /fast|speed/.test(s) ? 'vmax' : /far|range/.test(s) && !cons.some(c => c.key === 'rangeKm') ? 'rangeKm'
+      : /longest|maxim|most/.test(s) || !cons.length ? 'enduranceMin' : 'cost';
+    // maximising with nothing to stop it grows giant drones: keep it a small drone unless the user set a mass or budget
+    let capped = '';
+    if (L().objectives[obj] > 0 && !cons.some(c => c.key === 'mass' || c.key === 'cost')) { const cap = Math.max(25, d.payload * 3); cons.push({ key: 'mass', op: '<=', value: cap }); capped = ` I kept it under ${fmt(cap, 0)} kg take-off mass${cap === 25 ? ' (the usual small-drone limit)' : ''}; give a weight or budget to change that.`; }
+    const what = `${cfg ? CFG_NAMES[cfg] : 'drone'}${d.payload ? ` carrying ${fmt(d.payload, d.payload < 10 ? 1 : 0)} kg` : ''}`;
+    const r = F.Drone.designMission({ config: cfg || (span ? 'vtol' : null), payload: d.payload, span, allowVtol: /far|range|km|long|map|survey/.test(s) }, obj, cons, 1200, (Date.now() & 0xffff) + 5);
+    if (!r.best) return `I tried ${r.tried.toLocaleString()} ${what} designs and none met ${cons.map(c => `${c.key} ${c.op} ${c.value}`).join(', ') || 'every check'} while passing every check. Try a lighter payload, a shorter flight or a bigger budget.`;
+    S.d.drone = Object.assign({}, r.best.d); S.preset.drone = null; S.tests = null; buildParams(); markPresets(); recalc();
+    return `Tried ${r.tried.toLocaleString()} ${what} designs from ${Object.keys(L().presets).length} starting points, ${r.passing.toLocaleString()} passed. Loaded the ${(L().objectives[obj] > 0 ? 'highest ' : 'lowest ') + objLabel(obj).toLowerCase()} one, a ${CFG_NAMES[D().config]}${D().config === 'vtol' ? ` with a ${fmt(D().span, 1)} m wing` : ''}: ${L().metricsFor(D()).slice(0, 5).map(([k, l, u, dp]) => `${l.toLowerCase()} ${fmt(S.R[k], dp)} ${u}`.trim()).join(', ')}, about $${fmt(S.R.cost, 0)}.${capped} Run a stress test next?`;
+  }
+  const CFG_NAMES = { quad: 'quadcopter', hexa: 'hexacopter', octo: 'octocopter', vtol: 'VTOL quad-plane' };
   /* No tabs: aircraft messages go to the studio page (with the message), everything else to the right lab here. */
-  const forAircraft = (s) => Offline.LAB_ALIASES.aircraft.test(s) && !Offline.GROUND.test(s);
+  const droneUnderstands = (s) => S.lab === 'drone' && Object.keys(Offline.matchParams(Labs.get('drone'), s).changes).length > 0;
+  const forAircraft = (s) => Offline.LAB_ALIASES.aircraft.test(s) && !Offline.GROUND.test(s) && !DRONE_WORDS.test(s) && !droneUnderstands(s);
   const toAircraft = (q) => { setTimeout(() => Shell.handoff('aircraft', q), 700); return 'That is an aircraft job. Taking it to the aircraft studio…'; };
   const parser = Offline.create()
     .add({ id: 'aircraft', run: (s, q) => forAircraft(s) ? toAircraft(q) : null })
     .add({ id: 'route', run: (s) => { const lab = Offline.pickLab(s, S.lab, labsHere); if (lab !== S.lab) switchLab(lab); return null; } })
     .add({ id: 'open', run: (s) => Offline.openCommand(s, LAB_IDS) ? `Here is the ${L().name}.` : null })
     .add({ id: 'stress', run: (s) => /stress|torture|test it|break it/.test(s) ? stress() : null })
-    .add({ id: 'combine', run: (s) => /combine|put .* (in|into) (a |the )?vehicle|use my battery/.test(s) ? combine() : null })
-    .add({ id: 'design', run: (s) => ((/(?:design|build|make|create|i need|i want|give me)\b.*?(battery|pack|engine|\bmotor\b|\bcar\b|bike|scooter|vehicle|truck|suv|sedan)/.test(s) && /\d|range|under|budget|cheap|light|power|fast|quick|far/.test(s)) || /optimi[sz]e|maximi[sz]e|minimi[sz]e|cheapest|lightest|most powerful|longest range|best/.test(s)) ? autoDesign(s) : null })
+    .add({ id: 'combine', run: (s) => /combine|put .* (in|into) (a |the )?(vehicle|drone)|use my battery/.test(s) ? combine(S.lab === 'drone' || DRONE_WORDS.test(s) ? 'drone' : 'vehicle') : null })
+    .add({ id: 'design', run: (s) => ((/(?:design|build|make|create|i need|i want|give me)\b.*?(battery|pack|engine|\bmotor\b|\bcar\b|bike|scooter|vehicle|truck|suv|sedan|drone|copter|multirotor|vtol|quad-?plane|air taxi)/.test(s) && /\d|range|under|budget|cheap|light|power|fast|quick|far|passenger/.test(s)) || /optimi[sz]e|maximi[sz]e|minimi[sz]e|cheapest|lightest|most powerful|longest range|best/.test(s)) ? autoDesign(s) : null })
     .add({ id: 'explore', run: (s) => { if (!/explore|combinations|sweep|trade.?off/.test(s)) return null; openExplorer(); const keys = Object.keys(L().objectives); const named = keys.filter(k => s.includes(k.toLowerCase()) || s.includes(objLabel(k).toLowerCase().split(' (')[0])); if (named.length >= 2) { $('exX').value = named[0]; $('exY').value = named[1]; runExplorer(); } return $('exInfo').textContent; } })
     .add({ id: 'preset', run: (s) => { for (const lab of [S.lab, ...LAB_IDS.filter(x => x !== S.lab)]) for (const [k, p] of Object.entries(Labs.get(lab).presets)) if (s.includes(p.name.toLowerCase()) || s === k) { if (lab !== S.lab) switchLab(lab); loadPreset(k); return `Loaded the ${p.name}.`; } return null; } })
     .add({ id: 'params', run: (s) => {
@@ -269,10 +311,10 @@
       const r = setParams(S.lab, changes);
       return `Changed ${r.changed.join(', ')}. ${S.R.checks.filter(c => c.status !== 'ok').map(c => c.name + ': ' + c.detail).join(' ') || 'Every check passes.'}`;
     } });
-  const HELP = 'Just type what you want; I move to the right part by myself. I can change anything by name (“bore to 90”, “24 cells in parallel”), switch chemistry or fuel (“make it LFP”, “hydrogen”), run “stress test”, “explore cost vs range”, “combine”, or design to targets: “design a scooter battery with 150 km range under $900”.';
+  const HELP = 'Just type what you want; I move to the right part by myself. I can change anything by name (“bore to 90”, “24 cells in parallel”, “18 inch props”), switch chemistry or fuel (“make it LFP”, “hydrogen”, “make it a hexacopter”), run “stress test”, “explore cost vs range”, “combine”, or design to targets: “design a scooter battery with 150 km range under $900”, “design a delivery drone that carries 5 kg for 25 minutes”.';
 
   /* ---------------- VEDA console (shared shell) + online reasoning through the relay ---------------- */
-  const SYSTEM = 'You are VEDA, the engineering design assistant inside VEDA Design, a platform of labs for batteries, combustion engines, electric motors, vehicles (cars, bikes, scooters, trucks) and aircraft. The user is an aeronautical engineer who designs by typing to you. There are no tabs: you decide which lab a request belongs to and open it with switch_lab before changing anything. Use the tools to change designs, run stress tests, explore combinations and optimize; never invent numbers, read them from tool results, and use parameter keys exactly as the tools list them. When asked to design something to targets, use optimize with constraints, then stress_test, then explain the result and what to change. Never hide or soften a failing check. Be concise and concrete: 2 to 5 short sentences, plain text. Results are concept estimates from simplified physics; say so if the user is about to rely on them for real hardware, and warn that high-voltage packs and engines can cause fire, burns and electrocution.';
+  const SYSTEM = 'You are VEDA, the engineering design assistant inside VEDA Design, a platform of labs for batteries, combustion engines, electric motors, vehicles (cars, bikes, scooters, trucks), drones (multirotors and VTOL quad-planes) and aircraft. The user is an aeronautical engineer who designs by typing to you. There are no tabs: you decide which lab a request belongs to and open it with switch_lab before changing anything. Use the tools to change designs, run stress tests, explore combinations and optimize; never invent numbers, read them from tool results, and use parameter keys exactly as the tools list them. When asked to design something to targets, use optimize with constraints, then stress_test, then explain the result and what to change. Never hide or soften a failing check. Be concise and concrete: 2 to 5 short sentences, plain text. Results are concept estimates from simplified physics; say so if the user is about to rely on them for real hardware, and warn that high-voltage packs and engines can cause fire, burns and electrocution.';
   const relay = Relay.create({ url: Relay.resolveUrl(location, (() => { try { return localStorage; } catch (e) { return null; } })()) });
   const con = Shell.console({
     log: $('log'), input: $('q'), sendBtn: $('send'), mic: $('mic'), speakBtn: $('spk'), status: $('jstatus'),
@@ -309,12 +351,12 @@
   $('exRun').onclick = () => runExplorer();
   $('exClose').onclick = closeExplorer;
   $('exX').onchange = $('exY').onchange = () => runExplorer();
-  $('btnCombine').onclick = () => con.say(combine());
+  $('btnCombine').onclick = () => con.say(combine(S.lab === 'drone' ? 'drone' : 'vehicle'));
   $('btnSend').onclick = () => con.say(combine());
   window.VEDAForge = { S, switchLab, setParam, setParams, stress, combine, parser, optimizeNow, runExplorer, TOOLS, summary };
 
   resize(); switchLab(S.lab); requestAnimationFrame(frameLoop);
-  if (!Shell.hasPending()) con.say('VEDA ready. Tell me what to build and I bring up the right parts: “design an electric scooter with 120 km range under $1500”, “bore to 90”, or “make the wing span 40 m”.');
+  if (!Shell.hasPending()) con.say('VEDA ready. Tell me what to build and I bring up the right parts: “design an electric scooter with 120 km range under $1500”, “design a delivery drone that carries 5 kg for 25 minutes”, “bore to 90”, or “make the wing span 40 m”.');
   const ps = document.querySelectorAll('#boot p'); ps.forEach((p, i) => setTimeout(() => p.classList.add('on'), 150 + i * 220));
   setTimeout(() => { $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 600); }, 1300);
 })();

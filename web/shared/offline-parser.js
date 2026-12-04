@@ -9,11 +9,11 @@
 
   const NUM = /(-?\d+(?:\.\d+)?)/;
   const LAB_ALIASES = {
+    drone: /drone|multi-?rotor|quad-?copter|hexa-?copter|octo-?copter|\bhexa\b|\bocto\b|quad-?plane|\bvtol\b|\bfpv\b|air taxi/,   // first: "VTOL drone with a wing" is a drone, not an aircraft
     aircraft: /aircraft|aeroplane|airplane|\bplanes?\b|airliner|widebody|narrowbody|\baero\b|\bjet\b(?! ?engine)|\bwings?\b|wing ?span|fuselage|hypersonic|scram ?jet|ram ?jet|airfoil|\bcfd\b/,
     battery: /battery|\bpack\b|\bcells?\b/,
     engine: /\bengine|\bmotor\b|cylinder|piston/,
     vehicle: /vehicle|\bcar\b|bike|motorcycle|scooter|truck|chassis|sedan|suv|hatch|pickup|supercar|hypercar/,
-    drone: /drone|multirotor|quadcopter|hexacopter|octocopter|\bvtol\b/,
   };
 
   /* Which lab does this text talk about? Returns a lab id or null. */

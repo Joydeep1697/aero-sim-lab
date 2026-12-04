@@ -16,6 +16,7 @@
     { id: 'battery', name: 'Battery', icon: '▮', page: 'forge/index.html' },
     { id: 'engine', name: 'Engine', icon: '⚙', page: 'forge/index.html' },
     { id: 'vehicle', name: 'Vehicle', icon: '◢', page: 'forge/index.html' },
+    { id: 'drone', name: 'Drone', icon: '✣', page: 'forge/index.html' },
   ];
   const hrefFor = (id) => { const n = NAV.find(x => x.id === id); return n ? '../' + n.page + '#' + id : null; };
   const el = (tag, attrs, text) => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };

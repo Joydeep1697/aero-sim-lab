@@ -1266,10 +1266,11 @@ function local(q) {
   return 'Offline mode understands commands like “x-ray”, “show the landing gear”, “stress test in monsoon”, “carbon fibre wing”, “bypass ratio 12”,  “span to 40”, “4 engines”, “increase sweep by 5”, “range 12000 km”, “make it a blended wing body”, “optimise for fuel”, “T-tail”, “undo”.';
 }
 /* Offline parser: shared lab navigation first, then the aircraft commands above. */
-/* No tabs: battery, engine-lab and vehicle messages go to the Forge page together with the message itself. */
+/* No tabs: battery, engine-lab, vehicle and drone messages go to the Forge page together with the message itself. */
 function groundLab(q) {
   const s = q.toLowerCase(), O = VEDA.Offline, opened = O.openCommand(s);
   if (opened) return opened === 'aircraft' ? null : opened;
+  if (O.LAB_ALIASES.drone.test(s)) return 'drone';   // "VTOL drone with a 3 m wing" is a Drone Lab job
   if (!O.GROUND.test(s) || O.LAB_ALIASES.aircraft.test(s)) return null;   // "4 engines", "electric motor for the plane" stay here
   return O.labFor(s, ['battery', 'vehicle', 'engine']) || 'vehicle';
 }

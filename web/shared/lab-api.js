@@ -64,7 +64,7 @@
       if (val === undefined) { ignored.push(k); continue; }
       out[k] = val; changed.push(k);
       // a setting that only exists for one kind of machine switches to that kind ("bore" -> combustion engine)
-      if (param.when && out.type !== param.when && out.pt !== param.when) {
+      if (param.when && out.type !== param.when && out.pt !== param.when && out.config !== param.when) {
         const sw = p.params.find(x => x.type === 'select' && x.options.some(o => o[0] === param.when) && !(x.k in changes));
         if (sw) { out[sw.k] = param.when; changed.push(sw.k); }
       }

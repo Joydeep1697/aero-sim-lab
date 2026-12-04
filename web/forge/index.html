@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VEDA Design — Forge labs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="../shared/veda-shell.css?v=1796450000">
+<link rel="stylesheet" href="../shared/veda-shell.css?v=1796470008">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE  same holographic hangar as the Aero Design Studio, now a forge: every machine VEDA can design
@@ -111,7 +111,7 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
   #right{order:3;border:0;overflow:visible}
   #left{order:4;border:0;overflow:visible}
   .hudBig b{font-size:30px}
-  .hudTop{left:20px}.hudBig{right:20px}
+  .hudTop{left:20px;right:118px}.hudBig{right:20px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -127,7 +127,7 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
   </header>
   <aside id="left" aria-label="Design parameters"><div id="params"></div>
     <p class="note">Every number here is a <b>concept estimate</b> from simplified physics. Use it to explore ideas, not to build hardware without detailed analysis and testing.</p>
-    <p class="safety">⚠ Safety: high-voltage battery packs and engines can cause fire, burns and electrocution. Build and test real hardware only with proper protection and supervision.</p>
+    <p class="safety">⚠ Safety: high-voltage battery packs, engines and spinning propellers can cause fire, burns, electrocution and deep cuts. Build and test real hardware only with proper protection and supervision.</p>
   </aside>
   <main id="view">
     <canvas id="cv" aria-label="Live hologram of the current design"></canvas>
@@ -167,16 +167,18 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
     </div>
   </section>
 </div>
-<script src="forge-core.js?v=1796450000"></script>
-<script src="../shared/lab-api.js?v=1796450000"></script>
-<script src="../shared/project-store.js?v=1796450000"></script>
-<script src="../shared/relay-client.js?v=1796450000"></script>
-<script src="../shared/offline-parser.js?v=1796450000"></script>
-<script src="../shared/holo.js?v=1796450000"></script>
-<script src="../shared/veda-shell.js?v=1796450000"></script>
-<script src="../labs/battery.js?v=1796450000"></script>
-<script src="../labs/engine.js?v=1796450000"></script>
-<script src="../labs/vehicle.js?v=1796450000"></script>
-<script src="forge.js?v=1796450000"></script>
+<script src="forge-core.js?v=1796470008"></script>
+<script src="drone-core.js?v=1796470008"></script>
+<script src="../shared/lab-api.js?v=1796470008"></script>
+<script src="../shared/project-store.js?v=1796470008"></script>
+<script src="../shared/relay-client.js?v=1796470008"></script>
+<script src="../shared/offline-parser.js?v=1796470008"></script>
+<script src="../shared/holo.js?v=1796470008"></script>
+<script src="../shared/veda-shell.js?v=1796470008"></script>
+<script src="../labs/battery.js?v=1796470008"></script>
+<script src="../labs/engine.js?v=1796470008"></script>
+<script src="../labs/vehicle.js?v=1796470008"></script>
+<script src="../labs/drone.js?v=1796470008"></script>
+<script src="forge.js?v=1796470008"></script>
 </body>
 </html>
