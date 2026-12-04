@@ -1,0 +1,447 @@
+/* VEDA Forge — physics core for the battery, engine/motor and vehicle design labs.
+   Pure functions, no DOM. Early-concept engineering estimates (lumped models), not certified analysis.
+   Works in the browser (window.Forge) and in node (module.exports) so it can be tested headless. */
+(function (root) {
+  'use strict';
+  const G = 9.81, RHO_AIR = 1.2;
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const r = (x, d = 1) => { const p = 10 ** d; return Math.round(x * p) / p; };
+  const status = (val, warnAt, failAt, higherIsBad = true) =>
+    higherIsBad ? (val >= failAt ? 'fail' : val >= warnAt ? 'warn' : 'ok') : (val <= failAt ? 'fail' : val <= warnAt ? 'warn' : 'ok');
+
+  /* ================================================================ BATTERY */
+  const CHEM = {
+    nmc: { name: 'NMC 811', v: 3.65, vmax: 4.2, whkg: 250, whl: 650, cost: 110, cycles: 1500, dC: 3, cC: 2.5, rs: 75, onset: 170, sev: 2.5, cold: 0.75, coldR: 3, note: '' },
+    lfp: { name: 'LFP', v: 3.2, vmax: 3.65, whkg: 165, whl: 380, cost: 80, cycles: 4000, dC: 3, cC: 2, rs: 45, onset: 260, sev: 1.2, cold: 0.6, coldR: 4, note: '' },
+    nca: { name: 'NCA', v: 3.6, vmax: 4.2, whkg: 260, whl: 680, cost: 120, cycles: 1000, dC: 3, cC: 2, rs: 70, onset: 150, sev: 3.0, cold: 0.75, coldR: 3, note: '' },
+    lto: { name: 'LTO', v: 2.3, vmax: 2.8, whkg: 80, whl: 180, cost: 350, cycles: 15000, dC: 10, cC: 6, rs: 20, onset: 300, sev: 0.6, cold: 0.9, coldR: 1.8, note: '' },
+    na: { name: 'Sodium-ion', v: 3.1, vmax: 4.0, whkg: 150, whl: 330, cost: 70, cycles: 3000, dC: 4, cC: 3, rs: 70, onset: 220, sev: 1.0, cold: 0.9, coldR: 1.8, note: '' },
+    ssb: { name: 'Solid-state (concept)', v: 3.8, vmax: 4.4, whkg: 380, whl: 900, cost: 250, cycles: 1000, dC: 3, cC: 4, rs: 90, onset: 250, sev: 1.0, cold: 0.7, coldR: 3.5, note: 'Solid-state cells are not in mass production yet; figures are projected.' },
+  };
+  const FORMAT = {
+    c18650: { name: '18650 cylindrical', g: 47, ml: 16.5, rf: 1.2, faces: 6 },
+    c21700: { name: '21700 cylindrical', g: 70, ml: 24.2, rf: 1.0, faces: 6 },
+    c4680: { name: '4680 cylindrical', g: 355, ml: 120, rf: 0.6, faces: 6 },
+    pouch: { name: 'Large pouch', g: 900, ml: 400, rf: 0.8, faces: 2 },
+    prism: { name: 'Prismatic / blade', g: 2000, ml: 900, rf: 0.9, faces: 2 },
+  };
+  const COOL = {
+    air: { name: 'Forced air', h: 25, frac: 0.72, cost: 15, couple: 0.35 },
+    liquid: { name: 'Liquid cold plate', h: 150, frac: 0.66, cost: 30, couple: 0.2 },
+    immersion: { name: 'Immersion (dielectric)', h: 400, frac: 0.6, cost: 45, couple: 0.1 },
+  };
+  const ENCL = { steel: { name: 'Steel', m: 0.16, s: 6 }, aluminium: { name: 'Aluminium', m: 0.11, s: 7 }, composite: { name: 'Carbon composite', m: 0.07, s: 9 } };
+  const TARGET = {
+    scooter: { name: 'Scooter', whkm: 35, kw: 6 }, bike: { name: 'Motorbike', whkm: 60, kw: 20 }, car: { name: 'Car', whkm: 150, kw: 150 },
+    suv: { name: 'SUV', whkm: 200, kw: 250 }, bus: { name: 'City bus', whkm: 1100, kw: 300 }, truck: { name: 'Heavy truck', whkm: 1300, kw: 600 },
+  };
+
+  function batteryCalc(d) {
+    const c = CHEM[d.chem], f = FORMAT[d.format], k = COOL[d.cooling], e = ENCL[d.enclosure], t = TARGET[d.target];
+    const cellKg = f.g / 1000, cellWh = cellKg * c.whkg, cellAh = cellWh / c.v;
+    const cellR = c.rs * f.rf / cellAh / 1000;          // ohm
+    const n = d.s * d.p, cellsKg = n * cellKg;
+    const fracAdj = k.frac + (d.ctp ? 0.08 : 0) - (d.barrier ? 0.02 : 0);
+    const packKg = cellsKg / fracAdj, enclKg = cellsKg * e.m;
+    const vnom = d.s * c.v, vmax = d.s * c.vmax, ah = d.p * cellAh, kwh = vnom * ah / 1000;
+    const packR = d.s * cellR / d.p * 1.1;
+    const iMax = c.dC * ah, peakKw = Math.min(vnom * iMax, vnom * vnom / (4 * packR)) / 1000 * (iMax * packR < vnom * 0.5 ? 1 : 0.8);
+    const volL = n * f.ml / 1000 / (fracAdj * 0.85);
+    const area = 6 * Math.pow(f.ml * 1e-6, 2 / 3) * 0.8;  // m² per cell (approx)
+    const tau = cellKg * 1000 / (k.h * area);            // s, cell thermal time constant (cp 1000)
+    const heatAt = (amps, secs, amb) => { const q = amps / d.p * (amps / d.p) * cellR; const dss = q / (k.h * area); return { t: amb + dss * (1 - Math.exp(-secs / tau)), q, dss }; };
+    const usable = kwh * 0.9 * 0.95;
+    const range = usable * 1000 / t.whkm;
+    const chargeC = Math.min(c.cC, d.chargeC);
+    const chargeMin = 0.7 / chargeC * 60 * 1.15;
+    const ch = heatAt(chargeC * ah, chargeMin * 60, 25);
+    const cycles = c.cycles * (d.chargeC > c.cC ? 0.6 : d.chargeC > 0.7 * c.cC ? 0.85 : 1) * (d.cooling === 'air' ? 0.85 : 1);
+    const cost = kwh * (c.cost + k.cost + (d.barrier ? 6 : 0)) + 150 + n * 0.05;
+    const res = {
+      vnom, vmax, ah, kwh, packKg, volL, whkg: kwh * 1000 / packKg, whl: kwh * 1000 / volL, peakKw, contKw: peakKw * (d.cooling === 'air' ? 0.35 : d.cooling === 'liquid' ? 0.55 : 0.7),
+      range, chargeMin, chargeTemp: ch.t, cycles, lifeKm: cycles * range * 0.9, cost, cells: n, cellWh, cellAh, cellR, packR, tau, enclKg, chem: c, fmt: f, cool: k, encl: e, tgt: t, heatAt,
+    };
+    res.checks = [
+      { name: 'Voltage class', status: vmax > 1000 ? 'fail' : vmax > 60 ? 'ok' : 'ok', detail: vmax > 1000 ? `${r(vmax, 0)} V max is above common EV systems (1000 V).` : vmax > 60 ? `${r(vnom, 0)} V nominal: high-voltage pack, needs HV safety and isolation monitoring.` : `${r(vnom, 0)} V nominal: low-voltage pack, touch-safe.` },
+      { name: 'Power for the vehicle', status: status(peakKw / t.kw, 1, 0.75, false), detail: `${r(peakKw, 0)} kW peak vs about ${t.kw} kW a ${t.name.toLowerCase()} needs.` },
+      { name: 'Range', status: status(range, 0, 0, false) === 'fail' ? 'fail' : 'ok', detail: `About ${r(range, 0)} km on a ${t.name.toLowerCase()} at ${t.whkm} Wh/km.` },
+      { name: 'Fast-charge heat', status: status(ch.t, 50, 60), detail: `Cells reach about ${r(ch.t, 0)} °C charging 10→80% in ${r(chargeMin, 0)} min at 25 °C.` },
+      { name: 'Cell count', status: status(n, 6000, 12000), detail: `${n.toLocaleString()} cells (${d.s}s${d.p}p). ${n > 6000 ? 'Large counts raise assembly cost and failure points.' : 'Manageable assembly.'}` },
+      { name: 'Charge rate vs chemistry', status: d.chargeC > c.cC ? 'fail' : d.chargeC > 0.8 * c.cC ? 'warn' : 'ok', detail: `${d.chargeC}C requested; ${c.name} handles about ${c.cC}C.` },
+    ];
+    if (c.note) res.checks.push({ name: 'Technology readiness', status: 'warn', detail: c.note });
+    return res;
+  }
+
+  const BATTERY_TESTS = [
+    { id: 'desert', name: 'Desert fast charge', desc: '45 °C air, fastest allowed charge 10→80%',
+      run(d, R) { const T = R.heatAt(Math.min(d.chargeC, R.chem.cC) * R.ah, R.chargeMin * 60, 45); return { status: status(T.t, 55, 62), headline: `Peak cell temperature ${r(T.t, 0)} °C`, detail: T.t >= 62 ? 'Too hot: the BMS would cut charging power, and cells age fast above 60 °C. Better cooling or a lower charge rate.' : T.t >= 55 ? 'Hot: charging will be throttled near the end.' : 'Stays in the safe window.', temp: T.t }; } },
+    { id: 'cold', name: 'Himalayan cold start', desc: '−20 °C, full power demand',
+      run(d, R) { const cap = R.chem.cold, pk = R.peakKw / R.chem.coldR * 1.4; return { status: status(pk / R.tgt.kw, 0.8, 0.5, false), headline: `${r(cap * 100, 0)}% capacity, ${r(pk, 0)} kW peak`, detail: `Range drops to about ${r(R.range * cap, 0)} km. ${pk / R.tgt.kw < 0.8 ? 'Not enough power until the pack warms; add a heater.' : 'Power stays usable.'}`, temp: -20 }; } },
+    { id: 'climb', name: 'Ghat hill climb', desc: 'Peak power for 2 minutes at 35 °C',
+      run(d, R) { const I = R.peakKw * 1000 / R.vnom; const T = R.heatAt(I, 120, 35); return { status: status(T.t, 55, 65), headline: `Cells reach ${r(T.t, 0)} °C after 2 min`, detail: T.t >= 65 ? 'Overheats: power would be derated halfway up the climb.' : T.t >= 55 ? 'Warm: some derating near the top.' : 'Holds full power.', temp: T.t }; } },
+    { id: 'crash', name: 'Crash pulse 30 g', desc: 'Pack mounts and enclosure under a 30 g deceleration',
+      run(d, R) { const load = R.packKg * 30 * G / 1000, cap = R.enclKg * R.encl.s * (d.ctp ? 1.3 : 1); const sf = cap / load; return { status: status(sf, 1.5, 1.0, false), headline: `Safety factor ${r(sf, 2)}`, detail: `${r(load, 0)} kN load vs ${r(cap, 0)} kN enclosure capacity (${R.encl.name}${d.ctp ? ', cell-to-pack structural' : ''}).` }; } },
+    { id: 'runaway', name: 'Single-cell thermal runaway', desc: 'One cell fails; does the fire spread?',
+      run(d, R) { const E = R.cellWh * 3600 * R.chem.sev * R.cool.couple * (d.barrier ? 0.3 : 1) / R.fmt.faces; const Tn = 25 + E / (R.fmt.g); const margin = R.chem.onset - Tn;
+        return { status: margin < 0 ? 'fail' : margin < 40 ? 'warn' : 'ok', headline: margin < 0 ? 'Fire spreads cell to cell' : `Contained; neighbours reach ${r(Tn, 0)} °C`, detail: `Runaway starts near ${R.chem.onset} °C for ${R.chem.name}. ${margin < 0 ? 'Add fire barriers between cells, a safer chemistry or smaller cells.' : margin < 40 ? 'Close to the limit.' : 'Good margin.'}`, temp: Tn, runaway: margin < 0 }; } },
+  ];
+
+  /* ================================================================ ENGINE / MOTOR */
+  const FUEL = {
+    petrol: { name: 'Petrol (95 octane)', lhv: 43, kgL: 0.745, bmep: 13, knock: 14, eff: 0.68, si: true },
+    diesel: { name: 'Diesel', lhv: 42.8, kgL: 0.832, bmep: 9, knock: 99, eff: 0.72, si: false },
+    e85: { name: 'Ethanol E85', lhv: 29.2, kgL: 0.785, bmep: 13, knock: 17, eff: 0.70, si: true },
+    cng: { name: 'CNG', lhv: 47, kgL: 0.18, bmep: 10.5, knock: 16, eff: 0.68, si: true },
+    h2: { name: 'Hydrogen', lhv: 120, kgL: 0.071, bmep: 9, knock: 13, eff: 0.70, si: true },
+  };
+  const BLOCK = { aluminium: { name: 'Aluminium', pmax: 150, base: 45, perL: 45 }, iron: { name: 'Cast iron', pmax: 220, base: 60, perL: 62 }, cgi: { name: 'Compacted graphite iron', pmax: 250, base: 55, perL: 55 } };
+  const COOLM = { air: { name: 'Air cooled', shear: 20, cont: 0.4, h: 15 }, water: { name: 'Water jacket', shear: 45, cont: 0.55, h: 120 }, oil: { name: 'Direct oil spray', shear: 70, cont: 0.65, h: 250 } };
+  const MAG = { n42: { name: 'NdFeB N42', k: 0.95, tmax: 80, cost: 60 }, n52: { name: 'NdFeB N52', k: 1.1, tmax: 60, cost: 75 }, n48sh: { name: 'NdFeB N48SH (high temp)', k: 1.0, tmax: 150, cost: 95 }, ferrite: { name: 'Ferrite (rare-earth free)', k: 0.6, tmax: 250, cost: 6 } };
+  const MOTOR = { pmsm: { name: 'Radial PMSM', tq: 1, mass: 1, eff: 0.96, burst: 180 }, axial: { name: 'Axial flux PM', tq: 1.5, mass: 0.7, eff: 0.965, burst: 170 }, induction: { name: 'Induction', tq: 0.8, mass: 1.1, eff: 0.93, burst: 220 } };
+
+  function iceCurve(d, bmepMax, V) {
+    const pts = [];
+    for (let rpm = 1000; rpm <= d.redline; rpm += Math.max(100, Math.round(d.redline / 40 / 50) * 50)) {
+      const x = rpm / d.redline;
+      const peakX = d.aspiration === 'na' ? 0.62 : d.fuel === 'diesel' ? 0.38 : 0.4;
+      let shape = d.aspiration === 'na' ? 1 - 1.6 * (x - peakX) ** 2 : (x < peakX ? 0.55 + 0.45 * (x / peakX) ** 1.5 : 1 - 0.9 * (x - peakX) ** 2);
+      shape = clamp(shape, 0.3, 1);
+      const tq = bmepMax * 1e5 * V / (4 * Math.PI) * shape;
+      pts.push({ rpm, tq, kw: tq * rpm * 2 * Math.PI / 60 / 1000 });
+    }
+    return pts;
+  }
+
+  function engineCalc(d) {
+    if (d.type === 'motor') return motorCalc(d);
+    const f = FUEL[d.fuel], b = BLOCK[d.block];
+    const V = d.cyl * Math.PI / 4 * (d.bore / 1000) ** 2 * (d.stroke / 1000);  // m³
+    const L = V * 1000;
+    const etaV = d.valves === 4 ? 0.9 : 0.82;
+    const boost = d.aspiration === 'na' ? 0 : d.boost;
+    const bmep = f.bmep * etaV / 0.9 * (d.aspiration === 'na' ? 1 : (1 + boost) * (d.aspiration === 'twin' ? 0.9 : 0.85));
+    const curve = iceCurve(d, bmep, V);
+    const peak = curve.reduce((a, p) => p.kw > a.kw ? p : a, curve[0]);
+    const tqPeak = curve.reduce((a, p) => p.tq > a.tq ? p : a, curve[0]);
+    const cm = 2 * d.stroke / 1000 * d.redline / 60;
+    const etaOtto = 1 - 1 / d.cr ** 0.3, eta = clamp(etaOtto * f.eff, 0.15, 0.5);
+    const bsfc = 3.6e6 / (eta * f.lhv * 1000);
+    const knockIdx = d.cr * Math.sqrt(1 + boost);
+    const pmax = bmep * (f.si ? 6.5 : 8);
+    const pistonA = Math.PI / 4 * (d.bore / 10) ** 2;      // cm²
+    const thermal = peak.kw / (d.cyl * pistonA);
+    const mass = (b.base + b.perL * L) * (d.layout === 'v' ? 0.95 : d.layout === 'boxer' ? 0.97 : 1) * (d.cyl > 6 ? 1.08 : 1) + (d.aspiration === 'na' ? 0 : d.aspiration === 'twin' ? 20 : 12);
+    const mRecip = 0.6 * (d.bore / 10) ** 3 / 1000 + 0.15 * (d.bore / 86) ** 2;
+    const omega = d.redline * 2 * Math.PI / 60, inertiaKN = mRecip * omega ** 2 * (d.stroke / 2000) * 1.3 / 1000;
+    const gasKN = pmax * 1e5 * pistonA * 1e-4 / 1000;
+    const cost = 900 + 1100 * L + (d.aspiration === 'na' ? 0 : 700) + d.cyl * 120 + (d.block === 'cgi' ? 400 : 0);
+    const res = { kind: 'ice', L, bmep, curve, peakKw: peak.kw, peakRpm: peak.rpm, peakTq: tqPeak.tq, tqRpm: tqPeak.rpm, cm, eta, bsfc, knockIdx, pmax, thermal, mass, kwkg: peak.kw / mass, inertiaKN, gasKN, cost, fuel: f, blk: b, bs: d.bore / d.stroke };
+    res.checks = [
+      { name: 'Mean piston speed', status: status(cm, 21, 25), detail: `${r(cm, 1)} m/s at ${d.redline} rpm (race engines top out near 25 m/s).` },
+      { name: 'Peak cylinder pressure', status: status(pmax / b.pmax, 0.9, 1.0), detail: `About ${r(pmax, 0)} bar vs ${b.pmax} bar for a ${b.name.toLowerCase()} block.` },
+      f.si ? { name: 'Knock margin', status: status(knockIdx / f.knock, 0.93, 1.0), detail: `Knock index ${r(knockIdx, 1)} vs ${f.knock} limit for ${f.name}. ${knockIdx > f.knock ? (d.fuel === 'e85' ? 'Lower compression or boost.' : 'Lower compression or boost, or switch to E85.') : ''}` }
+        : { name: 'Compression ignition', status: d.cr < 14 ? 'fail' : d.cr > 23 ? 'warn' : 'ok', detail: d.cr < 14 ? `Diesel needs about 14:1 or more to self-ignite; ${d.cr}:1 won't start cold.` : `${d.cr}:1 ignites reliably.` },
+      { name: 'Piston thermal load', status: status(thermal, 1.0, 1.4), detail: `${r(thermal, 2)} kW per cm² of piston. ${thermal > 1 ? 'Needs forged pistons and oil-jet cooling.' : ''}` },
+      { name: 'Combustion speed', status: !f.si && d.redline > 5500 ? 'fail' : !f.si && d.redline > 4800 ? 'warn' : d.redline > 12000 ? 'warn' : 'ok', detail: !f.si ? `Diesel combustion is slow; ${d.redline} rpm ${d.redline > 5500 ? 'is beyond what it can burn in time' : 'is fine'}.` : `${d.redline} rpm redline.` },
+    ];
+    if (d.fuel === 'h2') res.checks.push({ name: 'Hydrogen notes', status: 'warn', detail: 'Zero CO₂, but needs lean burn or after-treatment for NOx, and backfire protection.' });
+    return res;
+  }
+
+  function motorCalc(d) {
+    const m = MOTOR[d.mtype], c = COOLM[d.mcool], g = MAG[d.magnet];
+    const Ds = d.od / 1000, Ls = d.stack / 1000, Dr = Ds * 0.65;
+    const magK = d.mtype === 'induction' ? 0.8 : g.k;
+    const shear = c.shear * magK;
+    const tq = shear * 1000 * Math.PI * Dr * Dr * Ls / 2 * m.tq;
+    const baseRpm = d.maxRpm * 0.3;
+    const peakKw = tq * baseRpm * 2 * Math.PI / 60 / 1000;
+    const contKw = peakKw * c.cont;
+    const mass = 7800 * Math.PI / 4 * Ds * Ds * Ls * 0.75 * 1.25 * m.mass;
+    const tip = d.maxRpm * 2 * Math.PI / 60 * Dr / 2;
+    const burst = m.burst + (d.sleeve ? 70 : 0);
+    const amps = peakKw * 1000 / (d.bus * 0.95);
+    const eff = m.eff - (d.magnet === 'ferrite' && d.mtype !== 'induction' ? 0.02 : 0);
+    const surface = Math.PI * Ds * Ls + Math.PI / 2 * Ds * Ds;
+    const tau = mass * 500 / (c.h * surface);
+    const heat = (kw, secs, amb) => { const q = kw * 1000 * (1 - eff) / eff * 0.6; const dss = q / (c.h * surface); return amb + dss * (1 - Math.exp(-secs / tau)); };
+    const curve = [];
+    for (let rpm = 0; rpm <= d.maxRpm; rpm += d.maxRpm / 40) { const t = rpm <= baseRpm ? tq : tq * baseRpm / rpm; curve.push({ rpm: Math.round(rpm), tq: t, kw: t * rpm * 2 * Math.PI / 60 / 1000 }); }
+    const magKg = d.mtype === 'induction' ? 0 : mass * 0.04;
+    const cost = mass * 12 + magKg * g.cost + 250;
+    const res = { kind: 'motor', peakTq: tq, peakKw, contKw, mass, kwkg: peakKw / mass, tip, burst, amps, eff, curve, heat, tau, cost, magKg, cool: c, mag: g, mt: m, baseRpm };
+    const tWind = heat(contKw, 3600, 40);
+    res.checks = [
+      { name: 'Rotor burst', status: status(tip / burst, 0.85, 1.0), detail: `Rotor surface at ${r(tip, 0)} m/s vs about ${burst} m/s limit${d.sleeve ? ' with a carbon sleeve' : ''}.` },
+      { name: 'Inverter current', status: status(amps, 650, 1000), detail: `${r(amps, 0)} A at ${d.bus} V for peak power.` },
+      { name: 'Continuous winding temp', status: status(tWind, 155, 180), detail: `About ${r(tWind, 0)} °C at ${r(contKw, 0)} kW continuous (class H insulation: 180 °C).` },
+      d.mtype === 'induction' ? { name: 'Magnets', status: 'ok', detail: 'No magnets: no demagnetisation risk and no rare earths.' }
+        : { name: 'Magnet temperature', status: status((40 + (tWind - 40) * 0.6) / g.tmax, 0.9, 1.0), detail: `Magnets near ${r(40 + (tWind - 40) * 0.6, 0)} °C vs ${g.tmax} °C rating for ${g.name}.` },
+      { name: 'Power density', status: 'ok', detail: `${r(peakKw / mass, 1)} kW/kg peak.` },
+    ];
+    return res;
+  }
+
+  const ENGINE_TESTS = [
+    { id: 'redline', name: 'Redline abuse', desc: 'Held at redline, full load, 10 min',
+      run(d, R) { if (R.kind === 'motor') { const T = R.heat(R.peakKw, 600, 40); return { status: status(T, 170, 190), headline: `Windings reach ${r(T, 0)} °C`, detail: T > 180 ? 'Insulation would fail: the controller must derate.' : 'Holds.', temp: T }; }
+        const sf = (R.gasKN * 1.8) / (R.inertiaKN + 1e-9); return { status: status(sf, 2.5, 1.5, false), headline: `Rod inertia load ${r(R.inertiaKN, 1)} kN`, detail: `Rod is sized for gas load (${r(R.gasKN, 0)} kN); inertia margin ${r(sf, 1)}×. ${sf < 2.5 ? 'Lighter pistons or a lower redline.' : ''}` }; } },
+    { id: 'desert', name: '48 °C desert tow', desc: 'Continuous high load in extreme heat',
+      run(d, R) { if (R.kind === 'motor') { const T = R.heat(R.contKw, 3600, 48); return { status: status(T, 165, 180), headline: `Windings at ${r(T, 0)} °C`, detail: 'One hour at continuous rating with 48 °C coolant/air.', temp: T }; }
+        const load = R.peakKw * 0.7 * (1 - R.eta) / R.eta * 0.3; const rad = R.L * 40 + (d.fuel === 'diesel' ? 15 : 0); const ratio = load / rad; return { status: status(ratio, 0.9, 1.1), headline: `Cooling demand ${r(ratio * 100, 0)}% of a typical radiator`, detail: ratio > 1.1 ? 'Overheats: needs a bigger radiator or derating.' : 'Coolant stays in range.' }; } },
+    { id: 'cold', name: '−30 °C cold start', desc: 'Siberian morning',
+      run(d, R) { if (R.kind === 'motor') return { status: d.magnet === 'ferrite' && d.mtype !== 'induction' ? 'warn' : 'ok', headline: d.magnet === 'ferrite' ? 'Ferrite magnets lose coercivity in deep cold' : 'Starts instantly', detail: d.magnet === 'ferrite' ? 'Limit current until warm to avoid cold demagnetisation.' : 'Electric motors do not care about cold starts.' };
+        const ok = R.fuel.si ? true : d.cr >= 16; return { status: d.fuel === 'e85' ? 'warn' : ok ? 'ok' : 'fail', headline: d.fuel === 'e85' ? 'E85 struggles below −15 °C' : ok ? 'Starts' : 'Will not start without glow plugs/heater', detail: !R.fuel.si ? `Diesel at ${d.cr}:1 ${ok ? 'self-ignites with glow plugs.' : 'needs ~16:1 for reliable cold starts.'}` : 'Spark ignition with cold-start enrichment.' }; } },
+    { id: 'durability', name: '300,000 km durability', desc: 'Wear estimate',
+      run(d, R) { if (R.kind === 'motor') return { status: 'ok', headline: 'Bearings are the only wear part', detail: 'Expect bearing service around 500,000 km.' };
+        const idx = R.cm / 18 * R.bmep / 18 * (d.block === 'aluminium' ? 1.05 : 0.95); return { status: status(idx, 1.1, 1.5), headline: `Wear index ${r(idx, 2)}`, detail: idx > 1.1 ? 'High stress engine: expect rebuild before 300,000 km.' : 'Should reach 300,000 km with normal service.' }; } },
+  ];
+
+  /* ================================================================ VEHICLE */
+  const BODY = {
+    scooter: { name: 'Electric scooter', glider: 75, cda: 0.6, crr: 0.012, wb: 1.3, track: 0, cgh: 0.6, crush: 0, bike: true, payload: 90, drive: 'rear', railMult: 0.35, vr: 35, vcap: 90 },
+    bike: { name: 'Motorbike', glider: 140, cda: 0.5, crr: 0.012, wb: 1.45, track: 0, cgh: 0.62, crush: 0, bike: true, payload: 90, drive: 'rear', railMult: 0.4, vr: 55, vcap: 190 },
+    hatch: { name: 'Hatchback', glider: 900, cda: 0.65, crr: 0.010, wb: 2.5, track: 1.5, cgh: 0.55, crush: 600, bike: false, payload: 150, drive: 'front', railMult: 1, vr: 70, vcap: 200 },
+    sedan: { name: 'Sedan', glider: 1150, cda: 0.55, crr: 0.009, wb: 2.85, track: 1.58, cgh: 0.5, crush: 700, bike: false, payload: 150, drive: 'rear', railMult: 1, vr: 70, vcap: 250 },
+    suv: { name: 'SUV', glider: 1500, cda: 0.85, crr: 0.011, wb: 2.9, track: 1.62, cgh: 0.68, crush: 750, bike: false, payload: 250, drive: 'awd', railMult: 1.15, vr: 70, vcap: 230 },
+    super: { name: 'Supercar', glider: 900, cda: 0.6, crr: 0.010, wb: 2.65, track: 1.65, cgh: 0.42, crush: 600, bike: false, payload: 100, drive: 'awd', railMult: 0.9, vr: 70, vcap: 420, mu: 1.35 },
+    truck: { name: 'Pickup truck', glider: 1700, cda: 1.05, crr: 0.012, wb: 3.3, track: 1.7, cgh: 0.75, crush: 800, bike: false, payload: 600, drive: 'awd', railMult: 1.3, vr: 70, vcap: 210 },
+  };
+  const MAT = {
+    mild: { name: 'Mild steel', sy: 250, rho: 7850, fat: 0.5, cost: 1 },
+    hss: { name: 'High-strength steel', sy: 550, rho: 7850, fat: 0.5, cost: 1.6 },
+    al: { name: 'Aluminium 6061-T6', sy: 240, rho: 2700, fat: 0.35, cost: 3 },
+    cf: { name: 'Carbon fibre', sy: 600, rho: 1600, fat: 0.6, cost: 12 },
+    ti: { name: 'Titanium Ti-6Al-4V', sy: 880, rho: 4430, fat: 0.5, cost: 18 },
+  };
+  const DRIVE_FRAC = { front: 0.6, rear: 0.55, awd: 1.0 };
+
+  function vehicleCalc(d) {
+    const b = BODY[d.body], m = MAT[d.mat];
+    const a = d.rail, t = d.wall;
+    const railArea = (a * a - (a - 2 * t) ** 2) * 1e-6;     // m²
+    const frameLen = d.wb * 1.5 * 2 * b.railMult * (b.bike ? 1.2 : 1);
+    const frameKg = railArea * frameLen * m.rho * 1.15;
+    let ptKg, wheelKw, energyKwh, ev = d.pt === 'ev';
+    if (ev) { ptKg = d.kwh * 1000 / d.packWhkg + d.motorKw / 4.5 + 15; wheelKw = d.motorKw * 0.9; energyKwh = d.kwh; }
+    else { ptKg = d.engKw / 0.9 * 1.0 + 60 + d.tank * 0.75 + (b.bike ? -40 : 0); ptKg = Math.max(ptKg, 25); wheelKw = d.engKw * 0.85; energyKwh = d.tank * 8.9; }
+    const mass = b.glider + frameKg + ptKg;
+    const testMass = mass + b.payload;
+    const cda = b.cda * d.aero;
+    // consumption per km
+    const roll = b.crr * testMass * G, drag = 0.5 * RHO_AIR * cda * (b.vr / 3.6) ** 2;
+    const accKJ = testMass * 0.04 * 3.6 * (ev ? 0.4 : 1);
+    const wheelKJ = roll + drag + accKJ;   // kJ/km (N·km)
+    let whkm, range, lper100 = null;
+    if (ev) { whkm = wheelKJ / 3.6 / 0.88 + (b.bike ? 2 : 10); range = d.kwh * 0.9 * 1000 / whkm; }
+    else { const mj = wheelKJ / (b.bike ? 0.19 : 0.24) / 1000; lper100 = mj * 100 / 32; whkm = mj / 3.6 * 1000; range = d.tank / lper100 * 100; }
+    // acceleration
+    const mu = b.mu || 1.0;
+    const tractionN = b.bike ? testMass * G * Math.min(mu, (d.wb * 0.5) / b.cgh) : mu * testMass * G * DRIVE_FRAC[d.drive || b.drive];
+    let v = 0, tt = 0, t60 = null; const accel = [];
+    while (v < 100 / 3.6 && tt < 40) {
+      const pw = wheelKw * 1000 * (ev ? 1 : 0.85);
+      const F = Math.min(tractionN, pw / Math.max(v, ev ? 2 : 4)) - (b.crr * testMass * G + 0.5 * RHO_AIR * cda * v * v);
+      if (F <= 0) break;
+      v += F / (testMass * 1.05) * 0.05; tt += 0.05;
+      if (!t60 && v >= 60 / 3.6) t60 = tt;
+      if (Math.round(tt * 20) % 4 === 0) accel.push([tt, v * 3.6]);
+    }
+    const t100 = v >= 100 / 3.6 ? tt + (ev ? 0 : 0.6) : null;
+    let vt = 10; for (let i = 0; i < 200; i++) { const need = (b.crr * testMass * G + 0.5 * RHO_AIR * cda * vt * vt) * vt; vt += (wheelKw * 1000 - need) / (testMass * vt + 1) * 2; vt = clamp(vt, 1, 150); }
+    const vmaxPower = vt * 3.6, vmax = Math.min(vmaxPower, b.vcap);
+    // chassis stress
+    const Z = (a ** 4 - (a - 2 * t) ** 4) / (6 * a);   // mm³ per rail
+    const rails = 2, arm = b.bike ? 8 : 4;   // bikes: triangulated twin-spar frame carries most load axially
+    const bend = (gLoad) => (testMass * gLoad * G * d.wb / arm) * 1000 / (rails * Z);   // MPa
+    const cost = (ev ? d.kwh * 130 + d.motorKw * 18 : d.engKw * 30 + 800) + frameKg * m.cost * 6 + b.glider * 9;
+    const res = { vmaxPower, mass, testMass, frameKg, ptKg, cda, whkm, range, lper100, t100, t60, vmax, accel, bend, Z, cost, ev, energyKwh, body: b, matl: m, ssf: b.bike ? null : b.track / (2 * b.cgh), tractionN };
+    res.checks = [
+      vmax < 110 ? { name: '0–60 km/h', status: t60 == null ? 'fail' : 'ok', detail: t60 == null ? 'Cannot reach 60 km/h.' : `${r(t60, 1)} s (city vehicle, top speed ${r(vmax, 0)} km/h).` }
+        : { name: '0–100 km/h', status: t100 == null ? 'fail' : 'ok', detail: t100 == null ? 'Cannot reach 100 km/h.' : `${r(t100, 1)} s.` },
+      { name: 'Top speed', status: 'ok', detail: vmaxPower > b.vcap ? `${r(vmax, 0)} km/h, limited by gearing/electronics (power alone would allow ${r(vmaxPower, 0)}).` : `${r(vmax, 0)} km/h, limited by power and drag.` },
+      { name: 'Range', status: status(range, b.bike ? 60 : 250, b.bike ? 30 : 120, false), detail: ev ? `${r(range, 0)} km at ${r(whkm, 0)} Wh/km.` : `${r(range, 0)} km at ${r(lper100, 1)} L/100 km.` },
+      { name: 'Frame on a 3 g pothole', status: status(bend(3) / m.sy, 0.8, 1.0), detail: `Rail stress ${r(bend(3), 0)} MPa vs ${m.sy} MPa yield (${m.name}).` },
+      b.bike ? { name: 'Wheelie limit', status: 'ok', detail: `Launch limited to ${r(tractionN / testMass / G, 2)} g before the front lifts.` }
+        : { name: 'Rollover resistance', status: status(res.ssf, 1.15, 1.0, false), detail: `Static stability factor ${r(res.ssf, 2)} (tyres grip ~1.0 g; below that it tips before sliding).` },
+      { name: 'Mass', status: 'ok', detail: `${r(mass, 0)} kg kerb (frame ${r(frameKg, 0)} kg, powertrain ${r(ptKg, 0)} kg).` },
+    ];
+    return res;
+  }
+
+  const VEHICLE_TESTS = [
+    { id: 'pothole', name: 'Pothole slam', desc: '3 g vertical hit at full load',
+      run(d, R) { const s = R.bend(3), sf = R.matl.sy / s; return { status: status(sf, 1.25, 1.0, false), headline: `Safety factor ${r(sf, 2)}`, detail: `Frame stress ${r(s, 0)} MPa in ${R.matl.name}. ${sf < 1 ? 'The frame bends permanently: bigger rails or thicker walls.' : ''}`, stress: s / R.matl.sy }; } },
+    { id: 'fatigue', name: 'Rough-road fatigue', desc: '200,000 km of broken roads (1.5 g cycles)',
+      run(d, R) { const s = R.bend(1.5), lim = R.matl.sy * R.matl.fat; return { status: status(s / lim, 0.85, 1.0), headline: `${r(s, 0)} MPa vs ${r(lim, 0)} MPa fatigue limit`, detail: s > lim ? 'Cracks would start at the welds.' : 'Survives with margin.', stress: s / lim }; } },
+    { id: 'crash', name: 'Frontal crash 50 km/h', desc: 'Average deceleration through the crumple zone',
+      run(d, R) { if (R.body.bike) return { status: 'warn', headline: 'Riders are not protected by structure', detail: 'Two-wheelers rely on gear and airbag vests.' };
+        const crush = d.crush / 1000, gAvg = (50 / 3.6) ** 2 / (2 * crush) / G; return { status: status(gAvg, 20, 30), headline: `${r(gAvg, 1)} g average`, detail: `${d.crush} mm crumple zone. ${gAvg > 20 ? 'Lengthen the crumple zone.' : 'Within survivable limits.'}` }; } },
+    { id: 'ghat', name: 'Ghat climb', desc: '8% grade at 60 km/h, full load, 15 min',
+      run(d, R) { const v = 60 / 3.6, need = (R.testMass * G * (0.08 + R.body.crr) + 0.5 * RHO_AIR * R.cda * v * v) * v / 1000; const avail = R.ev ? d.motorKw * 0.55 : d.engKw * 0.8;
+        return { status: status(need / avail, 0.85, 1.0), headline: `Needs ${r(need, 0)} kW of ${r(avail, 0)} kW continuous`, detail: need > avail ? 'Slows down on the climb.' : 'Climbs at speed.' }; } },
+    { id: 'heat', name: '46 °C Rajasthan summer', desc: 'Range with full AC in extreme heat',
+      run(d, R) { const k = R.ev ? (R.body.bike ? 0.95 : 0.8) : 0.9; return { status: status(R.range * k, R.body.bike ? 50 : 200, R.body.bike ? 25 : 100, false), headline: `Range ${r(R.range * k, 0)} km`, detail: R.ev ? 'AC and battery cooling cost energy.' : 'AC load raises fuel use about 10%.' }; } },
+    { id: 'corner', name: 'Emergency swerve', desc: 'Moose test at 70 km/h',
+      run(d, R) { if (R.body.bike) return { status: 'ok', headline: 'Lean limited by tyre grip', detail: 'Bikes lean instead of rolling over.' };
+        return { status: status(R.ssf, 1.15, 1.0, false), headline: R.ssf < 1 ? 'Tips over before the tyres slide' : 'Slides before it tips', detail: `Stability factor ${r(R.ssf, 2)}. ${R.ssf < 1.15 ? 'Lower the centre of gravity (battery in the floor helps).' : ''}` }; } },
+  ];
+
+  /* ================================================================ LAB DEFINITIONS */
+  const opts = (o) => Object.entries(o).map(([k, v]) => [k, v.name]);
+  const LABS = {
+    battery: {
+      name: 'Battery Lab', icon: '▮', calc: batteryCalc, tests: BATTERY_TESTS,
+      params: [
+        { k: 'target', label: 'Vehicle it powers', type: 'select', options: opts(TARGET), group: 'Mission' },
+        { k: 'chem', label: 'Cell chemistry', type: 'select', options: opts(CHEM), group: 'Cells' },
+        { k: 'format', label: 'Cell format', type: 'select', options: opts(FORMAT), group: 'Cells' },
+        { k: 's', label: 'Cells in series', type: 'range', min: 4, max: 280, step: 1, unit: 's', group: 'Pack layout' },
+        { k: 'p', label: 'Cells in parallel', type: 'range', min: 1, max: 60, step: 1, unit: 'p', group: 'Pack layout' },
+        { k: 'cooling', label: 'Cooling', type: 'select', options: opts(COOL), group: 'Thermal & safety' },
+        { k: 'barrier', label: 'Fire barriers between cells', type: 'bool', group: 'Thermal & safety' },
+        { k: 'enclosure', label: 'Enclosure', type: 'select', options: opts(ENCL), group: 'Thermal & safety' },
+        { k: 'ctp', label: 'Cell-to-pack (structural)', type: 'bool', group: 'Thermal & safety' },
+        { k: 'chargeC', label: 'Fast-charge rate', type: 'range', min: 0.3, max: 6, step: 0.1, unit: 'C', group: 'Charging' },
+      ],
+      presets: {
+        model3: { name: 'Long-range EV car', d: { target: 'car', chem: 'nca', format: 'c21700', s: 96, p: 46, cooling: 'liquid', barrier: false, enclosure: 'aluminium', ctp: false, chargeC: 1.5 } },
+        blade: { name: 'LFP blade pack', d: { target: 'car', chem: 'lfp', format: 'prism', s: 172, p: 1, cooling: 'liquid', barrier: true, enclosure: 'aluminium', ctp: true, chargeC: 1.5 } },
+        scooter: { name: 'Scooter pack', d: { target: 'scooter', chem: 'nmc', format: 'c18650', s: 14, p: 16, cooling: 'air', barrier: false, enclosure: 'aluminium', ctp: false, chargeC: 1 } },
+        bus: { name: 'Sodium-ion bus', d: { target: 'bus', chem: 'na', format: 'prism', s: 200, p: 4, cooling: 'liquid', barrier: true, enclosure: 'steel', ctp: false, chargeC: 1.5 } },
+        hyper: { name: 'Solid-state hypercar', d: { target: 'car', chem: 'ssb', format: 'pouch', s: 220, p: 2, cooling: 'immersion', barrier: true, enclosure: 'composite', ctp: true, chargeC: 3 } },
+      },
+      metrics: [['kwh', 'Energy', 'kWh', 1], ['range', 'Range', 'km', 0], ['vnom', 'Voltage', 'V', 0], ['peakKw', 'Peak power', 'kW', 0], ['packKg', 'Pack mass', 'kg', 0], ['whkg', 'Pack density', 'Wh/kg', 0], ['volL', 'Volume', 'L', 0], ['chargeMin', 'Fast charge 10–80%', 'min', 0], ['cycles', 'Cycle life', 'cycles', 0], ['lifeKm', 'Lifetime distance', 'km', 0], ['cost', 'Cost', 'USD', 0]],
+      hero: ['kwh', 'kWh'],
+      objectives: { range: 1, kwh: 1, peakKw: 1, packKg: -1, cost: -1, chargeMin: -1, cycles: 1, whkg: 1 },
+    },
+    engine: {
+      name: 'Engine Lab', icon: '⚙', calc: engineCalc, tests: ENGINE_TESTS,
+      params: [
+        { k: 'type', label: 'Power unit', type: 'select', options: [['ice', 'Combustion engine'], ['motor', 'Electric motor']], group: 'Type' },
+        { k: 'cyl', label: 'Cylinders', type: 'range', min: 1, max: 16, step: 1, group: 'Combustion: geometry', when: 'ice' },
+        { k: 'layout', label: 'Layout', type: 'select', options: [['inline', 'Inline'], ['v', 'V'], ['boxer', 'Boxer (flat)']], group: 'Combustion: geometry', when: 'ice' },
+        { k: 'bore', label: 'Bore', type: 'range', min: 40, max: 140, step: 1, unit: 'mm', group: 'Combustion: geometry', when: 'ice' },
+        { k: 'stroke', label: 'Stroke', type: 'range', min: 40, max: 160, step: 1, unit: 'mm', group: 'Combustion: geometry', when: 'ice' },
+        { k: 'cr', label: 'Compression ratio', type: 'range', min: 7, max: 25, step: 0.1, unit: ':1', group: 'Combustion: breathing', when: 'ice' },
+        { k: 'valves', label: 'Valves per cylinder', type: 'select', options: [[2, '2 valves'], [4, '4 valves']], group: 'Combustion: breathing', when: 'ice' },
+        { k: 'aspiration', label: 'Aspiration', type: 'select', options: [['na', 'Naturally aspirated'], ['turbo', 'Turbocharged'], ['twin', 'Twin-turbo']], group: 'Combustion: breathing', when: 'ice' },
+        { k: 'boost', label: 'Boost', type: 'range', min: 0.2, max: 3, step: 0.1, unit: 'bar', group: 'Combustion: breathing', when: 'ice' },
+        { k: 'redline', label: 'Redline', type: 'range', min: 2500, max: 15000, step: 100, unit: 'rpm', group: 'Combustion: breathing', when: 'ice' },
+        { k: 'fuel', label: 'Fuel', type: 'select', options: opts(FUEL), group: 'Combustion: materials', when: 'ice' },
+        { k: 'block', label: 'Block material', type: 'select', options: opts(BLOCK), group: 'Combustion: materials', when: 'ice' },
+        { k: 'mtype', label: 'Motor type', type: 'select', options: opts(MOTOR), group: 'Motor', when: 'motor' },
+        { k: 'od', label: 'Stator diameter', type: 'range', min: 80, max: 450, step: 5, unit: 'mm', group: 'Motor', when: 'motor' },
+        { k: 'stack', label: 'Stack length', type: 'range', min: 30, max: 300, step: 5, unit: 'mm', group: 'Motor', when: 'motor' },
+        { k: 'maxRpm', label: 'Max speed', type: 'range', min: 3000, max: 30000, step: 500, unit: 'rpm', group: 'Motor', when: 'motor' },
+        { k: 'magnet', label: 'Magnets', type: 'select', options: opts(MAG), group: 'Motor', when: 'motor' },
+        { k: 'mcool', label: 'Cooling', type: 'select', options: opts(COOLM), group: 'Motor', when: 'motor' },
+        { k: 'sleeve', label: 'Carbon rotor sleeve', type: 'bool', group: 'Motor', when: 'motor' },
+        { k: 'bus', label: 'Battery voltage', type: 'range', min: 48, max: 900, step: 4, unit: 'V', group: 'Motor', when: 'motor' },
+      ],
+      presets: {
+        k20: { name: 'High-rev 2.0 NA', d: { type: 'ice', cyl: 4, layout: 'inline', bore: 86, stroke: 86, cr: 11.5, valves: 4, aspiration: 'na', boost: 1, redline: 8000, fuel: 'petrol', block: 'aluminium' } },
+        turbo: { name: '2.0 turbo petrol', d: { type: 'ice', cyl: 4, layout: 'inline', bore: 82.5, stroke: 92.8, cr: 9.6, valves: 4, aspiration: 'turbo', boost: 1, redline: 6500, fuel: 'petrol', block: 'iron' } },
+        diesel: { name: '2.2 turbo diesel', d: { type: 'ice', cyl: 4, layout: 'inline', bore: 85, stroke: 96, cr: 16.5, valves: 4, aspiration: 'turbo', boost: 1.8, redline: 4500, fuel: 'diesel', block: 'cgi' } },
+        v12: { name: 'Hydrogen V12', d: { type: 'ice', cyl: 12, layout: 'v', bore: 94, stroke: 78, cr: 12, valves: 4, aspiration: 'na', boost: 1, redline: 9000, fuel: 'h2', block: 'aluminium' } },
+        single: { name: '350 cc single', d: { type: 'ice', cyl: 1, layout: 'inline', bore: 72, stroke: 85.8, cr: 9.5, valves: 2, aspiration: 'na', boost: 1, redline: 6100, fuel: 'petrol', block: 'aluminium' } },
+        ev: { name: 'EV drive motor', d: { type: 'motor', mtype: 'pmsm', od: 225, stack: 170, maxRpm: 18000, magnet: 'n48sh', mcool: 'oil', sleeve: true, bus: 400 } },
+        axial: { name: 'Axial-flux hypercar', d: { type: 'motor', mtype: 'axial', od: 350, stack: 90, maxRpm: 10000, magnet: 'n48sh', mcool: 'oil', sleeve: true, bus: 800 } },
+        hub: { name: 'Scooter motor', d: { type: 'motor', mtype: 'pmsm', od: 200, stack: 40, maxRpm: 7000, magnet: 'n42', mcool: 'air', sleeve: false, bus: 60 } },
+      },
+      metrics: null,
+      hero: ['peakKw', 'kW'],
+      objectives: { peakKw: 1, peakTq: 1, mass: -1, kwkg: 1, eta: 1, cost: -1 },
+    },
+    vehicle: {
+      name: 'Vehicle Lab', icon: '◢', calc: vehicleCalc, tests: VEHICLE_TESTS,
+      params: [
+        { k: 'body', label: 'Body', type: 'select', options: opts(BODY), group: 'Concept' },
+        { k: 'pt', label: 'Powertrain', type: 'select', options: [['ev', 'Electric'], ['ice', 'Combustion']], group: 'Concept' },
+        { k: 'drive', label: 'Driven wheels', type: 'select', options: [['front', 'Front'], ['rear', 'Rear'], ['awd', 'All-wheel']], group: 'Concept' },
+        { k: 'kwh', label: 'Battery', type: 'range', min: 1, max: 200, step: 0.5, unit: 'kWh', group: 'Electric', when: 'ev' },
+        { k: 'packWhkg', label: 'Pack density', type: 'range', min: 80, max: 300, step: 5, unit: 'Wh/kg', group: 'Electric', when: 'ev' },
+        { k: 'motorKw', label: 'Motor power', type: 'range', min: 2, max: 1500, step: 1, unit: 'kW', group: 'Electric', when: 'ev' },
+        { k: 'engKw', label: 'Engine power', type: 'range', min: 5, max: 900, step: 1, unit: 'kW', group: 'Combustion', when: 'ice' },
+        { k: 'tank', label: 'Fuel tank', type: 'range', min: 5, max: 120, step: 1, unit: 'L', group: 'Combustion', when: 'ice' },
+        { k: 'mat', label: 'Frame material', type: 'select', options: opts(MAT), group: 'Chassis' },
+        { k: 'rail', label: 'Frame rail size', type: 'range', min: 20, max: 160, step: 1, unit: 'mm', group: 'Chassis' },
+        { k: 'wall', label: 'Rail wall thickness', type: 'range', min: 0.8, max: 8, step: 0.1, unit: 'mm', group: 'Chassis' },
+        { k: 'wb', label: 'Wheelbase', type: 'range', min: 1.1, max: 3.8, step: 0.01, unit: 'm', group: 'Chassis' },
+        { k: 'crush', label: 'Crumple zone', type: 'range', min: 200, max: 1100, step: 10, unit: 'mm', group: 'Safety' },
+        { k: 'aero', label: 'Aero drag factor', type: 'range', min: 0.6, max: 1.4, step: 0.01, unit: '×', group: 'Safety' },
+      ],
+      presets: {
+        evsedan: { name: 'EV sedan', d: { body: 'sedan', pt: 'ev', drive: 'awd', kwh: 75, packWhkg: 160, motorKw: 324, engKw: 150, tank: 50, mat: 'hss', rail: 120, wall: 4, wb: 2.88, crush: 700, aero: 0.95 } },
+        scooter: { name: 'City e-scooter', d: { body: 'scooter', pt: 'ev', drive: 'rear', kwh: 3, packWhkg: 140, motorKw: 6, engKw: 10, tank: 6, mat: 'al', rail: 40, wall: 2.5, wb: 1.3, crush: 300, aero: 1 } },
+        bullet: { name: '350 cc motorbike', d: { body: 'bike', pt: 'ice', drive: 'rear', kwh: 4, packWhkg: 140, motorKw: 15, engKw: 15, tank: 13, mat: 'mild', rail: 38, wall: 2.5, wb: 1.39, crush: 300, aero: 1 } },
+        hatch: { name: 'Petrol hatchback', d: { body: 'hatch', pt: 'ice', drive: 'front', kwh: 30, packWhkg: 150, motorKw: 60, engKw: 66, tank: 37, mat: 'hss', rail: 95, wall: 3, wb: 2.45, crush: 550, aero: 1 } },
+        hyper: { name: 'Electric hypercar', d: { body: 'super', pt: 'ev', drive: 'awd', kwh: 120, packWhkg: 210, motorKw: 1400, engKw: 500, tank: 60, mat: 'cf', rail: 110, wall: 5, wb: 2.75, crush: 650, aero: 0.85 } },
+        truck: { name: 'Electric pickup', d: { body: 'truck', pt: 'ev', drive: 'awd', kwh: 130, packWhkg: 150, motorKw: 430, engKw: 300, tank: 90, mat: 'hss', rail: 150, wall: 5, wb: 3.7, crush: 800, aero: 1 } },
+      },
+      metrics: null,
+      hero: ['t100', 's 0–100'],
+      objectives: { range: 1, t100: -1, vmax: 1, mass: -1, cost: -1, whkm: -1 },
+    },
+  };
+  LABS.engine.metricsFor = (d) => d.type === 'motor'
+    ? [['peakKw', 'Peak power', 'kW', 0], ['contKw', 'Continuous', 'kW', 0], ['peakTq', 'Peak torque', 'Nm', 0], ['baseRpm', 'Base speed', 'rpm', 0], ['mass', 'Mass', 'kg', 1], ['kwkg', 'Power density', 'kW/kg', 1], ['eff', 'Peak efficiency', '', 3], ['tip', 'Rotor tip speed', 'm/s', 0], ['amps', 'Peak current', 'A', 0], ['cost', 'Cost', 'USD', 0]]
+    : [['peakKw', 'Peak power', 'kW', 0], ['peakRpm', 'at', 'rpm', 0], ['peakTq', 'Peak torque', 'Nm', 0], ['tqRpm', 'at', 'rpm', 0], ['L', 'Displacement', 'L', 2], ['bmep', 'BMEP', 'bar', 1], ['eta', 'Peak efficiency', '', 3], ['bsfc', 'BSFC', 'g/kWh', 0], ['mass', 'Mass', 'kg', 0], ['kwkg', 'Power density', 'kW/kg', 2], ['cm', 'Piston speed', 'm/s', 1], ['cost', 'Cost', 'USD', 0]];
+  LABS.vehicle.metricsFor = (d) => [['t100', '0–100 km/h', 's', 1], ['t60', '0–60 km/h', 's', 1], ['vmax', 'Top speed', 'km/h', 0], ['range', 'Range', 'km', 0], d.pt === 'ev' ? ['whkm', 'Consumption', 'Wh/km', 0] : ['lper100', 'Fuel use', 'L/100 km', 1], ['mass', 'Kerb mass', 'kg', 0], ['frameKg', 'Frame mass', 'kg', 1], ['cda', 'Drag area CdA', 'm²', 2], ['cost', 'Build cost', 'USD', 0]];
+  LABS.battery.metricsFor = () => LABS.battery.metrics;
+
+  /* ---- evaluate: calc + score ---- */
+  function evaluate(lab, d) {
+    const L = LABS[lab], R = L.calc(d);
+    const worst = R.checks.reduce((a, c) => c.status === 'fail' ? 'fail' : a === 'fail' ? a : c.status === 'warn' ? 'warn' : a, 'ok');
+    return Object.assign(R, { verdict: worst });
+  }
+  function runTests(lab, d, R) { return LABS[lab].tests.map(t => Object.assign({ id: t.id, name: t.name, desc: t.desc }, t.run(d, R))); }
+
+  /* ---- combination explorer: random sweep + Pareto front ---- */
+  function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+  function sample(lab, base, rand, lockType) {
+    const d = Object.assign({}, base);
+    for (const p of LABS[lab].params) {
+      if (p.k === 'type' && lockType) continue;
+      if (p.k === 'body' || p.k === 'target' || p.k === 'pt') continue;   // keep the mission fixed
+      if (p.type === 'select') d[p.k] = p.options[Math.floor(rand() * p.options.length)][0];
+      else if (p.type === 'bool') d[p.k] = rand() < 0.5;
+      else {
+        const b0 = base[p.k];   // 70%: search near the current design, 30%: anywhere in range
+        const v = (b0 != null && rand() < 0.7) ? clamp(b0 * (0.4 + 1.2 * rand()), p.min, p.max) : p.min + (p.max - p.min) * rand();
+        d[p.k] = +(Math.round(v / p.step) * p.step).toFixed(3);
+      }
+    }
+    if (lab === 'engine' && d.type === 'ice' && d.aspiration === 'na') d.boost = base.boost;
+    return d;
+  }
+  function explore(lab, base, n, xKey, yKey, opt = {}) {
+    const rand = rng(opt.seed || 12345), L = LABS[lab], out = [];
+    for (let i = 0; i < n; i++) {
+      const d = sample(lab, base, rand, true);
+      let R; try { R = evaluate(lab, d); } catch (e) { continue; }
+      const x = R[xKey], y = R[yKey];
+      if (x == null || y == null || !isFinite(x) || !isFinite(y)) continue;
+      let ok = R.verdict !== 'fail';
+      if (opt.constraints) for (const c of opt.constraints) { const v = R[c.key]; if (v == null || !(c.op === '<' ? v < c.value : c.op === '>' ? v > c.value : c.op === '<=' ? v <= c.value : v >= c.value)) ok = false; }
+      out.push({ d, x, y, verdict: R.verdict, ok });
+    }
+    const dx = L.objectives[xKey] || 1, dy = L.objectives[yKey] || 1;
+    const good = out.filter(p => p.ok).sort((a, b) => dx * (b.x - a.x));
+    let best = -Infinity; const front = [];
+    for (const p of good) if (dy * p.y > best) { best = dy * p.y; front.push(p); }
+    front.forEach(p => p.pareto = true);
+    return { points: out, front, passing: good.length };
+  }
+  function optimize(lab, base, objective, constraints, n = 3000, seed = 7) {
+    const dir = LABS[lab].objectives[objective] || 1;
+    const ex = explore(lab, base, n, objective, objective, { constraints, seed });
+    const ok = ex.points.filter(p => p.ok).sort((a, b) => dir * (b.x - a.x));
+    return { best: ok[0] || null, tried: ex.points.length, passing: ok.length };
+  }
+
+  const Forge = { LABS, evaluate, runTests, explore, optimize, CHEM, FORMAT, COOL, FUEL, MOTOR, MAG, BODY, MAT, round: r };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Forge; else root.Forge = Forge;
+})(typeof window !== 'undefined' ? window : globalThis);
