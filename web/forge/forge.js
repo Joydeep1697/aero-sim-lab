@@ -476,6 +476,8 @@
   };
 
   /* ---------------- VEDA console (shared shell) + online reasoning through the relay ---------------- */
+  /* the number check under an online reply (web/shared/factcheck-core.js) */
+  const checkMark = (r) => r && r.ok && r.checked ? `✓ ${r.checked} number${r.checked === 1 ? '' : 's'} checked against VEDA's results${r.repaired ? ' after one self-correction' : ''}` : '';
   const SYSTEM = 'You are VEDA, the engineering design assistant inside VEDA Design, a platform of labs for batteries, combustion engines, electric motors, vehicles (cars, bikes, scooters, trucks), drones (multirotors and VTOL quad-planes) and aircraft. The user is an aeronautical engineer who designs by typing to you. There are no tabs: you decide which lab a request belongs to and open it with switch_lab before changing anything. Use the tools to change designs, run stress tests, explore combinations and optimize; never invent numbers, read them from tool results, and use parameter keys exactly as the tools list them. When asked to design something to targets (a mission in one sentence), call design_to_mission with the sentence of the user, then explain its report in plain words: what it chose and why, what failed in the stress tests and how it fixed it, what it rejected, and what is still open or tight. For small targeted changes use set_params or optimize. Never hide or soften a failing check. Be concise and concrete: 2 to 5 short sentences, plain text. Results are concept estimates from simplified physics; say so if the user is about to rely on them for real hardware, and warn that high-voltage packs and engines can cause fire, burns and electrocution.';
   const relay = Relay.create({ url: Relay.resolveUrl(location, (() => { try { return localStorage; } catch (e) { return null; } })()) });
   const con = Shell.console({
@@ -492,12 +494,12 @@
         const p = con.pending('explaining…');
         const brief = JSON.stringify(agentBrief(AG.result));
         const ask = `The design agent has finished the mission "${q}". Its result (JSON): ${brief}\nExplain it to the user in plain words: what it chose and why, what failed in the stress tests and how it was fixed, what was rejected, and what is still open or tight. Use only numbers from this result and do not change the design. Each stress test runs at the conditions in its own line (the mission climate applies to the heat tests, not to cold-start or crash tests). Say "warning" for warnings and "fail" only for failures.`;
-        try { const text = await relay.ask(ask, { system: SYSTEM, state: summary, tools: TOOLS.filter(t => t.name === 'get_state'), onProgress: p.update, onThinking: con.thinking }); p.done(text); return; }
+        try { let chk = null; const text = await relay.ask(ask, { system: SYSTEM, state: summary, tools: TOOLS.filter(t => t.name === 'get_state'), onProgress: p.update, onThinking: con.thinking, onCheck: (r) => { chk = r; } }); p.done(text); p.mark(checkMark(chk)); return; }
         catch (e) { p.remove(); con.status('VEDA online reasoning is busy; here is the agent report.'); return report; }
       }
       if (relay.online && !quick) {
         const p = con.pending('thinking…'), before = AG.result;
-        try { const text = await relay.ask(q, { system: SYSTEM, state: summary, tools: TOOLS, onProgress: p.update, onThinking: con.thinking }); p.done(text); return; }
+        try { let chk = null; const text = await relay.ask(q, { system: SYSTEM, state: summary, tools: TOOLS, onProgress: p.update, onThinking: con.thinking, onCheck: (r) => { chk = r; } }); p.done(text); p.mark(checkMark(chk)); return; }
         catch (e) { p.remove(); con.status('VEDA online reasoning is busy; answering offline.'); if (AG.result && AG.result !== before) return AG.result.text; }   // the agent already ran this turn: give its own report
       }
       return parser.parse(q) || HELP;

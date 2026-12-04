@@ -1173,8 +1173,10 @@ const OFFLINE_HINT = 'VEDA offline command mode. Type anything: “x-ray”, “
 async function askCore(q) {
   const p = con().pending('thinking…');
   try {
-    const text = await relay.ask(q, { system: SYSTEM, state: summary, tools: TOOLS, onProgress: p.update, onThinking: (r) => { p.remove(); con().thinking(r); $('log').appendChild(p.el); } });
+    let chk = null;
+    const text = await relay.ask(q, { system: SYSTEM, state: summary, tools: TOOLS, onProgress: p.update, onThinking: (r) => { p.remove(); con().thinking(r); $('log').appendChild(p.el); }, onCheck: (r) => { chk = r; } });
     p.done(text);
+    if (chk && chk.ok && chk.checked) p.mark(`✓ ${chk.checked} number${chk.checked === 1 ? '' : 's'} checked against VEDA's results${chk.repaired ? ' after one self-correction' : ''}`);
   } catch (e) { p.remove(); throw e; }
 }
 async function connectCore() {

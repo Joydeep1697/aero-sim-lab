@@ -8,6 +8,7 @@
   if (VEDA.Relay) { if (typeof module !== 'undefined' && module.exports) module.exports = VEDA.Relay; return; }
 
   const DEFAULT_URL = 'https://veda-relay.joydeep-das-1611.workers.dev';
+  const FC = () => VEDA.FactCheck || (typeof require !== 'undefined' ? require('./factcheck-core.js') : null);
 
   /* ?relay=<url> overrides and is remembered; otherwise the saved or default URL. */
   function resolveUrl(loc, storage) {
@@ -64,19 +65,39 @@
     }
 
     /* One user turn: the model may call tools several times, then answers in text.
-       ui: { system, state(), tools[], onProgress(text), onThinking(text) }. Resolves to the final text. */
+       ui: { system, state(), tools[], onProgress(text), onThinking(text), onCheck(report) }. Resolves to the final text.
+       Number check (factcheck-core.js): every number in the answer must appear in a tool result, the design state or the
+       user's words. If one does not, the model gets one chance to rewrite; anything still untraced is named in the answer. */
     async function ask(q, ui) {
       const tools = ui.tools || [];
       history.push({ role: 'user', content: q });
       while (history.length > o.historyLength) history.shift();
       if (history[0].role !== 'user') history.shift();
-      const turn = [{ role: 'system', content: ui.system + ' Reply in plain text, no markdown.\n\nCurrent state: ' + JSON.stringify(ui.state ? ui.state() : {}) }, ...history];
+      const state0 = ui.state ? ui.state() : {}, evidence = [state0, ...history.filter(m => m.role === 'user').map(m => m.content)];
+      const turn = [{ role: 'system', content: ui.system + ' Reply in plain text, no markdown.\n\nCurrent state: ' + JSON.stringify(state0) }, ...history];
+      let repaired = false;
       for (let round = 0; round < o.maxRounds; round++) {
         const j = await call(turn, tools, ui.onProgress);
         const msg = (j.choices && j.choices[0] && j.choices[0].message) || {};
         const { text, reasoning, calls } = splitMessage(msg);
         if (reasoning && ui.onThinking) ui.onThinking(reasoning);
-        if (!calls.length) { const final = text || 'Done.'; history.push({ role: 'assistant', content: final }); return final; }
+        if (!calls.length) {
+          let final = text || 'Done.';
+          const fc = FC();
+          if (fc) {
+            const rep = fc.check(final, evidence.concat([ui.state ? ui.state() : {}]));
+            if (!rep.ok && !repaired && round < o.maxRounds - 1) {   // one self-correction round
+              repaired = true;
+              if (ui.onProgress) ui.onProgress('checking its numbers…');
+              turn.push({ role: 'assistant', content: final }, { role: 'user', content: fc.repairPrompt(rep) });
+              continue;
+            }
+            rep.repaired = repaired;
+            if (ui.onCheck) ui.onCheck(rep);
+            if (!rep.ok) final += '\n' + fc.note(rep);   // a clean check is reported through onCheck, not in the text
+          }
+          history.push({ role: 'assistant', content: final }); return final;
+        }
         turn.push({ role: 'assistant', content: text || null, tool_calls: calls });
         for (const c of calls) {
           const name = c.function && c.function.name, tool = tools.find(t => t.name === name);
@@ -85,6 +106,7 @@
             const raw = c.function.arguments, args = raw ? (typeof raw === 'string' ? JSON.parse(raw) : raw) : {};
             out = tool ? await (tool.run || tool.execute)(args) : { error: 'unknown tool ' + name };
           } catch (e) { out = { error: String(e.message || e) }; }
+          evidence.push(out);
           if (ui.onProgress) ui.onProgress('working: ' + String(name || 'tool').replace(/_/g, ' ') + '…');
           turn.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out === undefined ? null : out).slice(0, 6000) });
         }

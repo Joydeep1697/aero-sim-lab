@@ -78,7 +78,9 @@
     /* A reply line that can be updated in place (thinking…, working…), then finished with done(text). */
     function pending(text) {
       const p = el('p', { class: o.cls.veda }, text || 'thinking…'); log.appendChild(p); scroll();
-      return { el: p, update(t) { p.textContent = t; scroll(); }, done(t) { p.textContent = t; scroll(); speakNow(t); }, remove() { p.remove(); } };
+      return { el: p, update(t) { p.textContent = t; scroll(); }, done(t) { p.textContent = t; scroll(); speakNow(t); }, remove() { p.remove(); },
+        // a small line under the reply that is shown, not spoken (e.g. the number check)
+        mark(t) { if (!t) return; const s = el('small', { class: 'veda-check' }, t); p.appendChild(s); scroll(); } };
     }
     function thinking(text) {
       if (!text || !text.trim()) return;

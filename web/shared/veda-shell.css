@@ -20,3 +20,6 @@
   .veda-now{padding:0 8px;font-size:10px;letter-spacing:.04em}
   .veda-projBtn{padding:0 10px}
 }
+
+/* the number check under an online reply */
+.veda-check{display:block;margin-top:4px;font-size:11px;color:#7fd8a6;letter-spacing:.02em}
