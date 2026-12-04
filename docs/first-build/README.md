@@ -2,7 +2,7 @@
 
 > ⚠ **Safety.** Lithium-ion packs can catch fire, burn and explode. A short circuit releases hundreds of amps. Build only on a non-flammable bench with a bucket of dry sand and a fire blanket nearby. Never leave a charging pack alone. Have someone experienced check your first pack before you ride it.
 
-This is the path from a VEDA design to a pack on the bench. The numbers below come from VEDA (concept estimates). The build itself turns them into measured numbers.
+This is the path from a VEDA design to a pack on the bench. **With drawings for every step:** [the illustrated build guide](https://joydeep1697.github.io/aero-sim-lab/first-build/) (`web/first-build/index.html`). The numbers below come from VEDA (concept estimates). The build itself turns them into measured numbers.
 
 ## 1. The design (in VEDA)
 

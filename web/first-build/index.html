@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VEDA Design · Build and test the first 48 V pack</title>
+<meta name="description" content="Step by step, with drawings: build and bench-test a 13S4P 48 V e-bike battery pack designed by VEDA.">
+<style>
+  :root { --bg:#0a1020; --card:#111a2e; --line:#24324f; --ink:#e8eefc; --mute:#9fb0d0; --cyan:#5fd4ff; --gold:#ffb347; --red:#ff5d6c; --green:#58d68d; --pos:#ff7a7a; --neg:#7aa7ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding:20px 16px 8px; max-width:880px; margin:0 auto; }
+  header a.back { color:var(--cyan); text-decoration:none; display:inline-flex; align-items:center; min-height:44px; }
+  h1 { font-size:26px; line-height:1.2; margin:6px 0 4px; }
+  h1 b { color:var(--gold); }
+  .sub { color:var(--mute); margin:0 0 8px; }
+  main { max-width:880px; margin:0 auto; padding:0 16px 40px; }
+  .warn { border:2px solid var(--red); background:#2a1018; border-radius:12px; padding:12px 14px; margin:14px 0; }
+  .warn b { color:var(--red); }
+  .spec { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; margin:12px 0 4px; }
+  .spec div { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
+  .spec span { display:block; color:var(--mute); font-size:12px; }
+  .spec b { font-size:17px; }
+  nav.toc { display:flex; flex-wrap:wrap; gap:6px; margin:14px 0; }
+  nav.toc a { color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:22px; padding:0 12px; min-height:44px; display:inline-flex; align-items:center; text-decoration:none; font-size:14px; }
+  section.step { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin:16px 0; scroll-margin-top:10px; }
+  section.step h2 { margin:0 0 6px; font-size:20px; display:flex; gap:10px; align-items:center; }
+  section.step h2 i { font-style:normal; background:var(--gold); color:#1a1200; border-radius:50%; width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center; font-size:16px; flex:none; }
+  figure { margin:10px 0; background:#0c1426; border:1px solid var(--line); border-radius:10px; padding:8px; }
+  figure svg { width:100%; height:auto; display:block; }
+  figcaption { color:var(--mute); font-size:13px; padding:4px 4px 0; }
+  ol, ul { padding-left:22px; margin:6px 0; }
+  li { margin:4px 0; }
+  .check { border-left:4px solid var(--green); background:#0f2118; padding:8px 10px; border-radius:6px; margin:8px 0; }
+  .stop { border-left:4px solid var(--red); background:#25111a; padding:8px 10px; border-radius:6px; margin:8px 0; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:8px 0; }
+  td, th { border-bottom:1px solid var(--line); padding:6px 4px; text-align:left; vertical-align:top; }
+  th { color:var(--mute); font-weight:600; }
+  code { background:#0c1426; border:1px solid var(--line); border-radius:4px; padding:0 4px; font-size:13px; }
+  .tag { display:inline-block; font-size:12px; border:1px solid var(--gold); color:var(--gold); border-radius:10px; padding:0 8px; }
+  a { color:var(--cyan); }
+  footer { color:var(--mute); font-size:13px; max-width:880px; margin:0 auto; padding:0 16px 40px; }
+  /* svg text */
+  svg text { font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill:var(--ink); }
+  svg .m { fill:var(--mute); }
+  svg .s { font-size:11px; }
+  svg .xs { font-size:9.5px; }
+  svg .b { font-weight:700; }
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="../forge/#battery">← Back to the Battery Lab</a>
+  <h1>Build and test the first <b>48 V pack</b></h1>
+  <p class="sub">13S4P · Samsung SDI INR21700-50E · 52 cells · step by step, with drawings. <span class="tag">concept estimate</span> VEDA's numbers become measured numbers on your bench.</p>
+</header>
+<main>
+
+<div class="warn"><b>⚠ Safety first.</b> Lithium-ion packs can catch fire, burn and explode, and water alone does not put them out. A short circuit at 55 V still releases hundreds of amps. Build only on a non-flammable bench, with dry sand and a fire blanket in reach, wearing glasses and no rings or watch. Never leave a charging pack alone. Have someone experienced check your first pack before anyone rides it.</div>
+
+<div class="spec">
+  <div><span>Layout</span><b>13S4P</b></div>
+  <div><span>Voltage</span><b>46.8 V</b> <span>54.6 V full · 32.5 V cut-off</span></div>
+  <div><span>Capacity</span><b>19.6 Ah · 0.92 kWh</b></div>
+  <div><span>Mass</span><b>about 5.2 kg</b></div>
+  <div><span>BMS · fuse</span><b>13S 30 A · 30 A</b></div>
+  <div><span>Parts</span><b>about $351</b> <span>₹30,900</span></div>
+</div>
+
+<nav class="toc" aria-label="Steps">
+  <a href="#s1">1 Bench</a><a href="#s2">2 Cells</a><a href="#s3">3 Groups</a><a href="#s4">4 Insulate</a><a href="#s5">5 Weld</a><a href="#s6">6 Fuse</a><a href="#s7">7 Sensors</a><a href="#s8">8 BMS</a><a href="#s9">9 Box</a><a href="#s10">10 First charge</a><a href="#s11">11 Capacity test</a><a href="#s12">12 Into VEDA</a>
+</nav>
+
+<!-- 1 -->
+<section class="step" id="s1">
+  <h2><i>1</i>Set up a safe bench</h2>
+  <figure>
+    <svg viewBox="0 0 360 200" role="img" aria-label="A metal bench with the pack on fish paper, a sand bucket, a fire blanket, safety glasses and taped tools; no rings or watch.">
+      <rect x="20" y="120" width="230" height="10" rx="2" fill="#5a6b8c"/>
+      <rect x="30" y="130" width="8" height="55" fill="#5a6b8c"/><rect x="232" y="130" width="8" height="55" fill="#5a6b8c"/>
+      <text x="135" y="146" text-anchor="middle" class="s m">metal or tile bench</text>
+      <rect x="70" y="100" width="90" height="20" rx="2" fill="#c9b27a"/>
+      <text x="115" y="114" text-anchor="middle" class="xs" style="fill:#2a2000">fish paper</text>
+      <g transform="translate(78,78)">
+        <rect width="74" height="22" rx="3" fill="#2f4a7a" stroke="#5fd4ff"/>
+        <text x="37" y="15" text-anchor="middle" class="xs">cells</text>
+      </g>
+      <g transform="translate(180,88)">
+        <rect x="0" y="22" width="40" height="8" fill="#e0a030"/>
+        <rect x="40" y="20" width="22" height="12" rx="2" fill="#333" stroke="#888"/>
+        <text x="30" y="14" text-anchor="middle" class="xs m">tape on metal</text>
+      </g>
+      <g transform="translate(270,110)">
+        <path d="M0 0 L50 0 L44 70 L6 70 Z" fill="#7a8497"/>
+        <ellipse cx="25" cy="2" rx="25" ry="6" fill="#d9c08a"/>
+        <text x="25" y="44" text-anchor="middle" class="s b" style="fill:#111">SAND</text>
+      </g>
+      <g transform="translate(268,30)">
+        <rect width="56" height="62" rx="4" fill="#b8312f"/>
+        <text x="28" y="26" text-anchor="middle" class="xs b">FIRE</text>
+        <text x="28" y="40" text-anchor="middle" class="xs b">BLANKET</text>
+      </g>
+      <g transform="translate(30,20)">
+        <circle cx="14" cy="18" r="13" fill="none" stroke="#5fd4ff" stroke-width="3"/>
+        <circle cx="46" cy="18" r="13" fill="none" stroke="#5fd4ff" stroke-width="3"/>
+        <path d="M27 18 h6" stroke="#5fd4ff" stroke-width="3"/>
+        <text x="30" y="48" text-anchor="middle" class="s">glasses on</text>
+      </g>
+      <g transform="translate(140,20)">
+        <circle cx="16" cy="16" r="12" fill="none" stroke="#ffb347" stroke-width="4"/>
+        <circle cx="60" cy="16" r="12" fill="none" stroke="#ccc" stroke-width="3"/>
+        <rect x="52" y="0" width="16" height="6" fill="#ccc"/><rect x="52" y="26" width="16" height="6" fill="#ccc"/>
+        <path d="M0 0 L76 34 M76 0 L0 34" stroke="#ff5d6c" stroke-width="3"/>
+        <text x="38" y="50" text-anchor="middle" class="s">no rings, no watch</text>
+      </g>
+    </svg>
+    <figcaption>Outdoors or a ventilated room with a clear door. Cover cells you are not working on.</figcaption>
+  </figure>
+  <ul>
+    <li>Tools: spot welder, multimeter, internal-resistance meter (AC 1 kHz), charger or current-limited bench supply, electronic load, insulated tools, Kapton tape, fish-paper rings and sheets, heat-shrink.</li>
+    <li>A temperature logger (thermocouple) or the BMS app that saves CSV.</li>
+  </ul>
+</section>
+
+<!-- 2 -->
+<section class="step" id="s2">
+  <h2><i>2</i>Check every cell when it arrives</h2>
+  <figure>
+    <svg viewBox="0 0 360 190" role="img" aria-label="A numbered 21700 cell checked three ways: weight 69 grams on a scale, 3.6 volts on a multimeter, internal resistance on a meter.">
+      <g transform="translate(20,40)">
+        <rect x="0" y="0" width="34" height="100" rx="6" fill="#2f6bd0"/>
+        <rect x="9" y="-6" width="16" height="7" rx="2" fill="#c9ced8"/>
+        <text x="17" y="-12" text-anchor="middle" class="s b" style="fill:var(--pos)">+</text>
+        <text x="17" y="56" text-anchor="middle" class="s b">#17</text>
+        <text x="17" y="120" text-anchor="middle" class="xs m">21700</text>
+      </g>
+      <g transform="translate(80,70)">
+        <rect x="0" y="30" width="80" height="34" rx="5" fill="#2a3a5a" stroke="#5a6b8c"/>
+        <rect x="10" y="20" width="60" height="10" fill="#5a6b8c"/>
+        <rect x="16" y="38" width="48" height="18" rx="3" fill="#0b1a10"/>
+        <text x="40" y="52" text-anchor="middle" class="s b" style="fill:#58d68d">69 g</text>
+        <text x="40" y="84" text-anchor="middle" class="xs m">69 g ± 2 g</text>
+      </g>
+      <g transform="translate(180,40)">
+        <rect x="0" y="0" width="70" height="104" rx="8" fill="#e0a030"/>
+        <rect x="8" y="10" width="54" height="24" rx="3" fill="#0b1a10"/>
+        <text x="35" y="27" text-anchor="middle" class="s b" style="fill:#58d68d">3.60 V</text>
+        <circle cx="35" cy="64" r="16" fill="#333"/>
+        <text x="35" y="122" text-anchor="middle" class="xs m">open-circuit voltage</text>
+      </g>
+      <g transform="translate(268,40)">
+        <rect x="0" y="0" width="74" height="104" rx="8" fill="#3c4a66"/>
+        <rect x="8" y="10" width="58" height="24" rx="3" fill="#0b1a10"/>
+        <text x="37" y="27" text-anchor="middle" class="s b" style="fill:#58d68d">≈ 15 mΩ</text>
+        <text x="37" y="60" text-anchor="middle" class="xs">AC 1 kHz</text>
+        <text x="37" y="122" text-anchor="middle" class="xs m">internal resistance</text>
+      </g>
+    </svg>
+    <figcaption>Number each cell with a marker and write its readings in a table. The resistance shown is an example: use your own median.</figcaption>
+  </figure>
+  <ol>
+    <li>Buy from an authorised distributor or a seller who shows the maker's test papers. Buy 58 cells (52 + spares).</li>
+    <li>Reject any cell that is lighter, dented, re-wrapped or missing its top insulator.</li>
+    <li>Reject any cell more than <b>0.05 V</b> or <b>20%</b> resistance away from the median of the batch.</li>
+    <li>Bring all cells to the same storage voltage, about <b>3.6 V</b>.</li>
+  </ol>
+</section>
+
+<!-- 3 -->
+<section class="step" id="s3">
+  <h2><i>3</i>Lay out 13 groups of 4</h2>
+  <figure>
+    <svg viewBox="0 0 360 210" role="img" aria-label="Top view of 13 columns of 4 cells. Odd groups have positive ends up, even groups negative ends up. Group 1 is at B minus, group 13 at B plus. Fire barriers sit between groups.">
+      <text x="180" y="16" text-anchor="middle" class="s m">top view · each column is one group of 4 in parallel</text>
+      <g id="grid"></g>
+      <text x="22" y="200" text-anchor="middle" class="s b" style="fill:var(--neg)">B−</text>
+      <text x="334" y="200" text-anchor="middle" class="s b" style="fill:var(--pos)">B+</text>
+      <circle cx="40" cy="196" r="6" fill="var(--pos)"/><text x="50" y="200" class="xs m">+ up</text>
+      <circle cx="92" cy="196" r="6" fill="var(--neg)"/><text x="102" y="200" class="xs m">− up</text>
+      <rect x="146" y="190" width="4" height="12" fill="#c9b27a"/><text x="156" y="200" class="xs m">fire barrier</text>
+    </svg>
+    <figcaption>Groups alternate: odd groups have + up, even groups − up. Then one strip on top can join a group's + to the next group's −.</figcaption>
+  </figure>
+  <ul>
+    <li>Snap the cells into the spacers (two per cell).</li>
+    <li>Sort cells so every group has the same total capacity within <b>1%</b>.</li>
+    <li>Number the groups 1 to 13, from B− to B+.</li>
+    <li>Put a fire-barrier sheet (mica or ceramic paper) between groups. VEDA's runaway test assumes them.</li>
+  </ul>
+</section>
+
+<!-- 4 -->
+<section class="step" id="s4">
+  <h2><i>4</i>Insulate before you weld</h2>
+  <figure>
+    <svg viewBox="0 0 360 170" role="img" aria-label="Close-up of a cell's positive end. The metal can rim is negative. A fish paper ring covers the rim so the nickel strip only touches the positive button.">
+      <g transform="translate(30,30)">
+        <rect x="0" y="40" width="120" height="100" fill="#2f6bd0"/>
+        <rect x="0" y="34" width="120" height="10" fill="#9aa3b5"/>
+        <rect x="42" y="22" width="36" height="14" rx="2" fill="#c9ced8"/>
+        <text x="0" y="31" class="xs b" style="fill:var(--pos)">+ button</text>
+        <path d="M-4 39 h20 M104 39 h20" stroke="var(--neg)" stroke-width="3"/>
+        <text x="6" y="60" class="xs b">rim = − (can)</text>
+        <text x="60" y="100" text-anchor="middle" class="s">without ring</text>
+        <rect x="20" y="12" width="80" height="6" fill="#c0c4cc"/>
+        <text x="60" y="160" text-anchor="middle" class="xs" style="fill:var(--red)">strip can touch the rim → short</text>
+      </g>
+      <g transform="translate(210,30)">
+        <rect x="0" y="40" width="120" height="100" fill="#2f6bd0"/>
+        <rect x="0" y="34" width="120" height="10" fill="#9aa3b5"/>
+        <rect x="-2" y="28" width="40" height="10" fill="#c9b27a"/><rect x="82" y="28" width="40" height="10" fill="#c9b27a"/>
+        <rect x="42" y="22" width="36" height="14" rx="2" fill="#c9ced8"/>
+        <rect x="20" y="12" width="80" height="6" fill="#c0c4cc"/>
+        <text x="60" y="8" text-anchor="middle" class="xs">nickel strip</text>
+        <text x="16" y="58" text-anchor="middle" class="xs" style="fill:#2a2000">ring</text>
+        <text x="60" y="100" text-anchor="middle" class="s">with fish-paper ring</text>
+        <text x="60" y="160" text-anchor="middle" class="xs" style="fill:var(--green)">strip touches only +</text>
+      </g>
+    </svg>
+    <figcaption>The rim right next to the + button is the negative can. Strip-to-rim contact is the most common pack short.</figcaption>
+  </figure>
+  <ul>
+    <li>A fish-paper ring on every + end.</li>
+    <li>Fish paper or Kapton under every strip that crosses a cell edge.</li>
+  </ul>
+</section>
+
+<!-- 5 -->
+<section class="step" id="s5">
+  <h2><i>5</i>Spot-weld the nickel strip</h2>
+  <figure>
+    <svg viewBox="0 0 360 290" role="img" aria-label="Strips on the top side join groups 1 and 2, 3 and 4, up to 11 and 12. Strips on the bottom side join 2 and 3, up to 12 and 13. B minus is at the bottom of group 1, B plus at the top of group 13. Voltage measured from B minus rises 3.6 volts per group.">
+      <text x="180" y="14" text-anchor="middle" class="s m">TOP side</text>
+      <g id="weldTop"></g>
+      <text x="180" y="140" text-anchor="middle" class="s m">BOTTOM side (seen through the pack)</text>
+      <g id="weldBot"></g>
+      <text x="356" y="286" text-anchor="end" class="xs m">green: volts from B− once that group is linked</text>
+    </svg>
+    <figcaption>Top: 1–2, 3–4 … 11–12, and B+ on group 13. Bottom: B− on group 1, then 2–3, 4–5 … 12–13. Each strip also joins all 4 cells of its groups (the parallel link).</figcaption>
+  </figure>
+  <ol>
+    <li>Test-weld on a spare cell and pull the strip off. A good weld tears the strip, not the weld.</li>
+    <li>Use pure nickel strip, 0.2 × 8 mm. Make 2–3 welds per cell end.</li>
+    <li>Weld the parallel links first, then the series links.</li>
+    <li><b>Never solder onto a cell.</b> Never weld with the BMS connected.</li>
+  </ol>
+  <div class="check">After every series link, measure from B− to the new link. It must go up by about 3.6 V each time: 3.6, 7.2, 10.8 … 46.8 V.</div>
+  <div class="stop">Wrong reading? Stop. Find the fault before the next weld.</div>
+</section>
+
+<!-- 6 -->
+<section class="step" id="s6">
+  <h2><i>6</i>Main fuse, leads and connector</h2>
+  <figure>
+    <svg viewBox="0 0 360 150" role="img" aria-label="The 30 amp fuse sits on the B plus lead right next to the pack, then 14 AWG silicone wire to an XT60H connector. B minus goes to the BMS.">
+      <rect x="10" y="40" width="110" height="70" rx="6" fill="#2f4a7a" stroke="#5fd4ff"/>
+      <text x="65" y="72" text-anchor="middle" class="s b">PACK</text>
+      <text x="65" y="88" text-anchor="middle" class="xs m">13S4P</text>
+      <circle cx="120" cy="52" r="5" fill="var(--pos)"/><text x="126" y="44" class="xs" style="fill:var(--pos)">B+</text>
+      <circle cx="120" cy="98" r="5" fill="var(--neg)"/><text x="126" y="116" class="xs" style="fill:var(--neg)">B−</text>
+      <path d="M125 52 H150" stroke="var(--pos)" stroke-width="4"/>
+      <rect x="150" y="42" width="46" height="20" rx="4" fill="#e8d9a0"/><text x="173" y="56" text-anchor="middle" class="xs b" style="fill:#2a2000">30 A</text>
+      <text x="173" y="34" text-anchor="middle" class="xs">fuse, close to cells</text>
+      <path d="M196 52 H290" stroke="var(--pos)" stroke-width="4"/>
+      <path d="M125 98 H160" stroke="var(--neg)" stroke-width="4"/>
+      <rect x="160" y="86" width="60" height="24" rx="3" fill="#1f2b44" stroke="#9fb0d0"/><text x="190" y="102" text-anchor="middle" class="xs">BMS</text>
+      <path d="M220 98 H290" stroke="var(--neg)" stroke-width="4"/><text x="236" y="116" class="xs" style="fill:var(--neg)">P−</text>
+      <rect x="290" y="40" width="54" height="70" rx="6" fill="#e0c030"/>
+      <text x="317" y="70" text-anchor="middle" class="xs b" style="fill:#2a2000">XT60H</text>
+      <text x="317" y="84" text-anchor="middle" class="xs" style="fill:#2a2000">to bike</text>
+      <text x="240" y="140" text-anchor="middle" class="xs m">14 AWG silicone wire · heat-shrink every joint</text>
+    </svg>
+    <figcaption>The fuse on B+ stops a crushed lead from becoming a fire. Solder only to strip tabs, never to cells.</figcaption>
+  </figure>
+</section>
+
+<!-- 7 -->
+<section class="step" id="s7">
+  <h2><i>7</i>Temperature sensors and warning</h2>
+  <figure>
+    <svg viewBox="0 0 360 160" role="img" aria-label="Four NTC sensors: one in the centre of the pack (the hottest spot), one at each end, one near the fuse. A buzzer and red lamp on the BMS alarm output.">
+      <rect x="20" y="30" width="260" height="90" rx="8" fill="#2f4a7a" stroke="#5fd4ff"/>
+      <g fill="#ffb347"><circle cx="150" cy="75" r="7"/><circle cx="40" cy="75" r="7"/><circle cx="260" cy="75" r="7"/><circle cx="250" cy="42" r="7"/></g>
+      <text x="150" y="100" text-anchor="middle" class="xs">centre (hottest)</text>
+      <text x="40" y="100" text-anchor="middle" class="xs">end</text>
+      <text x="260" y="100" text-anchor="middle" class="xs">end</text>
+      <text x="228" y="24" text-anchor="middle" class="xs">near fuse</text>
+      <text x="150" y="140" text-anchor="middle" class="xs m">4 × NTC 10k · plus one logging thermocouple next to the centre one</text>
+      <g transform="translate(296,50)">
+        <circle cx="22" cy="14" r="12" fill="#333" stroke="#ccc"/><text x="22" y="18" text-anchor="middle" class="xs">))</text>
+        <circle cx="22" cy="46" r="8" fill="#ff3b3b"/>
+        <text x="22" y="72" text-anchor="middle" class="xs">alarm</text>
+      </g>
+    </svg>
+    <figcaption>VEDA's heat tests put the hottest cell in the middle. The buzzer and lamp sit on the BMS alarm output.</figcaption>
+  </figure>
+</section>
+
+<!-- 8 -->
+<section class="step" id="s8">
+  <h2><i>8</i>Balance leads, then the BMS last</h2>
+  <figure>
+    <svg viewBox="0 0 360 240" role="img" aria-label="Fourteen balance wires: wire 0 to B minus, then wire 1 to the top of group 1 up to wire 13 at the top of group 13. Measure each plug pin against B minus before plugging in: about 3.6 volts more per pin.">
+      <g id="bal"></g>
+      <rect x="250" y="150" width="96" height="70" rx="6" fill="#1f2b44" stroke="#9fb0d0"/>
+      <text x="298" y="176" text-anchor="middle" class="s b">BMS 13S</text>
+      <text x="298" y="194" text-anchor="middle" class="xs m">plug in LAST</text>
+      <rect x="236" y="160" width="14" height="50" fill="#fff" opacity=".85"/>
+    </svg>
+    <figcaption>14 wires for 13S: wire 0 on B−, wire n on the + side of group n. Solder them in order, B− first.</figcaption>
+  </figure>
+  <div class="check">With the plug still out, measure every pin against B−. Readings rise by about 3.6 V per pin, in order: 0, 3.6, 7.2 … 46.8 V.</div>
+  <div class="stop">A wrong order destroys the BMS and can short a group. Then connect the BMS main wires as its manual says (usually B− to pack, P− to bike and charger), and plug the balance lead in last.</div>
+</section>
+
+<!-- 9 -->
+<section class="step" id="s9">
+  <h2><i>9</i>Wrap and box it</h2>
+  <figure>
+    <svg viewBox="0 0 360 150" role="img" aria-label="Layers from inside out: pack, insulating boards top and bottom, foam padding, heat-shrink sleeve, aluminium IP65 box with cable strain relief.">
+      <rect x="20" y="20" width="250" height="110" rx="10" fill="#8892a6"/><text x="145" y="36" text-anchor="middle" class="xs b" style="fill:#111">aluminium box · IP65 seal</text>
+      <rect x="34" y="42" width="222" height="78" rx="8" fill="#355f8a"/><text x="145" y="56" text-anchor="middle" class="xs">heat-shrink sleeve</text>
+      <rect x="46" y="60" width="198" height="52" rx="6" fill="#5a4a7a"/><text x="70" y="90" text-anchor="middle" class="xs">foam</text><text x="220" y="90" text-anchor="middle" class="xs">foam</text>
+      <rect x="90" y="64" width="110" height="6" fill="#c9b27a"/><rect x="90" y="102" width="110" height="6" fill="#c9b27a"/>
+      <rect x="90" y="72" width="110" height="28" rx="3" fill="#2f4a7a" stroke="#5fd4ff"/><text x="145" y="90" text-anchor="middle" class="xs">pack</text>
+      <path d="M270 75 h40" stroke="#ff7a7a" stroke-width="4"/><rect x="262" y="66" width="16" height="18" rx="3" fill="#333"/>
+      <text x="300" y="104" text-anchor="middle" class="xs">strain relief</text>
+    </svg>
+    <figcaption>The cells must not move inside the box. IP65 handles rain and jets of water, not a flooded street.</figcaption>
+  </figure>
+</section>
+
+<!-- 10 -->
+<section class="step" id="s10">
+  <h2><i>10</i>First power-up and first charge</h2>
+  <figure>
+    <svg viewBox="0 0 360 170" role="img" aria-label="A CC/CV charger at 54.6 volts and 1 to 3 amps charges the pack on a concrete floor. The BMS app shows all 13 group voltages within 0.05 volts. A person stays with it.">
+      <rect x="10" y="50" width="90" height="60" rx="6" fill="#3c4a66"/><text x="55" y="76" text-anchor="middle" class="xs b">CHARGER</text><text x="55" y="92" text-anchor="middle" class="xs">54.6 V · 1–3 A</text>
+      <path d="M100 80 H150" stroke="#ffb347" stroke-width="3"/>
+      <rect x="150" y="56" width="90" height="48" rx="6" fill="#2f4a7a" stroke="#5fd4ff"/><text x="195" y="84" text-anchor="middle" class="xs">pack</text>
+      <rect x="0" y="118" width="250" height="8" fill="#6b6b6b"/><text x="125" y="142" text-anchor="middle" class="xs m">concrete floor, nothing that burns nearby</text>
+      <g transform="translate(262,14)">
+        <rect width="86" height="150" rx="12" fill="#111" stroke="#9fb0d0"/>
+        <text x="43" y="18" text-anchor="middle" class="xs m">BMS app</text>
+        <g id="app"></g>
+        <text x="43" y="142" text-anchor="middle" class="xs" style="fill:var(--green)">spread 0.02 V</text>
+      </g>
+    </svg>
+    <figcaption>Group voltages must stay within 0.05 V of each other (the app numbers are an example). Feel for warm spots every 10 minutes.</figcaption>
+  </figure>
+  <ol>
+    <li>At the connector: about <b>46.8 V</b> at storage charge.</li>
+    <li>From each pole to the metal box: <b>open circuit</b> (over 1 MΩ with a 500 V tester). Any other reading means something touches metal: open it and fix it.</li>
+    <li>First charge at about 1 A while you watch, up to 54.6 V.</li>
+  </ol>
+  <div class="stop">Stop if one group runs ahead, a cell gets hot, hisses or swells. Move away, and cover it with sand from a distance.</div>
+</section>
+
+<!-- 11 -->
+<section class="step" id="s11">
+  <h2><i>11</i>Capacity and heat test, logged</h2>
+  <figure>
+    <svg viewBox="0 0 360 245" role="img" aria-label="Test setup: pack to electronic load at 3.9 amps; thermocouple on the centre cell; logger saves a CSV. Chart axes: voltage from 54.6 down to 32.5 volts against amp-hours from 0 to 19.6, with an illustrative discharge curve shape.">
+      <rect x="10" y="20" width="80" height="44" rx="6" fill="#2f4a7a" stroke="#5fd4ff"/><text x="50" y="46" text-anchor="middle" class="xs">pack</text>
+      <path d="M90 42 H140" stroke="#ffb347" stroke-width="3"/>
+      <rect x="140" y="20" width="90" height="44" rx="6" fill="#3c4a66"/><text x="185" y="40" text-anchor="middle" class="xs b">LOAD</text><text x="185" y="54" text-anchor="middle" class="xs">3.9 A (0.2C)</text>
+      <path d="M50 64 V84 H260 V64" stroke="#58d68d" stroke-width="2" fill="none" stroke-dasharray="4 3"/>
+      <rect x="240" y="20" width="110" height="44" rx="6" fill="#16301f" stroke="#58d68d"/><text x="295" y="40" text-anchor="middle" class="xs b">LOGGER</text><text x="295" y="54" text-anchor="middle" class="xs">→ test.csv</text>
+      <g transform="translate(40,116)">
+        <path d="M0 0 V100 H290" stroke="#9fb0d0" fill="none"/>
+        <text x="-6" y="6" text-anchor="end" class="xs m">54.6</text><text x="-6" y="102" text-anchor="end" class="xs m">32.5</text>
+        <text x="0" y="116" class="xs m">0 Ah</text><text x="290" y="116" text-anchor="end" class="xs m">19.6 Ah</text>
+        <path d="M0 4 C 20 16, 40 22, 80 28 S 220 44, 250 58 S 280 80, 288 100" stroke="#5fd4ff" stroke-width="2.5" fill="none"/>
+        <text x="150" y="22" text-anchor="middle" class="xs" style="fill:#5fd4ff">pack voltage (shape only)</text>
+        <path d="M262 -6 V108" stroke="#58d68d" stroke-dasharray="3 3"/><text x="258" y="-10" text-anchor="end" class="xs" style="fill:#58d68d">pass ≥ 18.6 Ah (95%)</text>
+      </g>
+    </svg>
+    <figcaption>The curve is a drawing of the usual shape, not a measurement. Your CSV is the measurement.</figcaption>
+  </figure>
+  <ol>
+    <li>Charge full, rest 1 hour, then discharge at about <b>3.9 A</b> to the BMS cut-off (about 32.5 V).</li>
+    <li>Log a CSV with: <code>time_s, cell_temp_C, pack_voltage_V, pack_current_A, ambient_C</code>.</li>
+    <li>Pass: <b>19.6 Ah</b> (0.92 kWh), or at least 95% of it.</li>
+    <li>Then the heat tests from the test plan. Stop any test above <b>60 °C</b>.</li>
+  </ol>
+  <table>
+    <tr><th>VEDA predicts (Delhi, 48 °C air)</th><th>Check on the bench</th></tr>
+    <tr><td>Hot fast charge: cells 48 °C</td><td>charge 10→80% at 0.2C on a hot day in the shade</td></tr>
+    <tr><td>Hill climb: cells 53 °C after 2 min</td><td>full motor current for 2 min, thermocouple in the centre</td></tr>
+    <tr><td>Capacity 19.6 Ah</td><td>the 0.2C discharge above</td></tr>
+  </table>
+  <p class="sub">A difference of more than 15% means VEDA needs a correction factor. That is what step 12 does.</p>
+</section>
+
+<!-- 12 -->
+<section class="step" id="s12">
+  <h2><i>12</i>Put your data into VEDA</h2>
+  <figure>
+    <svg viewBox="0 0 360 160" role="img" aria-label="The CSV file goes into the Battery Lab's Measured data panel. A chart shows VEDA's prediction against the measured temperature, and VEDA fits a correction factor.">
+      <g transform="translate(14,40)"><path d="M0 0 H50 L64 14 V80 H0 Z" fill="#16301f" stroke="#58d68d"/><text x="32" y="46" text-anchor="middle" class="xs b">CSV</text></g>
+      <path d="M86 80 H120" stroke="#ffb347" stroke-width="3"/><path d="M114 74 L122 80 L114 86" fill="none" stroke="#ffb347" stroke-width="3"/>
+      <rect x="126" y="20" width="220" height="124" rx="8" fill="#111a2e" stroke="#5fd4ff"/>
+      <text x="236" y="38" text-anchor="middle" class="xs b">Measured data (sim-to-real)</text>
+      <g transform="translate(146,50)">
+        <path d="M0 0 V70 H180" stroke="#9fb0d0" fill="none"/>
+        <path d="M0 62 C 50 50, 100 30, 180 18" stroke="#5fd4ff" stroke-width="2" fill="none"/>
+        <path d="M0 64 C 50 52, 100 28, 180 14" stroke="#ffb347" stroke-width="2" fill="none" stroke-dasharray="4 3"/>
+        <text x="92" y="84" text-anchor="middle" class="xs"><tspan style="fill:#5fd4ff">— VEDA</tspan>  <tspan style="fill:#ffb347">- - your thermometer</tspan></text>
+      </g>
+    </svg>
+    <figcaption>Battery Lab → <b>Measured data (sim-to-real)</b> → import. VEDA fits its heat and cooling factors, and its uncertainty band narrows.</figcaption>
+  </figure>
+  <p>This is the demo moment for the competition: <i>"VEDA predicted X °C; the thermometer read Y °C."</i> Keep every CSV: it is the model's use history.</p>
+</section>
+
+<div class="warn"><b>Before anyone rides it:</b> have an experienced person check the pack. A pack that was dropped, crushed, soaked or overheated is scrap: keep it outdoors on sand and take it to a lithium-battery recycler. To ship it you need a UN 38.3 test report. To sell it in India as a vehicle pack you need AIS-156 approval (ARAI or ICAT).</div>
+
+<p>Files for this pack: <a href="https://github.com/Joydeep1697/aero-sim-lab/tree/main/docs/first-build">assembly guide, test plan, parts list, wiring diagram and CAD</a> · or make your own build pack in the <a href="../forge/#battery">Battery Lab</a> (Hardware → Build pack).</p>
+</main>
+<footer>VEDA Design · drawings are schematic, not to scale · numbers are VEDA concept estimates until you measure them.</footer>
+
+<script>
+/* drawings that repeat (13 groups, 14 balance wires) are drawn here so the numbers stay right */
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, at, txt) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; return e; };
+  const G = 13, X0 = 34, DX = 24.5;
+  const cx = (g) => X0 + (g - 1) * DX;          // group g centre x (1..13)
+  const pos = 'var(--pos)', neg = 'var(--neg)';
+  // step 3: layout
+  const grid = document.getElementById('grid');
+  for (let g = 1; g <= G; g++) {
+    const up = g % 2 === 1;
+    for (let r = 0; r < 4; r++) grid.appendChild(el('circle', { cx: cx(g), cy: 40 + r * 34, r: 10.5, fill: up ? pos : neg, stroke: '#0a1020', 'stroke-width': 1.5 }));
+    grid.appendChild(el('text', { x: cx(g), y: 182, 'text-anchor': 'middle', class: 'xs' }, g));
+    if (g < G) grid.appendChild(el('rect', { x: cx(g) + DX / 2 - 1.5, y: 28, width: 3, height: 126, fill: '#c9b27a' }));
+  }
+  // step 5: welding
+  const top = document.getElementById('weldTop'), bot = document.getElementById('weldBot');
+  const cells = (parent, y0, side) => {
+    for (let g = 1; g <= G; g++) {
+      const plusHere = (g % 2 === 1) === (side === 'top');
+      for (let r = 0; r < 4; r++) parent.appendChild(el('circle', { cx: cx(g), cy: y0 + r * 22, r: 8, fill: plusHere ? pos : neg, opacity: .85 }));
+    }
+  };
+  const strip = (parent, g1, g2, y0) => parent.appendChild(el('rect', { x: cx(g1) - 7, y: y0 - 10, width: cx(g2) - cx(g1) + 14, height: 86, rx: 4, fill: 'none', stroke: '#d9dde6', 'stroke-width': 3 }));
+  cells(top, 40, 'top'); cells(bot, 166, 'bot');
+  for (let g = 1; g < G; g += 2) strip(top, g, g + 1, 40);
+  strip(top, G, G, 40); top.appendChild(el('text', { x: cx(G), y: 26, 'text-anchor': 'middle', class: 'xs b', style: 'fill:var(--pos)' }, 'B+'));
+  strip(bot, 1, 1, 166); bot.appendChild(el('text', { x: cx(1), y: 254, 'text-anchor': 'middle', class: 'xs b', style: 'fill:var(--neg)' }, 'B−'));
+  for (let g = 2; g < G; g += 2) strip(bot, g, g + 1, 166);
+  for (let g = 1; g <= G; g++) bot.appendChild(el('text', { x: cx(g) + 3, y: 262, 'text-anchor': 'end', class: 'xs', style: 'fill:var(--green)', transform: `rotate(-60 ${cx(g) + 3} 262)` }, (3.6 * g).toFixed(1)));
+  // step 8: balance wires
+  const bal = document.getElementById('bal');
+  for (let g = 1; g <= G; g++) bal.appendChild(el('rect', { x: cx(g) - 9, y: 20, width: 18, height: 44, rx: 3, fill: g % 2 ? '#3a5f9a' : '#2f4a7a', stroke: '#5fd4ff', 'stroke-width': .8 }));
+  for (let g = 1; g <= G; g++) bal.appendChild(el('text', { x: cx(g), y: 46, 'text-anchor': 'middle', class: 'xs' }, g));
+  bal.appendChild(el('text', { x: cx(1) - 22, y: 46, 'text-anchor': 'middle', class: 'xs b', style: 'fill:var(--neg)' }, 'B−'));
+  for (let w = 0; w <= G; w++) {
+    const x = w === 0 ? cx(1) - 9 : cx(w) + 9, py = 166 + w * 3;
+    const color = w === 0 ? '#111' : ['#ff5d6c', '#ffb347', '#ffe066', '#58d68d', '#5fd4ff', '#b48cff'][w % 6];
+    bal.appendChild(el('path', { d: `M${x} 64 V${100 + (w % 2) * 4} Q${x} ${py - 20} ${x + 20} ${py} H236`, stroke: color, 'stroke-width': 1.6, fill: 'none' }));
+    bal.appendChild(el('circle', { cx: x, cy: 64, r: 2.6, fill: color === '#111' ? '#888' : color }));
+  }
+  bal.appendChild(el('text', { x: 18, y: 14, class: 'xs m' }, 'wire 0 on B−, wire n at the + side of group n'));
+  bal.appendChild(el('text', { x: 236, y: 232, 'text-anchor': 'end', class: 'xs m' }, 'pins: 0 V, 3.6, 7.2 … 46.8 V'));
+  // step 10: app group voltages (an example display)
+  const app = document.getElementById('app');
+  const v = [3.62, 3.63, 3.62, 3.61, 3.63, 3.62, 3.62, 3.63, 3.61, 3.62, 3.63, 3.62, 3.62];
+  v.forEach((x, i) => app.appendChild(el('text', { x: 43, y: 32 + i * 8.2, 'text-anchor': 'middle', class: 'xs', style: 'font-size:7.5px' }, `G${i + 1}  ${x.toFixed(2)} V`)));
+})();
+</script>
+</body>
+</html>
