@@ -1184,7 +1184,7 @@ async function askHost(q) {
 
 /* ---- online reasoning through the shared VEDA relay client (the key stays server-side) ---- */
 const relay = VEDA.Relay.create({ url: VEDA.Relay.resolveUrl(location, (() => { try { return localStorage; } catch (e) { return null; } })()), maxRounds: 6 });
-const OFFLINE_HINT = 'VEDA offline command mode. Try “x-ray”, “stress test in monsoon”, “span to 40”, or “open battery lab”.';
+const OFFLINE_HINT = 'VEDA offline command mode. Type anything: “x-ray”, “stress test in monsoon”, “span to 40”, or “design a scooter battery”.';
 async function askCore(q) {
   const p = con().pending('thinking…');
   try {
@@ -1193,9 +1193,9 @@ async function askCore(q) {
   } catch (e) { p.remove(); throw e; }
 }
 async function connectCore() {
-  if (sample) return;
-  await relay.health();
-  con().status(relay.online ? 'VEDA online. Ask anything about your design.' : OFFLINE_HINT);
+  if (!sample) { await relay.health(); con().status(relay.online ? 'VEDA online. Ask anything about your design.' : OFFLINE_HINT); }
+  const pend = VEDA.Shell.takePending('studio/index.html');   // a message typed on the Forge page that belongs here
+  if (pend) { $('q').value = pend.q; con().send(); }
 }
 
 /* ---- offline command parser ---- */
@@ -1207,7 +1207,9 @@ const ALIASES = [
 ];
 function local(q) {
   const s = q.toLowerCase();
-  if (/autonom|requirement|mission:/.test(s) || (/^(please\s+)?(design|build|create|develop|make|i need|i want|give me)\b/.test(s) && /\d|monsoon|weather|hot|icing|runway|range|seat|passenger|mach|km/.test(s))) {
+  // a whole new design only when asked to design, or when a machine is named ("make the wing span 38 m" is a parameter change)
+  if (/autonom|requirement|mission:/.test(s) || (/^(please\s+)?(design|build|create|develop|make|i need|i want|give me)\b/.test(s) && /\d|monsoon|weather|hot|icing|runway|range|seat|passenger|mach|km/.test(s)
+    && (/^(please\s+)?design\b/.test(s) || /\b(an?|new)\s+[\w -]*\b(aircraft|plane|airplane|aeroplane|airliner|jet|freighter|transport|trainer|fighter|bizjet|business jet|uav|drone)\b/.test(s)))) {
     designAutonomously(q).then(r => { if (r && r.error) say(r.error); }); return 'Starting an autonomous design run. Watch the aircraft change as I test and fix it.';
   }
   for (const k of Object.keys(A.PRESETS)) if (s.includes(k) || s.includes(A.PRESETS[k].name.toLowerCase()) || (k === 'bwb' && /blended|flying wing/.test(s)) || (k === 'light' && /cessna|trainer|light/.test(s)) || (k === 'fighter' && /fighter|jet fighter/.test(s)) || (k === 'hypersonic' && /hypersonic|mach [5-9]|mach 1[0-2]/.test(s) && !/scram|ram ?jet|engine/.test(s))) {
@@ -1264,10 +1266,20 @@ function local(q) {
   return 'Offline mode understands commands like “x-ray”, “show the landing gear”, “stress test in monsoon”, “carbon fibre wing”, “bypass ratio 12”,  “span to 40”, “4 engines”, “increase sweep by 5”, “range 12000 km”, “make it a blended wing body”, “optimise for fuel”, “T-tail”, “undo”.';
 }
 /* Offline parser: shared lab navigation first, then the aircraft commands above. */
+/* No tabs: battery, engine-lab and vehicle messages go to the Forge page together with the message itself. */
+function groundLab(q) {
+  const s = q.toLowerCase(), O = VEDA.Offline, opened = O.openCommand(s);
+  if (opened) return opened === 'aircraft' ? null : opened;
+  if (!O.GROUND.test(s) || O.LAB_ALIASES.aircraft.test(s)) return null;   // "4 engines", "electric motor for the plane" stay here
+  return O.labFor(s, ['battery', 'vehicle', 'engine']) || 'vehicle';
+}
+function toGround(lab, q) { setTimeout(() => VEDA.Shell.handoff(lab, q), 700); return `That is a ${lab} job. Taking it to the ${lab} design…`; }
 const offline = VEDA.Offline.create()
-  .add({ id: 'open', run: (s) => { const lab = VEDA.Offline.openCommand(s); if (!lab || lab === 'aircraft') return null; if (!VEDA.Shell.go(lab, 'studio/index.html')) return null; return `Opening the ${lab} lab.`; } })
+  .add({ id: 'ground', run: (s, q) => { const lab = groundLab(q); return lab ? toGround(lab, q) : null; } })
+  .add({ id: 'open-aircraft', run: (s) => VEDA.Offline.openCommand(s) === 'aircraft' ? 'You are in the aircraft design. Tell me what to change.' : null })
   .add({ id: 'aircraft', run: (s, q) => local(q) });
 async function onAsk(q) {
+  const ground = groundLab(q); if (ground) return toGround(ground, q);
   try {
     if (sample) { await askHost(q); return; }
     if (relay.online) {
@@ -1303,7 +1315,7 @@ try {
 buildParams(); buildStressCtl(); resize();
 try { run(); } catch (e) { console.error(e); restored = false; D = A.ensureInt(A.clone(A.PRESETS.narrowbody)); presetKey = 'narrowbody'; committed = A.clone(D); buildParams(); run(); }
 renderSaved(); requestAnimationFrame(loop);
-VEDA.Shell.tabs({ el: $('labTabs'), page: 'studio/index.html', active: 'aircraft', onSelect: () => { } });
+VEDA.Shell.nowLabel($('now'), 'aircraft');
 VEDA.Shell.projectMenu({
   el: $('proj'), say,
   getProject: () => VEDA.Project.load(),

@@ -9,7 +9,7 @@
 
   const NUM = /(-?\d+(?:\.\d+)?)/;
   const LAB_ALIASES = {
-    aircraft: /aircraft|aeroplane|airplane|\bplane\b|airliner|\baero\b|\bjet\b(?! ?engine)/,
+    aircraft: /aircraft|aeroplane|airplane|\bplanes?\b|airliner|widebody|narrowbody|\baero\b|\bjet\b(?! ?engine)|\bwings?\b|wing ?span|fuselage|hypersonic|scram ?jet|ram ?jet|airfoil|\bcfd\b/,
     battery: /battery|\bpack\b|\bcells?\b/,
     engine: /\bengine|\bmotor\b|cylinder|piston/,
     vehicle: /vehicle|\bcar\b|bike|motorcycle|scooter|truck|chassis|sedan|suv|hatch|pickup|supercar|hypercar/,
@@ -28,6 +28,22 @@
     const s = String(text).toLowerCase().trim();
     if (!/^(please\s+)?(open|go to|switch to|show( me)?|take me to)\b/.test(s)) return null;
     return labFor(s, ids);
+  }
+
+  /* Ground-machine words that never belong to the aircraft studio ("4 engines" and "engine type" do, so plain "engine" is not here). */
+  const GROUND = /battery|\bpack\b|\bcells?\b|scooter|\bcars?\b|e-?bike|motor ?bike|motorcycle|truck|sedan|\bsuv\b|hatch|pickup|vehicle|chassis|\bmotor\b|piston|cylinders?\b|\bbore\b|diesel|petrol|crumple|wheelbase/;
+
+  /* No tabs: VEDA decides which lab a message is for.
+     labs: plugins on this page, in priority order; current: the lab on screen.
+     1) "open/show X"  2) the current lab understands it  3) a lab the text names  4) a lab whose vocabulary matches  5) stay. */
+  function pickLab(text, current, labs) {
+    const s = String(text).toLowerCase(), ids = labs.map(p => p.id);
+    const opened = openCommand(s, ids); if (opened) return opened;
+    const cur = labs.find(p => p.id === current);
+    if (cur && Object.keys(matchParams(cur, s).changes).length) return current;
+    const named = labFor(s, ids); if (named) return named;
+    for (const p of labs) if (p.id !== current && Object.keys(matchParams(p, s).changes).length) return p.id;
+    return current;
   }
 
   /* Text -> { changes: {key: value}, matched: [phrase] } for one lab. Selections by word, one number per message. */
@@ -77,6 +93,6 @@
     };
   }
 
-  VEDA.Offline = { create, matchParams, labFor, openCommand, LAB_ALIASES };
+  VEDA.Offline = { create, matchParams, labFor, openCommand, pickLab, LAB_ALIASES, GROUND };
   if (typeof module !== 'undefined' && module.exports) module.exports = VEDA.Offline;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

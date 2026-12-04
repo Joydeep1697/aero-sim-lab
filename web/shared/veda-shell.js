@@ -1,5 +1,6 @@
 /* VEDA Design: shared shell used by every lab page.
-   - tabs(): the lab tab bar (labs on this page are buttons, labs on other pages are links).
+   - No tabs: VEDA picks the lab from what you type. nowLabel() shows what it is working on;
+     handoff() carries a message to the page that hosts another lab.
    - console(): the VEDA console. Typing always works; speaking replies and the mic are optional extras.
    - projectMenu(): project name, export, import and new project, backed by VEDA.Project.
    Browser only (uses the DOM). */
@@ -19,19 +20,12 @@
   const hrefFor = (id) => { const n = NAV.find(x => x.id === id); return n ? '../' + n.page + '#' + id : null; };
   const el = (tag, attrs, text) => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };
 
-  /* opts: { el, page: 'forge/index.html', active, onSelect(id) } -> { select(id) } */
-  function tabs(opts) {
-    const nav = opts.el; nav.innerHTML = ''; nav.classList.add('veda-tabs'); nav.setAttribute('aria-label', 'Design labs');
-    for (const n of NAV) {
-      const here = n.page === opts.page;
-      const t = here ? el('button', { type: 'button', class: 'veda-tab', 'data-lab': n.id, 'aria-pressed': 'false' }) : el('a', { class: 'veda-tab', 'data-lab': n.id, href: hrefFor(n.id) });
-      t.append(el('span', { 'aria-hidden': 'true' }, n.icon), doc.createTextNode(' ' + n.name));
-      if (here) t.onclick = () => opts.onSelect && opts.onSelect(n.id);
-      nav.appendChild(t);
-    }
-    const select = (id) => { for (const t of nav.querySelectorAll('.veda-tab')) t.setAttribute(t.tagName === 'A' ? 'data-current' : 'aria-pressed', String(t.dataset.lab === id)); };
-    select(opts.active);
-    return { select, el: nav };
+  /* No tabs: a small label says what VEDA is designing right now. Returns { set(id) }. */
+  function nowLabel(target, active) {
+    target.classList.add('veda-now'); target.setAttribute('aria-live', 'polite');
+    const set = (id) => { const n = NAV.find(x => x.id === id); target.textContent = n ? `${n.icon} ${n.name}` : ''; target.title = n ? `VEDA is working on: ${n.name}. Type to change anything; VEDA moves to the right part by itself.` : ''; };
+    set(active);
+    return { set };
   }
 
   /* Go to a lab: on this page via onSelect, otherwise load the page that hosts it. */
@@ -40,6 +34,24 @@
     if (n.page === page) { if (onSelect) onSelect(id); } else root.location.href = hrefFor(id);
     return true;
   }
+  /* Carry a typed message to the page that hosts another lab, so the user never retypes it.
+     Kept in sessionStorage (this tab only), never in the URL. */
+  const PENDING = 'veda.pending';
+  function handoff(id, q) {
+    try { root.sessionStorage.setItem(PENDING, JSON.stringify({ q, lab: id, t: Date.now() })); } catch (e) { }
+    root.location.href = hrefFor(id);
+  }
+  /* The message handed over from another page, if it is fresh and meant for a lab on this page; removed once read
+     (so a message can never bounce between pages). */
+  function takePending(page) {
+    try {
+      const raw = root.sessionStorage.getItem(PENDING); if (!raw) return null;
+      root.sessionStorage.removeItem(PENDING);
+      const o = JSON.parse(raw), n = o && NAV.find(x => x.id === o.lab);
+      return o && o.q && n && n.page === page && Date.now() - o.t < 60000 ? o : null;
+    } catch (e) { return null; }
+  }
+  const hasPending = () => { try { return !!root.sessionStorage.getItem(PENDING); } catch (e) { return false; } };
   /* Lab named in the URL hash (#battery), if any. */
   const hashLab = () => { const h = (root.location.hash || '').slice(1); return NAV.some(n => n.id === h) ? h : null; };
 
@@ -138,5 +150,5 @@
     return { refresh };
   }
 
-  VEDA.Shell = { NAV, hrefFor, tabs, go, hashLab, console: vedaConsole, projectMenu };
+  VEDA.Shell = { NAV, hrefFor, nowLabel, go, handoff, takePending, hasPending, hashLab, console: vedaConsole, projectMenu };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

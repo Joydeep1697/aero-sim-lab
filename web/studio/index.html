@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aero Design Studio</title>
+<title>VEDA Design — Aircraft</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/veda-shell.css?v=1796400000">
+<link rel="stylesheet" href="../shared/veda-shell.css?v=1796450000">
 <style>
 /* VOICE  the person asked for a holographic design lab with an AI assistant, VEDA: cinematic but exact engineering
    IDEA   VEDA's holographic design table in a hangar: the aircraft floats as a hologram, instruments around it
@@ -150,6 +150,9 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
  .tools{width:100%;order:5;overflow-x:auto;scrollbar-width:none}
  .tools::-webkit-scrollbar{display:none}
  .presets{order:4;flex-basis:100%}
+ #now{order:1}
+ header{gap:8px 10px}
+ header h1{font-size:16px}
  #proj{order:1;margin-left:auto}
  .btn,.chip{min-height:44px}
  .hudBig b{font-size:30px}
@@ -184,8 +187,8 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
 <body>
 <div id="app" data-tab="analysis">
 <header>
- <h1>Aero <span>Design Studio</span></h1>
- <nav id="labTabs"></nav>
+ <h1>VEDA <span>Design</span></h1>
+ <span id="now"></span>
  <div class="presets" id="presets" aria-label="Start from a class"></div>
  <div class="tools">
   <button class="btn" id="undo" title="Undo">Undo</button>
@@ -291,15 +294,15 @@ form input{flex:1;font:16px Inter,sans-serif;background:#081627;color:#fff;borde
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<script src="../shared/lab-api.js?v=1796400000"></script>
-<script src="../shared/project-store.js?v=1796400000"></script>
-<script src="../shared/relay-client.js?v=1796400000"></script>
-<script src="../shared/offline-parser.js?v=1796400000"></script>
-<script src="../shared/veda-shell.js?v=1796400000"></script>
-<script src="cfd2d.js?v=1796400000"></script>
-<script src="core.js?v=1796400000"></script>
-<script src="inside.js?v=1796400000"></script>
-<script src="agent.js?v=1796400000"></script>
-<script src="app.js?v=1796400000"></script>
+<script src="../shared/lab-api.js?v=1796450000"></script>
+<script src="../shared/project-store.js?v=1796450000"></script>
+<script src="../shared/relay-client.js?v=1796450000"></script>
+<script src="../shared/offline-parser.js?v=1796450000"></script>
+<script src="../shared/veda-shell.js?v=1796450000"></script>
+<script src="cfd2d.js?v=1796450000"></script>
+<script src="core.js?v=1796450000"></script>
+<script src="inside.js?v=1796450000"></script>
+<script src="agent.js?v=1796450000"></script>
+<script src="app.js?v=1796450000"></script>
 </body>
 </html>

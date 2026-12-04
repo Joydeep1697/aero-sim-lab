@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VEDA Design — Forge labs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="../shared/veda-shell.css?v=1796400000">
+<link rel="stylesheet" href="../shared/veda-shell.css?v=1796450000">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE  same holographic hangar as the Aero Design Studio, now a forge: every machine VEDA can design
@@ -99,6 +99,9 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
   header{position:sticky;top:0;z-index:6}
   h1{font-size:17px}
   .presets{order:4;flex-basis:100%}
+  #now{order:1}
+  header{gap:8px 10px}
+  h1{font-size:16px}
   #proj{order:2;margin-left:auto}
   #view{height:min(62vh,460px);flex:none}
   #console{grid-template-columns:1fr;order:2}
@@ -114,11 +117,11 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
 </style>
 </head>
 <body>
-<div id="boot" aria-hidden="true"><div class="logo">VEDA <span>FORGE</span></div><p>Igniting design cores…</p><p>Loading cell chemistry tables…</p><p>Calibrating combustion and motor models…</p><p>Chassis stress solver online</p></div>
+<div id="boot" aria-hidden="true"><div class="logo">VEDA <span>DESIGN</span></div><p>Igniting design cores…</p><p>Loading cell chemistry tables…</p><p>Calibrating combustion and motor models…</p><p>Chassis stress solver online</p></div>
 <div id="app">
   <header>
-    <h1>VEDA <span>FORGE</span></h1>
-    <nav id="tabs"></nav>
+    <h1>VEDA <span>DESIGN</span></h1>
+    <span id="now"></span>
     <div class="presets" id="presets"></div>
     <div id="proj"></div>
   </header>
@@ -164,16 +167,16 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
     </div>
   </section>
 </div>
-<script src="forge-core.js?v=1796400000"></script>
-<script src="../shared/lab-api.js?v=1796400000"></script>
-<script src="../shared/project-store.js?v=1796400000"></script>
-<script src="../shared/relay-client.js?v=1796400000"></script>
-<script src="../shared/offline-parser.js?v=1796400000"></script>
-<script src="../shared/holo.js?v=1796400000"></script>
-<script src="../shared/veda-shell.js?v=1796400000"></script>
-<script src="../labs/battery.js?v=1796400000"></script>
-<script src="../labs/engine.js?v=1796400000"></script>
-<script src="../labs/vehicle.js?v=1796400000"></script>
-<script src="forge.js?v=1796400000"></script>
+<script src="forge-core.js?v=1796450000"></script>
+<script src="../shared/lab-api.js?v=1796450000"></script>
+<script src="../shared/project-store.js?v=1796450000"></script>
+<script src="../shared/relay-client.js?v=1796450000"></script>
+<script src="../shared/offline-parser.js?v=1796450000"></script>
+<script src="../shared/holo.js?v=1796450000"></script>
+<script src="../shared/veda-shell.js?v=1796450000"></script>
+<script src="../labs/battery.js?v=1796450000"></script>
+<script src="../labs/engine.js?v=1796450000"></script>
+<script src="../labs/vehicle.js?v=1796450000"></script>
+<script src="forge.js?v=1796450000"></script>
 </body>
 </html>

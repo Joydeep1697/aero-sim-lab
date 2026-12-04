@@ -32,6 +32,14 @@ test('applyParams clamps ranges, checks options, ignores unknown keys', () => {
   assert.deepEqual(r.ignored.sort(), ['cooling', 'nope']);
   assert.equal(d.chem, b.presets.scooter.d.chem, 'original design untouched');
 });
+test('a setting for one kind of machine switches to that kind', () => {
+  const e = Labs.get('engine'), r = Labs.applyParams(e, e.presets.ev.d, { bore: 90 });
+  assert.equal(r.d.type, 'ice'); assert.equal(r.d.bore, 90);
+  const v = Labs.get('vehicle'), r2 = Labs.applyParams(v, v.presets.hatch.d, { kwh: 60 });
+  assert.equal(r2.d.pt, 'ev');
+  const r3 = Labs.applyParams(e, e.presets.ev.d, { od: 200 });
+  assert.equal(r3.d.type, 'motor', 'already the right kind: unchanged');
+});
 test('evaluate labels every result as a concept estimate', () => {
   for (const p of Labs.list()) assert.equal(Labs.evaluate(p, Object.values(p.presets)[0].d).fidelity, 'concept estimate');
 });
@@ -128,6 +136,25 @@ test('offline parser: open commands and rule order', () => {
   assert.equal(p.parse('has x'), 'B'); assert.equal(p.parse('nothing'), 'C');
   const q = Offline.create().add({ id: 'boom', run: () => { throw new Error('bad rule'); } }).add({ id: 'ok', run: () => 'ok' });
   const err = console.error; console.error = () => { }; try { assert.equal(q.parse('anything'), 'ok', 'a broken rule does not stop the parser'); } finally { console.error = err; }
+});
+
+test('no tabs: VEDA picks the lab from the message', () => {
+  const labs = ['battery', 'engine', 'vehicle'].map(id => Labs.get(id));
+  const pick = (q, cur) => Offline.pickLab(q, cur, labs);
+  assert.equal(pick('bore to 90', 'battery'), 'engine', 'engine vocabulary');
+  assert.equal(pick('24 cells in parallel', 'vehicle'), 'battery');
+  assert.equal(pick('wheelbase 2.9', 'engine'), 'vehicle');
+  assert.equal(pick('motor power 150', 'vehicle'), 'vehicle', 'the current lab understands it, so stay');
+  assert.equal(pick('show me the engine', 'battery'), 'engine');
+  assert.equal(pick('stress test', 'vehicle'), 'vehicle', 'nothing named: stay');
+  assert.equal(pick('make it lfp', 'engine'), 'battery');
+});
+test('no tabs: aircraft and ground messages are told apart', () => {
+  const air = (q) => Offline.LAB_ALIASES.aircraft.test(q) && !Offline.GROUND.test(q);
+  const ground = (q) => Offline.GROUND.test(q) && !Offline.LAB_ALIASES.aircraft.test(q);
+  for (const q of ['make the wing span 40 m', 'design a long-range widebody', 'fit a scramjet', 'make the fuselage longer']) assert.ok(air(q), q);
+  for (const q of ['4 engines', 'bypass ratio 12', 'stress test in monsoon']) assert.ok(!ground(q), `${q} stays with the aircraft`);
+  for (const q of ['design a scooter battery with 150 km range', 'bore to 90', 'make it a diesel', 'wheelbase 2.9']) assert.ok(ground(q) && !air(q), q);
 });
 
 /* ---------------- relay client (fake server, no network) ---------------- */
