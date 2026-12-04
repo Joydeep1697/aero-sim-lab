@@ -1,0 +1,52 @@
+{
+ "schema": "veda-verified/1",
+ "key": "vehicle-e99db410",
+ "lab": "vehicle",
+ "title": "EV sedan",
+ "fidelity": "concept estimate",
+ "ran": "2026-12-04 16:55 UTC",
+ "design": {
+  "body": "sedan",
+  "pt": "ev",
+  "drive": "awd",
+  "kwh": 75,
+  "packWhkg": 160,
+  "motorKw": 324,
+  "engKw": 150,
+  "tank": 50,
+  "mat": "hss",
+  "rail": 120,
+  "wall": 4,
+  "wb": 2.88,
+  "crush": 700,
+  "aero": 0.95
+ },
+ "climate": null,
+ "solvers": {},
+ "validation": {
+  "calculix": {
+   "status": "error",
+   "note": "41"
+  }
+ },
+ "cases": [
+  {
+   "id": "frame-3g",
+   "solver": "calculix",
+   "title": "Ladder frame on a 3 g pothole",
+   "concept": {
+    "stressMpa": 305.2
+   },
+   "units": {
+    "stressMpa": "MPa",
+    "deflMm": "mm"
+   },
+   "labels": {
+    "stressMpa": "Peak rail stress",
+    "deflMm": "Mid-wheelbase sag"
+   },
+   "status": "error",
+   "note": "CalculiX failed its own cantilever check, so this result is not trusted."
+  }
+ ]
+}

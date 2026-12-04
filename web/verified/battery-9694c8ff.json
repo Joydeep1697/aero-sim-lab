@@ -4,7 +4,7 @@
  "lab": "battery",
  "title": "Long-range EV car",
  "fidelity": "verified",
- "ran": "2026-12-04 16:41 UTC",
+ "ran": "2026-12-04 16:48 UTC",
  "design": {
   "target": "car",
   "chem": "nca",
@@ -19,7 +19,7 @@
  },
  "climate": null,
  "solvers": {
-  "pybamm": "PyBaMM 26.10.1.1"
+  "pybamm": "PyBaMM 26.11.0.1"
  },
  "validation": {},
  "cases": [
@@ -32,10 +32,12 @@
    },
    "units": {
     "tEndC": "\u00b0C",
+    "tMaxC": "\u00b0C",
     "vMinV": "V"
    },
    "labels": {
     "tEndC": "Cell temperature at the end",
+    "tMaxC": "Hottest moment",
     "vMinV": "Lowest cell voltage"
    },
    "status": "ok",
@@ -246,10 +248,12 @@
    },
    "units": {
     "tEndC": "\u00b0C",
+    "tMaxC": "\u00b0C",
     "vMaxV": "V"
    },
    "labels": {
     "tEndC": "Cell temperature at the end",
+    "tMaxC": "Hottest moment",
     "vMaxV": "Highest cell voltage"
    },
    "status": "ok",

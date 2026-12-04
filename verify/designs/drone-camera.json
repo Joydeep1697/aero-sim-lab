@@ -77,7 +77,7 @@
   {
    "name": "Arm stiffness",
    "status": "ok",
-   "detail": "Arm tip bends 0% of its length in hover (Carbon fibre tube, 16 × 1 mm). "
+   "detail": "Arm tip bends under 0.1% of its length in hover (Carbon fibre tube, 16 × 1 mm). "
   },
   {
    "name": "Voltage class",

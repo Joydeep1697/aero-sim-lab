@@ -93,7 +93,7 @@
    "status": "fail",
    "headline": "In 50 °C air: pack 68 °C, motors 56 °C, thrust/weight 1.91",
    "temp": 68.42662225413554,
-   "motorTemp": 56.18112358202418,
+   "motorTemp": 56.18112358202417,
    "detail": "Hover power rises to 3259 W. The pack passes its 60 °C limit: shade it, add airflow or land earlier."
   },
   {

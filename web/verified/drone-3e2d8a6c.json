@@ -1,0 +1,54 @@
+{
+ "schema": "veda-verified/1",
+ "key": "drone-3e2d8a6c",
+ "lab": "drone",
+ "title": "Dubai delivery octo",
+ "fidelity": "concept estimate",
+ "ran": "2026-12-04 16:55 UTC",
+ "design": {
+  "config": "octo",
+  "payload": 5,
+  "frame": 1.6,
+  "armMat": "carbon",
+  "armD": 30,
+  "armWall": 2,
+  "span": 2,
+  "propD": 24,
+  "propP": 8,
+  "blades": 2,
+  "kv": 150,
+  "motorW": 3000,
+  "chem": "liion",
+  "cells": 12,
+  "mah": 28000
+ },
+ "climate": null,
+ "solvers": {},
+ "validation": {
+  "calculix": {
+   "status": "error",
+   "note": "41"
+  }
+ },
+ "cases": [
+  {
+   "id": "arm-3g",
+   "solver": "calculix",
+   "title": "Arm bending at 3 g",
+   "concept": {
+    "stressMpa": 62.36,
+    "tipMm": 12.671
+   },
+   "units": {
+    "stressMpa": "MPa",
+    "tipMm": "mm"
+   },
+   "labels": {
+    "stressMpa": "Peak arm stress",
+    "tipMm": "Tip deflection"
+   },
+   "status": "error",
+   "note": "CalculiX failed its own cantilever check, so this result is not trusted."
+  }
+ ]
+}

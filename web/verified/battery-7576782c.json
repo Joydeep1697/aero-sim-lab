@@ -4,7 +4,7 @@
  "lab": "battery",
  "title": "Scooter pack",
  "fidelity": "verified",
- "ran": "2026-12-04 16:41 UTC",
+ "ran": "2026-12-04 16:55 UTC",
  "design": {
   "target": "scooter",
   "chem": "nmc",
@@ -19,7 +19,8 @@
  },
  "climate": null,
  "solvers": {
-  "pybamm": "PyBaMM 26.10.1.1"
+  "pybamm": "PyBaMM 26.11.0.1",
+  "openfoam": "OpenFOAM www.openfoam.com"
  },
  "validation": {},
  "cases": [
@@ -32,10 +33,12 @@
    },
    "units": {
     "tEndC": "\u00b0C",
+    "tMaxC": "\u00b0C",
     "vMinV": "V"
    },
    "labels": {
     "tEndC": "Cell temperature at the end",
+    "tMaxC": "Hottest moment",
     "vMinV": "Lowest cell voltage"
    },
    "status": "ok",
@@ -246,10 +249,12 @@
    },
    "units": {
     "tEndC": "\u00b0C",
+    "tMaxC": "\u00b0C",
     "vMaxV": "V"
    },
    "labels": {
     "tEndC": "Cell temperature at the end",
+    "tMaxC": "Hottest moment",
     "vMaxV": "Highest cell voltage"
    },
    "status": "ok",
@@ -471,6 +476,30 @@
      4.2
     ]
    }
+  },
+  {
+   "id": "air-cooling-h",
+   "solver": "openfoam",
+   "title": "Air cooling: heat transfer around one 18 mm cell at 3 m/s",
+   "concept": {
+    "hW": 25
+   },
+   "units": {
+    "hW": "W/m\u00b2K"
+   },
+   "labels": {
+    "hW": "Heat transfer coefficient"
+   },
+   "status": "ok",
+   "verified": {
+    "hW": 49.6
+   },
+   "check": {
+    "hCorrelation": 43.5,
+    "gapPct": 13.9,
+    "re": 3147
+   },
+   "note": "OpenFOAM simpleFoam, k-omega SST, 18 mm cell, 3 m/s air, Re 3147. Churchill-Bernstein correlation gives 44 W/m\u00b2K (+14% from the CFD). A single cell in free cross-flow; a tightly packed bank and its duct change h, so treat this as the order of magnitude."
   }
  ]
 }
