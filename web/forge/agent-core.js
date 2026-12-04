@@ -25,7 +25,7 @@
   const nice = (x) => fmt(x, Math.abs(x) < 10 ? 1 : 0);
   const RANK = { ok: 0, warn: 1, fail: 2 };
   const aan = (w) => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
-  const lc1 = (x) => /^(Dubai|Himalayan|Rajasthan|Siberian|NdFeB|LFP|NMC|NCA|LTO)/.test(x) ? String(x) : String(x).charAt(0).toLowerCase() + String(x).slice(1);   // lower-case the first letter only, so °C, N and Dubai survive
+  const lc1 = (x) => /^(NdFeB|LFP|NMC|NCA|LTO|IP\d)/.test(x) ? String(x) : String(x).charAt(0).toLowerCase() + String(x).slice(1);   // lower-case the first letter only, so °C, N and Dubai survive
   const UNCERTAINTY = 0.15;   // concept models are trusted to about ±15 % (the project reference-design rule)
 
   const STEPS = [
@@ -75,7 +75,8 @@
     // climate: one shared table (Forge.CLIMATES); a stated temperature wins over the place
     Object.assign(req.env, F.climateOf(s));
     if (req.env.where && !/\d{2}\s*(?:°|º|deg|c\b)/.test(s)) req.assumptions.push(`Heat tests at ${req.env.hot} °C for ${req.env.where}. ${F.CLIMATE_SOURCE}`);
-    if (req.env.sand || req.env.wind) req.assumptions.push(`${req.env.where || 'This place'} also gets ${F.envText({ sand: req.env.sand, wind: req.env.wind })}${req.env.gust ? ` with ${Math.round(req.env.gust * 3.6)} km/h gusts` : ''}: those tests are added. ${F.SOURCES.SHAMAL.basis}`);
+    { const e = req.env, extra = F.envText({ cold: e.cold, alt: e.alt, sand: e.sand, wind: e.wind, windName: e.windName, rain: e.rain, salt: e.salt, humid: e.humid });
+      if (extra) req.assumptions.push(`${e.where || 'This place'} also has ${extra}${e.gust ? ` (gusts ${Math.round(e.gust * 3.6)} km/h)` : ''}: those stress tests are added.${e.windName === 'Shamal' ? ' ' + F.SOURCES.SHAMAL.basis : ''}`); }
     if (/sand|dust/.test(s)) req.notes.push('Sand and dust are not modelled yet: sealing (IP rating) and filters belong in the build pack.');
 
     // money: "under $800", "budget 3000 AED", "within ₹60,000"
@@ -201,7 +202,7 @@
 
   /* ================================================================ judging a design */
   /* the parts of a mission climate the stress tests use: heat, sand, Shamal wind and gusts */
-  const missionEnv = (e) => { const o = {}; if (e) for (const k of ['hot', 'sand', 'wind', 'gust']) if (e[k]) o[k] = e[k]; return o; };
+  const missionEnv = (e) => { const o = {}; if (e) for (const k of ['hot', 'cold', 'alt', 'sand', 'wind', 'gust', 'windName', 'rain', 'salt', 'humid']) if (e[k] != null && e[k] !== false) o[k] = e[k]; return o; };
   function assess(lab, d, env, cons) {
     const R = F.evaluate(lab, d), tests = F.runTests(lab, d, R, env);
     const misses = cons.filter(c => !meets(R, c)), checkFails = R.checks.filter(c => c.status === 'fail');
@@ -235,6 +236,8 @@
         rules: [{ label: 'Sealed liquid cooling', tries: upgrade('cooling', ['air', 'liquid', 'immersion']) },
           { label: 'Lower-resistance cells', tries: choose('chem', ['lfp', 'na', 'lto']) },
           { label: 'More cells in parallel', tries: scale('p', [1.2, 1.4], true) }] },
+      flood: { cause: (d, R) => `Its ${R.ip.name} enclosure keeps out ${R.ip.water >= 5 ? 'jets of water but not a flooded street' : 'only splashes'}; water inside shorts cells and corrodes the BMS.`,
+        rules: [{ label: 'Sealed enclosure (IP67)', tries: (d) => [{ seal: 'ip67' }, { seal: 'ip67', cooling: 'liquid' }] }] },
       crash: { cause: (d, R) => `30 g on a ${fmt(R.packKg, 0)} kg pack is a ${fmt(R.packKg * 30 * 9.81 / 1000, 0)} kN load; the ${R.encl.name.toLowerCase()} enclosure holds about ${fmt(R.enclKg * R.encl.s * (d.ctp ? 1.3 : 1), 0)} kN.`,
         rules: [{ label: 'Structural cell-to-pack', tries: (d) => d.ctp ? [] : [{ ctp: true }] },
           { label: 'Stronger enclosure', tries: choose('enclosure', ['steel', 'aluminium', 'composite']) }] },
@@ -260,9 +263,11 @@
       heat: { cause: (d, R, t, ctx) => { const x = hotOf(ctx, 46) - 46, k = R.ev ? (R.body.bike ? 0.95 - 0.004 * x : 0.8 - 0.01 * x) : 0.9 - 0.005 * x; return `In ${hotOf(ctx, 46)} °C heat the air-conditioning and ${R.ev ? 'battery cooling take' : 'engine cooling take'} about ${fmt((1 - k) * 100, 0)}% of the energy, so range falls to ${t.headline.replace(/^Range /, '')}.`; },
         rules: [{ label: 'Bigger battery', tries: only(d => d.pt === 'ev', scale('kwh', [1.15, 1.3, 1.5])) }, { label: 'Bigger tank', tries: only(d => d.pt !== 'ev', scale('tank', [1.2, 1.4])) },
           { label: 'Lower drag', tries: scale('aero', [0.92, 0.85]) }] },
-      shamal: { cause: (d, R, t) => `Air drag grows with the square of the airspeed: riding at ${R.body.vr} km/h into a ${fmt((t.wind || 13) * 3.6, 0)} km/h wind feels like ${fmt(R.body.vr + (t.wind || 13) * 3.6, 0)} km/h, so each kilometre costs several times more energy.`,
+      wind: { cause: (d, R, t) => `Air drag grows with the square of the airspeed: riding at ${R.body.vr} km/h into a ${fmt((t.wind || 13) * 3.6, 0)} km/h wind feels like ${fmt(R.body.vr + (t.wind || 13) * 3.6, 0)} km/h, so each kilometre costs several times more energy.`,
         rules: [{ label: 'Bigger battery', tries: only(d => d.pt === 'ev', scale('kwh', [1.2, 1.4, 1.7])) }, { label: 'Bigger tank', tries: only(d => d.pt !== 'ev', scale('tank', [1.2, 1.4])) },
-          { label: 'Lower drag', tries: scale('aero', [0.9, 0.8]) }], stuck: 'Riders can swap batteries mid-shift on Shamal days.' },
+          { label: 'Lower drag', tries: scale('aero', [0.9, 0.8]) }], stuck: 'Riders can swap batteries mid-shift on windy days.' },
+      altitude: { cause: (d, R, t) => `Thin air at altitude takes power from a combustion engine: it makes less than it would at sea level.`,
+        rules: [{ label: 'Bigger engine', tries: only(d => d.pt !== 'ev', scale('engKw', [1.2, 1.4])) }, { label: 'Motor sized for the climb', tries: only(d => d.pt === 'ev', scale('motorKw', [1.2, 1.4])) }] },
       corner: { cause: (d, R) => `The body's track is narrow for its centre of gravity (stability factor ${fmt(R.ssf, 2)}), so it tips before the tyres slide.`, rules: [], stuck: 'Set by the body shape: choose a lower, wider body (a battery in the floor helps).' },
     },
     engine: {
@@ -287,9 +292,11 @@
           { label: 'Bigger battery (less current per cell)', tries: only((d, R, t) => t.temp >= R.cell.tmax - 5, scale('mah', [1.25, 1.5, 2])) },
           { label: 'Bigger props on a bigger frame', tries: (d) => [1.1, 1.2].map(f => ({ propD: d.propD * f, frame: d.frame * f })) },
           { label: 'Bigger motors', tries: scale('motorW', [1.25, 1.5]) }] },
-      shamal: { cause: (d, R, t) => `Its top airspeed is ${fmt(R.vmax, 0)} km/h; into a ${fmt((t.wind || 13) * 3.6, 0)} km/h wind it barely moves over the ground, and the trip home eats the battery.`,
+      wind: { cause: (d, R, t) => `Its top airspeed is ${fmt(R.vmax, 0)} km/h; into a ${fmt((t.wind || 13) * 3.6, 0)} km/h wind it barely moves over the ground, and the trip home eats the battery.`,
         rules: [{ label: 'Bigger motors', tries: scale('motorW', [1.25, 1.5, 2]) }, { label: 'Bigger motors and battery', tries: (d) => [1.25, 1.5].map(f => ({ motorW: Math.round(d.motorW * f), mah: Math.round(d.mah * 1.2 / 100) * 100 })) }],
-        stuck: 'Wait out the Shamal: most last 3–5 days.' },
+        stuck: 'Wait out the storm, or fly shorter routes on windy days.' },
+      altitude: { cause: (d, R, t) => `Thin air at altitude gives each prop less thrust for the same power.`,
+        rules: [{ label: 'Bigger props on a bigger frame', tries: (d) => [1.1, 1.2].map(f => ({ propD: d.propD * f, frame: d.frame * f })) }, { label: 'Bigger motors', tries: scale('motorW', [1.25, 1.5]) }] },
       gust: { cause: (d, R, t) => `A ${fmt(t.gustMs || 15, 0)} m/s gust pushes sideways with ${fmt(t.gust, 0)} N and tilts it ${fmt(t.tilt, 0)}°; there is ${t.status === 'fail' ? 'not enough' : 'only a little'} spare thrust to lean into it and hold position.`,
         rules: [{ label: 'Bigger motors', tries: scale('motorW', [1.25, 1.5]) }, { label: 'Bigger props on a bigger frame', tries: (d) => [1.1, 1.2].map(f => ({ propD: d.propD * f, frame: d.frame * f })) }] },
       motorfail: { cause: (d, R, t) => d.config === 'quad' ? 'A quad has no spare motor: losing one leaves no way to balance roll, pitch and yaw at once.' : d.config === 'vtol' ? 'With 4 lift rotors, a motor failure during take-off or landing cannot be survived.' : t.status === 'fail' ? 'After one motor stops (and the opposite one slows to keep balance), the rest cannot hold the weight.' : 'After one motor stops (and the opposite one slows to keep balance), the rest barely hold the weight: little reserve to fly home.',

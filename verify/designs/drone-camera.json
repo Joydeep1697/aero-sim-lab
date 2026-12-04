@@ -88,7 +88,7 @@
  "stressTests": [
   {
    "id": "heat",
-   "name": "Dubai heat",
+   "name": "Hot-day flight",
    "desc": "Full flight in 50 °C air (11% thinner than standard), or the mission heat if hotter",
    "status": "ok",
    "headline": "In 50 °C air: pack 52 °C, motors 62 °C, thrust/weight 3.17",

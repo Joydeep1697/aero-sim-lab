@@ -231,7 +231,7 @@
     return ambient + q / hA * (1 - Math.exp(-secs / tau));
   }
   const DRONE_TESTS = [
-    { id: 'heat', name: 'Dubai heat', desc: 'Full flight in 50 °C air (11% thinner than standard), or the mission heat if hotter',
+    { id: 'heat', name: 'Hot-day flight', desc: 'Full flight in 50 °C air (11% thinner than standard), or the mission heat if hotter',
       run(d, R, env) {
         const hot = Math.max(50, (env && env.hot) || 0), rho = rhoAt(hot), P = R.perf(rho, R.vnom, R.W), tw = P.Tmax / R.W;
         const vtol = d.config === 'vtol', pAvg = vtol ? R.pCruise * Math.sqrt(RHO0 / rho) : P.pHover;   // a quad-plane spends most of the flight in cruise
@@ -250,13 +250,20 @@
         return { status: status(ratio, 1.3, 1.0, false), headline: `${r(g * 3.6, 0)} km/h gust: ${r(Fg, 0)} N, tilt ${r(tilt, 0)}°, thrust margin ${r(ratio, 2)}×`, gust: Fg, gustMs: g, tilt,
           detail: ratio < 1 ? 'Not enough spare thrust: the gust pushes it away or down. More thrust or a smaller side area.' : ratio < 1.3 ? 'Holds position, but with little reserve.' : 'Holds position.' };
       } },
-    { id: 'shamal', name: 'Shamal headwind', desc: 'A delivery flight out into a steady Shamal wind and back', when: (env) => env.wind > 0,
+    { id: 'wind', name: 'Strong headwind', desc: 'A delivery flight out into the mission\'s steady wind and back', when: (env) => env.wind > 0,
       run(d, R, env) {
         const w = env.wind, va = R.vmax / 3.6, vc = R.cruiseKmh / 3.6, ratio = va / w;
         // out and back at airspeed v in a wind w: the reachable radius shrinks by 1 - (w/v)^2 (same energy, slower over the ground)
         const v = Math.min(va, Math.max(vc, w * 1.3)), keep = v > w ? 1 - (w / v) ** 2 : 0, fast = v > vc + 0.1;
         return { status: status(ratio, 1.5, 1.1, false), headline: ratio < 1.1 ? `Cannot make headway: top speed ${r(R.vmax, 0)} km/h vs ${r(w * 3.6, 0)} km/h wind` : `Top speed ${r(R.vmax, 0)} km/h vs ${r(w * 3.6, 0)} km/h wind; round-trip reach ${r(keep * 100, 0)}% of calm air`, wind: w, keep,
           detail: `${fast ? `It must fly at ${r(v * 3.6, 0)} km/h instead of its ${r(vc * 3.6, 0)} km/h cruise to make progress (VEDA flies at 1.3× the wind speed or faster), which costs extra power that is not counted here. ` : ''}${ratio < 1.1 ? 'Stay grounded in a Shamal: more motor power or a sleeker body.' : ratio < 1.5 ? 'Flies, but slowly over the ground: plan shorter routes on windy days.' : 'Keeps a working ground speed.'}` };
+      } },
+    { id: 'altitude', name: 'High-altitude take-off', desc: 'Hover at the mission altitude on its hot day: thin air means less thrust per watt', when: (env) => env.alt >= 1000,
+      run(d, R, env) {
+        const T = env.hot != null ? env.hot : 15 - 0.0065 * env.alt, rho = rhoAt(T, env.alt), P = R.perf(rho, R.vnom, R.W), tw = P.Tmax / R.W;
+        const vtol = d.config === 'vtol', st = status(tw, vtol ? 1.4 : 1.7, vtol ? 1.15 : 1.3, false);
+        return { status: P.canHover ? st : 'fail', headline: P.canHover ? `At ${env.alt} m and ${r(T, 0)} °C: thrust/weight ${r(tw, 2)}, hover ${r(P.pHover, 0)} W` : `Cannot take off at ${env.alt} m`,
+          detail: `The air is ${r((1 - rho / RHO0) * 100, 0)}% thinner than at sea level. ${st === 'ok' ? 'Enough spare thrust.' : 'Bigger props or motors, or a lighter payload, for this altitude.'}` };
       } },
     { id: 'motorfail', name: 'One motor fails', desc: 'A motor stops in hover',
       run(d, R) {

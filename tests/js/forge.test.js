@@ -26,6 +26,7 @@ test('reference: EV sedan 0–100 ≈ 3.6 s, ≈ 140 Wh/km', () => {
   ref('0–100 s', R.t100, 3.6); ref('consumption Wh/km', R.whkm, 140);
 });
 
+const ALL = { hot: 50, cold: -30, alt: 3000, sand: true, wind: 13, gust: 17, rain: true, salt: true, humid: true };
 for (const [lab, L] of Object.entries(F.LABS)) {
   test(`every ${lab} preset evaluates and runs every stress test`, () => {
     for (const [key, p] of Object.entries(L.presets)) {
@@ -37,7 +38,7 @@ for (const [lab, L] of Object.entries(F.LABS)) {
       }
       const T = F.runTests(lab, p.d, R);
       assert.equal(T.length, L.tests.filter(t => !t.when).length);
-      assert.equal(F.runTests(lab, p.d, R, F.DUBAI).length, L.tests.length, 'the Dubai scenario runs every test');
+      assert.equal(F.runTests(lab, p.d, R, ALL).length, L.tests.length, 'a climate with everything runs every test');
       for (const t of T) assert.ok(['ok', 'warn', 'fail'].includes(t.status), `${key}/${t.id}: status ${t.status}`);
     }
   });

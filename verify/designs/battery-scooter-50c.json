@@ -69,7 +69,7 @@
  "stressTests": [
   {
    "id": "desert",
-   "name": "Desert fast charge",
+   "name": "Hot fast charge",
    "desc": "45 °C air (or the mission heat), fastest allowed charge 10→80%",
    "status": "ok",
    "headline": "Peak cell temperature 54 °C in 50 °C air",
@@ -78,16 +78,16 @@
   },
   {
    "id": "cold",
-   "name": "Himalayan cold start",
-   "desc": "−20 °C, full power demand",
+   "name": "Cold start",
+   "desc": "−20 °C (or the mission cold if colder), full power demand",
    "status": "warn",
    "headline": "75% capacity, 4 kW peak",
-   "detail": "Range drops to about 48 km. Not enough power until the pack warms; add a heater.",
+   "detail": "At -20 °C range drops to about 48 km. Not enough power until the pack warms; add a heater.",
    "temp": -20
   },
   {
    "id": "climb",
-   "name": "Ghat hill climb",
+   "name": "Hill climb",
    "desc": "Peak power for 2 minutes at 35 °C (or the mission heat)",
    "status": "warn",
    "headline": "Cells reach 56 °C after 2 min",

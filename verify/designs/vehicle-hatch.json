@@ -105,7 +105,7 @@
   },
   {
    "id": "ghat",
-   "name": "Ghat climb",
+   "name": "Hill climb",
    "desc": "8% grade at 60 km/h (scooters 40 km/h), full load, 15 min",
    "status": "ok",
    "headline": "Needs 20.7 kW of 52.8 kW continuous at 60 km/h",
@@ -116,7 +116,7 @@
   {
    "id": "heat",
    "name": "Summer heat with AC",
-   "desc": "Range with full AC in 46 °C air (Rajasthan summer), or the mission heat",
+   "desc": "Range with full AC in 46 °C air, or the mission heat",
    "status": "ok",
    "headline": "Range 558 km in 46 °C",
    "detail": "AC load raises fuel use about 11%.",

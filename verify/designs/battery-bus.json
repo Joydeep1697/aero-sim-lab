@@ -30,7 +30,7 @@
   "chargeMin": 32.2,
   "cycles": 3000,
   "lifeKm": 503672.7,
-  "cost": 25630
+  "cost": 25660
  },
  "checks": [
   {
@@ -67,7 +67,7 @@
  "stressTests": [
   {
    "id": "desert",
-   "name": "Desert fast charge",
+   "name": "Hot fast charge",
    "desc": "45 °C air (or the mission heat), fastest allowed charge 10→80%",
    "status": "ok",
    "headline": "Peak cell temperature 47 °C in 45 °C air",
@@ -76,16 +76,16 @@
   },
   {
    "id": "cold",
-   "name": "Himalayan cold start",
-   "desc": "−20 °C, full power demand",
+   "name": "Cold start",
+   "desc": "−20 °C (or the mission cold if colder), full power demand",
    "status": "ok",
    "headline": "90% capacity, 747 kW peak",
-   "detail": "Range drops to about 168 km. Power stays usable.",
+   "detail": "At -20 °C range drops to about 168 km. Power stays usable.",
    "temp": -20
   },
   {
    "id": "climb",
-   "name": "Ghat hill climb",
+   "name": "Hill climb",
    "desc": "Peak power for 2 minutes at 35 °C (or the mission heat)",
    "status": "ok",
    "headline": "Cells reach 40 °C after 2 min",

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VEDA Design — Forge labs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="../shared/veda-shell.css?v=1797100000">
+<link rel="stylesheet" href="../shared/veda-shell.css?v=1797200000">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE  same holographic hangar as the Aero Design Studio, now a forge: every machine VEDA can design
@@ -107,6 +107,10 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
 .d-ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}.d-warn{background:var(--warn);box-shadow:0 0 8px var(--warn)}.d-fail{background:var(--fail);box-shadow:0 0 8px var(--fail)}
 .check b{display:block;color:#fff;font-weight:600}
 .check span{color:var(--mute)}
+.climatePick{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 6px 0 10px;border:1px solid rgba(255,179,71,.5);border-radius:10px;background:rgba(255,179,71,.1)}
+.climatePick select,.fleetSel{min-height:40px;background:transparent;color:#fff;border:0;font:600 14px Inter,sans-serif;max-width:190px}
+.fleetSel{width:100%;min-height:44px;border:1px solid rgba(90,215,255,.3);border-radius:8px;background:rgba(0,0,0,.35);padding:0 8px}
+.climatePick option,.fleetSel option{background:#0a182c}
 .fleetIn{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .fleetIn input{width:100%;min-height:44px;box-sizing:border-box;background:rgba(0,0,0,.35);color:#fff;border:1px solid rgba(90,215,255,.3);border-radius:8px;padding:0 10px;font:14px Inter,sans-serif}
 .fleetIn label i{font-style:normal;color:var(--mute)}
@@ -217,7 +221,7 @@ label.btn{display:inline-flex;align-items:center;justify-content:center}
     <div class="viewbar">
       <button class="btn primary" id="btnAgent" title="VEDA designs it by itself: plan, explore, stress-test, fix, verify">◎ Design for me</button>
       <button class="btn heat" id="btnStress">🔥 Stress test</button>
-      <button class="btn heat" id="btnDubai" title="Stress test in a Dubai summer: 50 °C, sandstorm, Shamal wind">🏜 Dubai test</button>
+      <label class="climatePick" title="Where the stress tests run: heat, cold, altitude, sand, wind and monsoon of a real place"><span>🌍</span><select id="climate" aria-label="Climate for the stress tests"></select></label>
       <button class="btn" id="btnExplore">✦ Explore combinations</button>
       <button class="btn" id="btnPack" title="Spec sheet, parts list, wiring diagram, test plan and CAD for this design">🧰 Build pack</button>
       <button class="btn" id="btnCombine" hidden>⇄ Use my battery + engine</button>
@@ -241,8 +245,8 @@ label.btn{display:inline-flex;align-items:center;justify-content:center}
     <h2 id="curveH">Curve</h2><canvas id="curve"></canvas>
     <h2>Design checks</h2><div id="checks"></div>
     <h2>Stress tests</h2><div id="tests"><p class="note">Tap “Stress test” to torture this design.</p></div>
-    <section id="fleetBox" hidden aria-label="Dubai delivery fleet"><h2>Dubai delivery fleet</h2><div id="fleetIn" class="fleetIn"></div><div id="fleetOut"></div>
-      <p class="note">Energy cost only (concept estimate). Prices: DEWA commercial 0.23 AED/kWh + fuel surcharge, before VAT; UAE Special 95 for December 2026. Both change monthly: edit them.</p></section>
+    <section id="fleetBox" hidden aria-label="Delivery fleet"><h2>Delivery fleet</h2><div class="field"><label for="fleetRegion">Prices for</label><select id="fleetRegion" class="fleetSel"></select></div><div id="fleetIn" class="fleetIn"></div><div id="fleetOut"></div>
+      <p class="note">Energy cost only (concept estimate). Prices change often: edit them.</p></section>
     <section id="calBox" hidden aria-label="Measured data"><h2>Measured data (sim-to-real)</h2><div id="calBody"></div></section>
     <section id="verBox" hidden aria-label="High-fidelity check"><h2>High-fidelity check</h2><div id="verBody"></div></section>
   </aside>
@@ -270,26 +274,26 @@ label.btn{display:inline-flex;align-items:center;justify-content:center}
     <p class="safety">⚠ Safety: high-voltage packs, motors and propellers can cause fire, burns, electrocution and deep cuts. Every number in this pack is a concept estimate until the test plan has been run on real hardware.</p>
   </div>
 </section>
-<script src="forge-core.js?v=1797100000"></script>
-<script src="drone-core.js?v=1797100000"></script>
-<script src="agent-core.js?v=1797100000"></script>
-<script src="../shared/lab-api.js?v=1797100000"></script>
-<script src="../shared/project-store.js?v=1797100000"></script>
-<script src="../shared/relay-client.js?v=1797100000"></script>
-<script src="../shared/offline-parser.js?v=1797100000"></script>
-<script src="../shared/holo.js?v=1797100000"></script>
-<script src="../shared/veda-shell.js?v=1797100000"></script>
-<script src="../labs/battery.js?v=1797100000"></script>
-<script src="../labs/engine.js?v=1797100000"></script>
-<script src="../labs/vehicle.js?v=1797100000"></script>
-<script src="../labs/drone.js?v=1797100000"></script>
-<script src="../shared/verify-core.js?v=1797100000"></script>
-<script src="../parts/parts-core.js?v=1797100000"></script>
-<script src="../parts/buildpack-core.js?v=1797100000"></script>
-<script src="../parts/parts-ui.js?v=1797100000"></script>
-<script src="../shared/verify-ui.js?v=1797100000"></script>
-<script src="../shared/calib-core.js?v=1797100000"></script>
-<script src="../shared/calib-ui.js?v=1797100000"></script>
-<script src="forge.js?v=1797100000"></script>
+<script src="forge-core.js?v=1797200000"></script>
+<script src="drone-core.js?v=1797200000"></script>
+<script src="agent-core.js?v=1797200000"></script>
+<script src="../shared/lab-api.js?v=1797200000"></script>
+<script src="../shared/project-store.js?v=1797200000"></script>
+<script src="../shared/relay-client.js?v=1797200000"></script>
+<script src="../shared/offline-parser.js?v=1797200000"></script>
+<script src="../shared/holo.js?v=1797200000"></script>
+<script src="../shared/veda-shell.js?v=1797200000"></script>
+<script src="../labs/battery.js?v=1797200000"></script>
+<script src="../labs/engine.js?v=1797200000"></script>
+<script src="../labs/vehicle.js?v=1797200000"></script>
+<script src="../labs/drone.js?v=1797200000"></script>
+<script src="../shared/verify-core.js?v=1797200000"></script>
+<script src="../parts/parts-core.js?v=1797200000"></script>
+<script src="../parts/buildpack-core.js?v=1797200000"></script>
+<script src="../parts/parts-ui.js?v=1797200000"></script>
+<script src="../shared/verify-ui.js?v=1797200000"></script>
+<script src="../shared/calib-core.js?v=1797200000"></script>
+<script src="../shared/calib-ui.js?v=1797200000"></script>
+<script src="forge.js?v=1797200000"></script>
 </body>
 </html>

@@ -147,7 +147,7 @@ test('BOM rows all have the same number of columns, and the total matches the pa
 test('the test plan carries the mission climate, the predictions and the Phase 6 log format', () => {
   const plan = BP.testPlan(ctxFor('battery', 'scooter'));
   assert.match(plan, /heat tests at 50 °C/); assert.match(plan, /time_s, temp_C, voltage_V, current_A/);
-  assert.match(plan, /Desert fast charge: Peak cell temperature/); assert.match(plan, /SAFETY FIRST/);
+  assert.match(plan, /Hot fast charge: Peak cell temperature/); assert.match(plan, /SAFETY FIRST/);
 });
 test('no AI provider names in anything the build pack writes', () => {
   for (const { lab, k } of presets()) for (const f of BP.files(ctxFor(lab, k))) assert.doesNotMatch(f.text, /claude|anthropic|groq|openai|gpt-|llama/i, `${lab}/${k} ${f.name}`);
