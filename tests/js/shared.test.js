@@ -229,3 +229,10 @@ test('relay: after the first step each tool goes out with its short description,
   assert.deepStrictEqual(sent[1].tools[0].function.parameters, tools[0].parameters);
   assert.ok(JSON.stringify(sent[1].tools).length < JSON.stringify(sent[0].tools).length / 10);
 });
+test('relay: markdown in a reply becomes plain text (shown as text and spoken)', () => {
+  const Rl = require('../../web/shared/relay-client.js');
+  const md = '## Stress test\n**Pack**: 13S4P, *about* 0.91 kWh.\n- Hot fast charge: 48 °C\n* Cold start: 75 %\n\n| Test | Result |\n|---|:---:|\n| Climb | 53 °C |\n\nUse `set_params`, see [notes](https://example.org/a). Cost 2 * 3 = 6.\n1. First step\n---\nEnd';
+  const out = Rl.splitMessage({ content: md }).text;
+  assert.strictEqual(out, 'Stress test\nPack: 13S4P, about 0.91 kWh.\n• Hot fast charge: 48 °C\n• Cold start: 75 %\n\nTest, Result\nClimb, 53 °C\n\nUse set_params, see notes (https://example.org/a). Cost 2 * 3 = 6.\n1. First step\nEnd');
+  assert.doesNotMatch(out, /\*\*|##|`|\|/);
+});

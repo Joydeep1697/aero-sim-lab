@@ -27,7 +27,25 @@
     return (m ? m[0] : d).slice(0, 160);
   };
   const toWire = (tools, compact) => tools.map(t => ({ type: 'function', function: { name: t.name, description: compact ? shortOf(t) : t.description, parameters: t.parameters || t.inputSchema || { type: 'object', properties: {} } } }));
-  const clean = (s) => String(s || '').replace(/<\/?think>/g, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '').trim();
+  /* VEDA's replies are shown as plain text and may be spoken, so markdown is turned into plain text:
+     bold and italics lose their marks, headings their #, bullets become •, tables become "a, b" lines, code loses its backticks,
+     links become "text (url)". Numbered lists stay as they are (they read fine). */
+  const tableRow = (line) => line.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map(c => c.trim()).filter(Boolean).join(', ');
+  const clean = (s) => String(s || '')
+    .replace(/<\/?think>/g, '')
+    .replace(/```[a-z]*\n?([\s\S]*?)```/gi, '$1')
+    .replace(/^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[ \t]*)*\|?[ \t]*$/gm, '\u0000')   // table separator rows
+    .replace(/^[ \t]*\|.*\|[ \t]*$/gm, tableRow)
+    .replace(/\u0000\n?/g, '')
+    .replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1')
+    .replace(/(^|[\s(])\*(\S(?:[^*\n]*?\S)?)\*(?=[\s.,;:!?)]|$)/gm, '$1$2')
+    .replace(/^#+\s*/gm, '')
+    .replace(/^([ \t]*)[-*+][ \t]+/gm, '$1• ')
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g, '$1 ($2)')
+    .replace(/^[ \t]*(?:---+|\*\*\*+)[ \t]*$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 
   /* a question (why, how much, what would you change) as opposed to a request to change something: callers give questions only read-only tools */
   const isQuestion = (q) => {
