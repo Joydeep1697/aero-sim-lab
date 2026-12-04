@@ -1,0 +1,91 @@
+VEDA ASSEMBLY GUIDE: First build: 48 V e-bike
+13S4P Samsung SDI INR21700-50E · 46.8 V nominal, 54.6 V full · 19.6 Ah · 0.92 kWh · 52 cells
+Generated 2026-12-04 by VEDA Design. Concept estimate from VEDA's simplified physics. It becomes a verified design only after high-fidelity analysis and the tests in the test plan.
+
+READ THIS FIRST
+High-voltage battery packs, motors, engines and spinning propellers can cause fire, burns, electrocution and deep cuts. Build and test real hardware only with proper protection, a fire-safe area, insulated tools and someone experienced supervising. Lithium cells that are crushed, punctured, over-charged or short-circuited can burn violently and cannot be put out with water alone.
+Work on a non-flammable bench (metal or ceramic tile), outdoors or in a ventilated room with the door clear. Keep a metal bucket of dry sand and a fire blanket within reach.
+Wear safety glasses and cotton clothes. Take off rings, watches and bracelets: a ring across two cell groups welds itself to your finger.
+Wrap the metal of every tool in insulating tape. Cover the cells you are not working on with a sheet of fish paper or cardboard.
+A 13S pack is 55 V at full charge: below the 60 V DC touch-safe limit, but a short still releases hundreds of amps, melts tools and starts fires.
+If a cell gets hot, hisses, swells or smokes: step away, cover it with sand from a distance, and let it burn out outdoors. Do not breathe the smoke.
+
+TOOLS
+- Capacitor or battery spot welder for nickel strip (never solder directly onto cells: the heat damages them).
+- Multimeter, and an internal-resistance meter (AC 1 kHz type) for the incoming check.
+- A cell charger/analyser that measures capacity, or a current-limited bench power supply and an electronic load.
+- Insulated tools, Kapton tape, fish-paper insulator rings and sheets, heat-shrink, hot glue or silicone, a crimper for the main connector.
+- At least one thermocouple logger (or the BMS app) that saves time, temperature, voltage and current as CSV.
+
+PARTS (from the build pack BOM)
+- 52 × Samsung SDI INR21700-50E (buy about 10% spare: 58).
+- Cell spacers: Generic 21700 cell spacer (single) (two per cell), 104 pcs.
+- Cell interconnect: Generic Pure nickel strip 0.2 × 8 mm (1 layer per link for 5.3 A per cell), 1.5 m.
+- BMS: Daly Smart BMS 13S 30A (13S, 30 A), 1 pcs.
+- Main fuse: Generic DC fuse 30 A, 125 V DC (30 A, rated ≥ 55 V DC), 1 pcs.
+- Charger: Generic CC/CV charger 54.6 V 3 A (54.6 V full charge, 3 A (6.5 h from empty)), 1 pcs.
+- Main leads: Generic Silicone wire 14 AWG (25 A rating vs 21 A), 1 m.
+- Main connector: Amass XT60H (30 A, 60 V), 1 pcs.
+
+1. Buy genuine cells
+   Buy from the maker's authorised distributor or a seller who shows the maker's test documents. Fakes and re-wrapped used cells are common.
+   Check every cell: 69 g (±2 g), the maker's printed code and an undamaged wrap and top insulator. Reject anything lighter, re-wrapped or dented.
+
+2. Incoming check (every cell)
+   Write a number on each cell. Measure and log its open-circuit voltage and internal resistance.
+   Reject any cell more than 0.05 V or 20% resistance from the median. Charge them all to the same storage voltage (about 3.6 V) before building.
+   Optional but best: measure the capacity of each cell, then build groups with equal total capacity.
+
+3. Lay out 13 groups of 4
+   Snap the cells into the spacers: 4 cells side by side form one parallel group (all positive ends up), and the next group is flipped (positive ends down).
+   Sort the cells so every group has the same total capacity within 1%. Number the groups 1 to 13 from the pack negative (B−) to the pack positive (B+).
+   Put fire-barrier sheets (mica or ceramic paper) between groups as VEDA designed it: the runaway test assumes them.
+
+4. Insulate before welding
+   Stick a fish-paper ring on every positive end (it stops the strip touching the negative can rim, which is the most common pack short).
+   Lay fish-paper or Kapton under every strip that crosses a cell edge.
+
+5. Spot-weld the strip
+   Use Pure nickel strip 0.2 × 8 mm (1 layer per link for 5.3 A per cell).
+   First weld a few test strips onto a spare cell and pull them off: a good weld tears the strip, not the weld. Adjust the welder until it does.
+   Weld the parallel links first (each group), then the series links between groups. Two or three welds per cell end. Never weld with the BMS connected.
+   After every series link, measure from B− to the new link: it should rise by about 3.6 V each time. Stop if a reading is wrong.
+
+6. Main fuse and leads
+   Put the main fuse (DC fuse 30 A, 125 V DC) on the B+ side, as close to the cells as you can: it is what stops a crushed lead from becoming a fire.
+   Main leads: Silicone wire 14 AWG; connector: XT60H. Crimp, then heat-shrink every joint. Solder only to the strip tabs, never to a cell.
+
+7. Temperature sensors
+   Put the BMS temperature sensor on a cell in the middle of the pack (the hottest place in VEDA's heat tests). Add a thermocouple next to it for logging.
+   For AIS-156 type approval, practitioners read the standard as at least four temperature sensors spread over the pack; check the official text.
+
+8. Balance leads, then the BMS (last)
+   Leave the BMS (Smart BMS 13S 30A) unplugged. Solder its balance wires to the strip of each group: B− first, then the top of group 1, group 2 … group 13.
+   With the plug still out, measure every pin of the balance plug against B−: the readings must rise by about 3.6 V per pin, in order. A wrong order destroys the BMS and can short a group.
+   Connect the BMS main wires as its manual says (usually B− to the pack negative, P− to the load and charger), then plug in the balance lead last.
+
+9. Wrap and enclose
+   Insulating board on top and bottom, foam padding so the cells cannot move, then a heat-shrink sleeve over the whole pack.
+   Mount it in the enclosure (IP65 seals as designed), with strain relief on every wire where it leaves the box.
+
+10. First power-up
+   Measure the pack voltage at the connector: about 46.8 V at storage charge. Check that P− and B− behave as the BMS manual says.
+   Measure insulation from each pole to the enclosure. Any reading other than open circuit means a wire or strip is touching metal: open the pack and fix it.
+
+11. First charge (stay with it)
+   Charge on a concrete floor, away from anything that burns. Use a current-limited supply set to 54.6 V and about 1 A, or the CC/CV charger 54.6 V 3 A.
+   Watch group voltages in the BMS app: they should stay within 0.05 V of each other. Feel for warm spots every 10 minutes. Stop if any group runs ahead.
+
+12. Capacity and heat test, logged
+   Discharge at about 0.2C (3.9 A) to the cut-off while logging time_s, cell_temp_C, pack_voltage_V, pack_current_A and ambient_C as CSV (the column names the sim-to-real panel reads).
+   Pass: about 19.6 Ah (0.92 kWh) or more than 95% of it. Then repeat the hill-climb and charge tests from the test plan.
+
+13. Close the loop with VEDA
+   Open this design in VEDA, go to "Measured data (sim-to-real)" and import the CSV. VEDA compares its prediction with your thermometer and fits its correction factors.
+   Keep the CSV: it is the first entry of the model's use history.
+
+14. Before you ride, sell or ship
+   For your own bicycle: check local rules (in India, an e-bike with a motor up to 250 W and a top speed up to 25 km/h is usually exempt from registration; check the current rules).
+   To ship by air, sea, road or rail it needs a UN 38.3 test report. To sell as an Indian L-category vehicle pack it needs AIS-156 type approval from a test agency such as ARAI or ICAT. VEDA's standards pre-check lists what to fix first.
+
+Do not move to the next step after a wrong reading. A pack that has been dropped hard, crushed, soaked or over-heated is scrap: keep it outdoors on sand, away from buildings, and take it to a lithium-battery recycler. Never put cells in household waste.

@@ -104,8 +104,8 @@
     // mission choices the search must not change
     if (lab === 'battery') {
       const t = s.match(/scooter|e-?bike|motor ?bike|motorcycle|\bbike\b|\bbus\b|truck|\bsuv\b|\bcar\b|sedan|hatch|hypercar|supercar/);
-      req.fixed.target = t ? (/scooter|e-?bike/.test(t[0]) ? 'scooter' : /bike|motorcycle/.test(t[0]) ? 'bike' : t[0] === 'bus' ? 'bus' : t[0] === 'truck' ? 'truck' : t[0] === 'suv' ? 'suv' : 'car') : (cur.target || 'car');
-      if (t && /e-?bike/.test(t[0])) req.assumptions.push('Sized with the scooter energy use (35 Wh/km); a pedal e-bike uses less.');
+      req.fixed.target = t ? (/e-?bike/.test(t[0]) ? 'ebike' : t[0] === 'scooter' ? 'scooter' : /bike|motorcycle/.test(t[0]) ? 'bike' : t[0] === 'bus' ? 'bus' : t[0] === 'truck' ? 'truck' : t[0] === 'suv' ? 'suv' : 'car') : (cur.target || 'car');
+      if (t && /e-?bike/.test(t[0])) req.assumptions.push('E-bike: 15 Wh/km with little pedalling and a 1 kW peak motor; pedalling uses less.');
       if (!/solid.?state|concept|future/.test(s)) add('concept', '<=', 0);
       const V = { scooter: [40, 80], bike: [48, 150], car: [300, 900], suv: [300, 900], bus: [400, 900], truck: [500, 1000] }[req.fixed.target];
       if (V && !has('vnom')) { add('vnom', '>=', V[0]); add('vnom', '<=', V[1]); req.assumptions.push(`System voltage ${V[0]}–${V[1]} V, normal for a ${optName('battery', 'target', req.fixed.target).toLowerCase()} motor controller.`); }

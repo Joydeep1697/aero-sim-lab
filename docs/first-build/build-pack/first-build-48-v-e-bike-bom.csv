@@ -1,0 +1,11 @@
+﻿Role,Manufacturer,Part number,Description,Qty,Unit,Unit USD,Total USD,Total INR,Fit,Confidence,Source,Notes
+Cells,Samsung SDI,INR21700-50E,Samsung 50E 21700 (13S4P · 46.8 V · 19.6 Ah · 0.92 kWh),52,pcs,4.5,234,20592,pass,datasheet,"Samsung SDI INR21700-50E product specification (4900 mAh min, 9.8 A max continuous)",
+Cell spacers,Generic,21700 cell spacer (single),21700 cell spacer (two per cell),104,pcs,0.05,5.2,458,pass,estimate,"Generic snap-together plastic spacers, two per cell",
+Cell interconnect,Generic,Pure nickel strip 0.2 × 8 mm,Nickel strip 0.2 × 8 mm (1 layer per link for 5.3 A per cell),1.5,m,1.2,1.8,158,pass,typical,Typical ampacity for short spot-welded pure nickel strip; stack strips for more current,
+BMS,Daly,Smart BMS 13S 30A,"Daly smart BMS (13S, 30 A)",1,pcs,27.1,27.1,2385,pass,typical,"Daly smart BMS listings (3-24S, 20-250 A); price varies by seller",
+Main fuse,Generic,"DC fuse 30 A, 125 V DC","DC-rated fuse, 125 V class (30 A, rated ≥ 55 V DC)",1,pcs,14,14,1232,pass,estimate,Generic: choose a fuse rated for DC at or above the pack's full-charge voltage,
+Charger,Generic,CC/CV charger 54.6 V 3 A,"Constant-current / constant-voltage charger (54.6 V full charge, 3 A (6.5 h from empty))",1,pcs,32.74,32.74,2881,pass,estimate,Generic e-bike and scooter chargers; set to the pack's full-charge voltage,
+Enclosure,Custom,—,"Aluminium enclosure, about 2.3 L",1,pcs,28.72,28.72,2527,pass,estimate,"VEDA estimate: bent and riveted aluminium sheet, IP65 seals, about 55% cell fill",
+Main leads,Generic,Silicone wire 14 AWG,14 AWG silicone wire (25 A rating vs 21 A),1,m,1,1,88,pass,estimate,Conservative ampacity for short runs in free air; derate in heat,
+Main connector,Amass,XT60H,"XT60 connector pair (30 A, 60 V)",1,pcs,1.5,1.5,132,pass,typical,Amass XT60 listing (about 30 A continuous),
+TOTAL,,,Approximate; check current prices,,,,346,30400,pass,,INR at 88 per USD,

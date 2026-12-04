@@ -29,7 +29,7 @@
   /* the Dubai scenario on the two delivery presets */
   function dubaiTests(F) {
     return ['battery', 'vehicle'].map(lab => {
-      const p = F.LABS[lab].presets.dubai, R = F.evaluate(lab, p.d), tests = F.runTests(lab, p.d, R, F.DUBAI);
+      const p = F.LABS[lab].presets.dubai, R = F.evaluate(lab, p.d), tests = F.runTests(lab, p.d, R, F.place('dubai'));
       return { lab, name: p.name, verdict: R.verdict, tests: tests.map(t => ({ name: t.name, status: t.status, headline: t.headline })),
         pass: tests.filter(t => t.status === 'ok').length, warn: tests.filter(t => t.status === 'warn').length, fail: tests.filter(t => t.status === 'fail').length,
         R: lab === 'battery' ? { kwh: R.kwh, kg: R.packKg, cost: R.cost, v: R.vnom } : { range: R.range, whkm: R.whkm } };
@@ -38,8 +38,14 @@
 
   /* fleet economics with the fleet panel defaults; "all bikes" scales one rider by the cited bike count */
   function fleetCase(F) {
-    const f = F.fleet(F.LABS.vehicle.presets.dubai.d, { riders: 1 });
+    const f = F.fleet(F.LABS.vehicle.presets.dubai.d, Object.assign({}, F.PRICES.dubai, { riders: 1 }), F.place('dubai'));
     return { perRider: f, allBikes: { bikes: FACTS.bikes.value, saveYear: f.saveYear * FACTS.bikes.value, litresYear: f.litresYear * FACTS.bikes.value } };
+  }
+
+  /* the same stress tests anywhere: how many places, and the first real pack (concept numbers from the model) */
+  function globalCase(F) {
+    const places = Object.values(F.PLACES), p = F.LABS.battery.presets.first48, R = F.evaluate('battery', p.d);
+    return { n: places.length, names: places.map(x => x.where), first: { name: p.name, s: p.d.s, p: p.d.p, kwh: R.kwh, v: R.vnom, range: R.range, kg: R.packKg } };
   }
 
   /* high-fidelity checks: one row per verified case, concept vs solver */
@@ -68,6 +74,6 @@
     return { predicted: fit.predictedPeak, test: fit.measuredPeak, kHeat: fit.kHeat, kCool: fit.kCool, simulated: /SIMULATED/.test(csv) };
   }
 
-  const Pitch = { FACTS, GOAL, agentDemo, dubaiTests, fleetCase, validationRows, cfdRow, simToReal, r };
+  const Pitch = { FACTS, GOAL, agentDemo, dubaiTests, fleetCase, globalCase, validationRows, cfdRow, simToReal, r };
   if (typeof module !== 'undefined' && module.exports) module.exports = Pitch; else root.Pitch = Pitch;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -77,6 +77,7 @@
       return {
         lab: o.lab(), labName: o.labName(), title: o.title(), goal: o.goal(), d, R, pick: current() || { items: [], checks: [], fx: null, totalUsd: 0, totalInr: 0, verdict: 'warn', real: {} },
         tests: t.list, ranTests: t.ran, env: o.env(), checks: R.checks, metrics: o.metrics(), params: o.params(), date: new Date().toISOString().slice(0, 10),
+        fixes: o.fixes ? o.fixes() : null, Forge: o.forge ? o.forge() : null, verified: o.verified ? o.verified() : null,
       };
     }
     function openPack() {

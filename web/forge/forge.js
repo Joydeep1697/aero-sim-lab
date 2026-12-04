@@ -108,6 +108,32 @@
     if (VER) VER.render();   // the mission climate of the tests is part of which verified result applies
     if (!S.tests) { $('tests').innerHTML = '<p class="note">Tap “Stress test” to torture this design.</p>'; return; }
     $('tests').innerHTML = S.tests.map(t => `<div class="check"><i class="dot d-${t.status}"></i><div><b>${t.name}: ${t.headline}</b><span>${t.desc}. ${t.detail}</span></div></div>`).join('');
+    renderStandards();
+  }
+  /* standards pre-check (web/shared/assurance-core.js): needs the stress tests; real parts tell it whether a BMS and fuse are there */
+  const PRE_DOT = { likely: 'ok', risk: 'warn', fail: 'fail', missing: 'fail', lab: 'idle', supplier: 'idle' };
+  function standardsNow() {
+    const As = window.VEDA.Assurance; if (!As || !S.tests || !HW) return null;
+    return As.precheck(HW.context());
+  }
+  function renderStandards() {
+    const box = $('stdBox'); if (!box) return;
+    const p = S.tests ? standardsNow() : null; box.hidden = !p; if (!p) return;
+    const As = window.VEDA.Assurance, c = p.count, worst = (rows) => rows.some(x => PRE_DOT[x.status] === 'fail') ? 'fail' : rows.some(x => x.status === 'risk') ? 'warn' : rows.some(x => x.status === 'likely') ? 'ok' : 'idle';
+    $('stdBody').innerHTML = `<p class="note">${(c.likely || 0)} likely, ${(c.risk || 0)} at risk, ${(c.fail || 0) + (c.missing || 0)} failing or missing, ${(c.lab || 0) + (c.supplier || 0)} need a lab or the part maker. ${As.DISCLAIMER}</p>` +
+      p.standards.map(s => { const rows = p.rows.filter(x => x.std === s.id);
+        return `<details class="std"><summary><i class="dot d-${worst(rows)}"></i><b>${s.name}</b><span>${s.title}</span></summary>` +
+          rows.map(x => `<div class="check"><i class="dot d-${PRE_DOT[x.status]}"></i><div><b>${x.item}</b><span>${As.STATUS[x.status]}. ${x.how}</span></div></div>`).join('') +
+          `<p class="note">Source: <a href="${s.url}" target="_blank" rel="noopener">${s.src}</a></p></details>`; }).join('');
+  }
+  function standardsText() {
+    if (!S.tests) stress(pickedEnv());
+    const p = standardsNow(); if (!p) return 'The standards pre-check is not available here.';
+    const As = window.VEDA.Assurance, bad = p.rows.filter(x => x.status === 'fail' || x.status === 'missing'), risk = p.rows.filter(x => x.status === 'risk');
+    if ($('stdBox') && innerWidth <= 980) $('stdBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return `Standards pre-check against ${p.standards.map(s => s.name).join(', ')}: ${p.count.likely || 0} likely to pass, ${risk.length} at risk, ${bad.length} failing or missing, ${(p.count.lab || 0) + (p.count.supplier || 0)} need a lab test or the part maker's report. ` +
+      (bad.length ? 'Fix first: ' + bad.map(x => `${As.STANDARDS[x.std].name} ${lcName(x.item)} (${x.how.replace(/\.$/, '')})`).join('; ') + '. ' : '') +
+      (risk.length ? 'At risk: ' + risk.map(x => `${lcName(x.item)}`).join('; ') + '. ' : '') + 'This is a screen, not certification: only an accredited lab certifies.';
   }
   /* env (optional): mission climate, e.g. { hot: 50 }; heat tests then run at the hotter of their own case and env.hot */
   const lcName = (x) => /^(NdFeB|LFP|NMC|NCA|LTO|IP\d)/.test(x) ? x : x.charAt(0).toLowerCase() + x.slice(1);
@@ -252,6 +278,7 @@
     { name: 'real_parts', description: 'Hardware mode: real, buyable parts for the current design (cells, BMS, fuses, wire, motors, controllers, drone motors, props, ESCs, packs, tubes) with part numbers, quantities, approximate prices in USD and INR, the source of each value and fit checks against the design. apply=true changes the design to use exactly those parts and recalculates. Prices are approximate; say so.', parameters: { type: 'object', properties: { apply: { type: 'boolean' } } }, run: ({ apply } = {}) => { HW.toggle(true); const msg = apply ? HW.snap() : HW.summary(); const p = HW.current(); return p ? { message: msg, totalUsd: p.totalUsd, totalInr: p.totalInr, verdict: p.verdict, items: p.items.map(i => `${i.fit}: ${i.role}: ${i.mfr} ${i.pn} x${i.qty} ${i.unit} $${i.totalUsd} (${i.conf})`), checks: p.checks.map(c => `${c.status}: ${c.name} - ${c.detail}`), results: summary().results } : { message: msg }; } },
     { name: 'model_basis', description: 'The assumptions (named numbers with reasons) and the sources of the model tables behind the current lab, each source marked datasheet, typical or estimate. Use it when the user asks what VEDA assumes or where a number comes from.', parameters: { type: 'object', properties: {} }, run: () => F.basisText(S.lab) },
     { name: 'measured_data', description: 'Sim-to-real for the battery lab: compare VEDA\'s prediction with an imported test (CSV of time, cell temperature, current) and the fitted heat and cooling correction factors. action: "status" (default), "example" (load the simulated example ride), "apply" (use the fitted factors) or "clear" (remove the calibration). The user imports real files with the Import CSV button.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'example', 'apply', 'clear'] } } }, run: async (a) => !CAL ? 'Not available.' : a && a.action === 'example' ? await CAL.example() : a && a.action === 'apply' ? CAL.applyFit() : a && a.action === 'clear' ? CAL.clear() : CAL.summary() },
+    { name: 'standards', description: 'Pre-compliance screen of the current design against real standards (UN 38.3 transport tests, AIS-156 India, UL 2271 / EN 50604-1 light EV packs, UN R100 / GB 38031 car packs, IEC 60529 IP code, MIL-STD-810H climate methods, IEC 60034 motors, drone rules and ASTM F3322). Each requirement gets: likely to pass, at risk, will fail, missing from the design, needs a lab test, or ask the part maker. Never call it certification.', parameters: { type: 'object', properties: {} }, run: () => standardsText() },
     { name: 'verification', description: 'High-fidelity check of the current design: for each solver case (PyBaMM cell heat, CalculiX frame or arm stress, OpenFOAM air cooling) the concept estimate and, if the verify workflow has run on exactly this design, the verified number and the difference. Use it whenever the user asks whether a result is verified, accurate or checked.', parameters: { type: 'object', properties: {} }, run: async () => VER ? await VER.summary() : 'Verification is not available here.' },
     { name: 'build_pack', description: 'Open the build pack for the current design: spec sheet (print to PDF), bill of materials with prices, wiring diagram, test plan with the predicted values to check, CAD script that makes a STEP file, and the design JSON for verification. The user downloads the files from the window that opens.', parameters: { type: 'object', properties: {} }, run: () => ({ message: HW.openPack() }) },
     { name: 'design_to_mission', description: 'The autonomous design agent. Give it the user\'s design goal as one sentence (machine, targets, budget, climate). It plans, searches thousands of designs, stress-tests the best 5 in the mission climate, diagnoses each failure, applies engineering fixes, retests, verifies the winner and returns a report; the user watches each step on a timeline. Use it for any request to design something to targets.', parameters: { type: 'object', properties: { goal: { type: 'string', description: 'the design goal in one sentence, in the user\'s words' } }, required: ['goal'] }, run: async ({ goal }) => { await runAgent(goal); return agentBrief(AG.result) || { error: 'no result' }; } },
@@ -270,8 +297,8 @@
   function autoDesign(s) {
     let lab = S.lab; for (const [re, l] of LABWORD) if (re.test(s)) { lab = l; break; }
     if (lab !== S.lab) switchLab(lab);
-    const tgt = s.match(/scooter|motor ?bike|bike|bus|truck|suv|car|sedan|hatch|supercar|hypercar/);
-    if (tgt) { const t = tgt[0]; if (lab === 'battery') D().target = t === 'scooter' ? 'scooter' : /bike/.test(t) ? 'bike' : t === 'bus' ? 'bus' : t === 'truck' ? 'truck' : t === 'suv' ? 'suv' : 'car';
+    const tgt = s.match(/scooter|e-?bike|motor ?bike|bike|bus|truck|suv|car|sedan|hatch|supercar|hypercar/);
+    if (tgt) { const t = tgt[0]; if (lab === 'battery') D().target = t === 'scooter' ? 'scooter' : /^e-?bike/.test(t) ? 'ebike' : /bike/.test(t) ? 'bike' : t === 'bus' ? 'bus' : t === 'truck' ? 'truck' : t === 'suv' ? 'suv' : 'car';
       if (lab === 'vehicle') D().body = t === 'scooter' ? 'scooter' : /bike/.test(t) ? 'bike' : t === 'truck' ? 'truck' : t === 'suv' ? 'suv' : /super|hyper/.test(t) ? 'super' : t === 'hatch' ? 'hatch' : 'sedan'; }
     if (lab === 'vehicle' && /electric|\bev\b|battery/.test(s)) D().pt = 'ev';
     if (lab === 'drone') return autoDrone(s);
@@ -330,6 +357,7 @@
       if (/remove (the )?calibration|uncalibrate|reset calibration/.test(s)) return CAL.clear();
       if (/measured|import (a |my |the )?(test|csv|data|measurement)|upload|csv|test data|sim.?to.?real|calibrat|thermometer|prototype data/.test(s)) { if (S.lab !== 'battery') switchLab('battery'); setTimeout(() => $('calBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50); return CAL.summary(); }
       return null; } })
+    .add({ id: 'standards', run: (s) => /\bstandards?\b|complian|certif|homologat|un ?38\.?3|ais.?156|ul ?2271|en ?50604|r ?100\b|gb ?38031|mil.?std|ip ?rating|type approval/.test(s) ? standardsText() : null })
     .add({ id: 'verify', run: (s) => /\bverif|high.?fidelity|pybamm|calculix|openfoam|is (it|this|that) (accurate|right|real|checked)|how accurate/.test(s) ? (VER ? VER.summary() : null) : null })
     .add({ id: 'hardware', run: (s) => /hardware mode|real parts|buyable|part numbers?|what parts|which parts|cost to build/.test(s) ? (/\b(off|disable|stop)\b|concept mode/.test(s) ? HW.toggle(false) : HW.toggle(true)) : null })
     .add({ id: 'route', run: (s) => { const lab = Offline.pickLab(s, S.lab, labsHere); if (lab !== S.lab) switchLab(lab); return null; } })
@@ -510,6 +538,7 @@
     params: () => L().params.filter(visible).map(p => ({ label: p.label, text: p.type === 'select' ? ((p.options.find(o => String(o[0]) === String(D()[p.k])) || [0, D()[p.k]])[1]) : p.type === 'bool' ? (D()[p.k] ? 'yes' : 'no') : `${D()[p.k]} ${p.unit || ''}`.trim() })),
     apply: (changes) => setParams(S.lab, changes),
     say: (t) => con.say(t),
+    fixes: () => F.Agent.FIXES[S.lab], forge: () => F, verified: () => VER ? VER.verifiedNow() : null,
   });
   VER = window.VEDA.VerifyUI.create({
     base: '../verified/', stamp: (document.querySelector('script[src*="forge.js"]')?.getAttribute('src') || '').replace(/^[^?]*/, ''),

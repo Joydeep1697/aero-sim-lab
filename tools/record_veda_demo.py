@@ -19,20 +19,25 @@ SITE = 'joydeep1697.github.io/aero-sim-lab'
 
 
 def lab(pg, name):
-    """Open a Forge lab; on the live site, wait until the deployed page has the Dubai test (a push deploys it)."""
+    """Open a Forge lab; on the live site, wait until the deployed page has the climate picker (a push deploys it)."""
     for attempt in range(40):
         pg.goto(f'{BASE}forge/?demo={int(time.time())}#{name}', wait_until='networkidle')
-        if pg.query_selector('#btnDubai'):
+        if pg.query_selector('#climate option[value="dubai"]'):
             break
-        print('waiting for the site to deploy the Dubai test...'); time.sleep(15)
+        print('waiting for the site to deploy the climate picker...'); time.sleep(15)
     else:
-        raise SystemExit('the site has no Dubai test button')
+        raise SystemExit('the site has no climate picker')
     pg.wait_for_selector('#boot', state='hidden', timeout=20000) if pg.query_selector('#boot') else None
     time.sleep(1.5); setup(pg)
 
 
 def click(pg, sel):
     pg.evaluate("s => document.querySelector(s)?.click()", sel)
+
+
+def climate(pg, key):
+    """Pick a place in the climate picker: its stress tests run at once (heat, cold, altitude, sand, wind, flooding)."""
+    pg.evaluate("k => { const s = document.querySelector('#climate'); s.value = k; s.dispatchEvent(new Event('change')); }", key)
 
 
 def preset(pg, name):
@@ -79,7 +84,7 @@ with sync_playwright() as p:
     click(pg, '#agClose'); time.sleep(0.8)
 
     # 0:52 verified
-    preset(pg, 'Scooter pack'); time.sleep(0.8); click(pg, '#btnDubai'); time.sleep(1)
+    preset(pg, 'Scooter pack'); time.sleep(0.8); climate(pg, ''); time.sleep(1)
     show(pg, '#verBox'); time.sleep(0.8)
     caption(pg, 'Concept estimates are checked with real solvers: PyBaMM for cell heat, CalculiX for frames, OpenFOAM for airflow.', 6)
     # 1:04 sim-to-real
@@ -91,22 +96,24 @@ with sync_playwright() as p:
     # 1:16 build pack
     preset(pg, 'Dubai delivery pack'); time.sleep(0.8)
     click(pg, '#btnPack'); time.sleep(1.5)
-    caption(pg, 'A build pack: spec sheet, real parts with prices, wiring diagram, test plan and CAD. Safety warnings included.')
+    caption(pg, 'A build pack: spec sheet, real parts with prices, wiring, test plan, assembly guide and CAD, plus a standards pre-check and a design FMEA.')
     for _ in range(4):
         pg.mouse.move(640, 400); pg.mouse.wheel(0, 300); time.sleep(1.2)
     time.sleep(1.5); click(pg, '#packClose'); time.sleep(0.5)
+    ask(pg, 'standards'); time.sleep(1.2); show(pg, '#stdBox'); time.sleep(0.6)
+    caption(pg, 'Industry language: UN 38.3, AIS-156, IEC 60529, MIL-STD-810H. A pre-check, never a certificate: what is likely, at risk or missing.', 6)
 
     # 1:26 vehicle and fleet
-    lab(pg, 'vehicle'); preset(pg, 'Dubai delivery scooter'); time.sleep(0.8); click(pg, '#btnDubai'); time.sleep(1)
+    lab(pg, 'vehicle'); preset(pg, 'Dubai delivery scooter'); time.sleep(0.8); climate(pg, 'dubai'); time.sleep(1)
     caption(pg, last_log(pg)[:180], 4)
     show(pg, '#fleetBox'); time.sleep(0.8)
     caption(pg, 'The same pack in a delivery scooter. Into a Shamal wind its range drops sharply; the fleet panel shows the energy bill.', 6)
     # 1:40 drone
-    lab(pg, 'drone'); preset(pg, 'Dubai delivery octo'); time.sleep(1); click(pg, '#btnDubai'); time.sleep(1)
+    lab(pg, 'drone'); preset(pg, 'Dubai delivery octo'); time.sleep(1); climate(pg, 'dubai'); time.sleep(1)
     caption(pg, 'Drones too: thinner hot air, Shamal gusts, a motor failing. A failing check stays red until it is fixed.', 7)
     caption(pg, '')
     # 1:50 close
-    card(pg, 'VEDA DESIGN', ['Works offline, on a phone, free to use.', 'Batteries, motors, vehicles, drones and aircraft.'], SITE + ' · github.com/Joydeep1697/aero-sim-lab', 6)
+    card(pg, 'VEDA DESIGN', ['Any climate, offline, on a phone, free to use.', 'Batteries, motors, vehicles, drones and aircraft.'], SITE + ' · github.com/Joydeep1697/aero-sim-lab', 6)
 
     vid = pg.video.path(); ctx.close(); b.close()
     to_mp4(vid, OUT); print('wrote', OUT)

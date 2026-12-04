@@ -29,6 +29,11 @@
   const pk = DT[0];
   $('pack').textContent = `Example: the ${pk.name} (LFP, 20s20p, air-cooled) is ${r(pk.R.kwh, 1)} kWh at ${r(pk.R.v, 0)} V for about $${r(pk.R.cost, 0)} in parts (concept estimate). Its build pack is one tap away in the Battery Lab.`;
 
+  /* slide 4 and 8: global climates and the first real pack */
+  const GC = P.globalCase(F);
+  $('global').textContent = `The same tests run in ${GC.n} places, from ${GC.names.slice(0, 6).join(', ')} to ${GC.names.slice(-3).join(', ')}: heat, cold, altitude, sand, wind and monsoon flooding switch on by place.`;
+  $('firstPack').textContent = `A ${GC.first.s}S${GC.first.p}P, ${r(GC.first.v, 0)} V, ${r(GC.first.kwh, 2)} kWh e-bike pack (about ${r(GC.first.range, 0)} km, ${r(GC.first.kg, 1)} kg): VEDA design, real parts, standards pre-check, assembly guide. Next: build it, log it, fit the model.`;
+
   /* slide 7: fleet value from the fleet panel defaults */
   const FC = P.fleetCase(F), f = FC.perRider;
   $('market').innerHTML = [
@@ -37,7 +42,7 @@
     [`${r(f.range, 0)} → ${r(f.windRange, 0)} km`, 'scooter range, calm air vs every kilometre into a Shamal wind: why swap stations and Dubai-specific design matter'],
     [FX.companies.value.toLocaleString('en'), 'delivery companies that buy, run and charge these fleets: VEDA\'s first customers'],
   ].map(([b, t]) => `<div class="card"><span class="big">${esc(b)}</span><p>${esc(t)}.</p></div>`).join('');
-  $('marketNote').innerHTML = `Concept estimates from VEDA's vehicle model. Energy only: no purchase price, battery wear or maintenance. Prices: electricity ${f.inp.kwhAed} AED/kWh (DEWA commercial slab plus fuel surcharge, before VAT), petrol ${f.inp.petrolAed} AED/L (UAE Special 95, December 2026). The model's petrol use (${r(f.lper100, 1)} L/100 km) is on the low side, so the saving is cautious. Bike count: ${cite(FX.bikes)}.`;
+  $('marketNote').innerHTML = `Concept estimates from VEDA's vehicle model. Energy only: no purchase price, battery wear or maintenance. Prices: electricity ${f.inp.kwh} AED/kWh (DEWA commercial slab plus fuel surcharge, before VAT), petrol ${f.inp.fuel} AED/L (UAE Special 95, December 2026). The model's petrol use (${r(f.lper100, 1)} L/100 km) is on the low side, so the saving is cautious. Bike count: ${cite(FX.bikes)}.`;
 
   /* slide 5: verified results, CFD and sim-to-real (fetched; a failed fetch says so) */
   const get = (u) => fetch(u, { cache: 'no-cache' }).then(x => { if (!x.ok) throw new Error(u + ': ' + x.status); return x; });

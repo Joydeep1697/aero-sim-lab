@@ -1,0 +1,22 @@
+MODEL CREDIBILITY: First build: 48 V e-bike
+VEDA's self-assessment on the eight factors of the NASA-STD-7009A credibility assessment scale (levels 0–4). It is not an official NASA assessment.
+Scale: NASA-STD-7009A, https://ntrs.nasa.gov/api/citations/20160011121/downloads/20160011121.pdf
+
+Verification:                     level 2 (medium)
+    Model code is pure functions with automated tests in node; reference designs are held within ±15% (e.g. a long-range EV pack ≈ 80 kWh / 468 kg).
+Validation:                       level 1 (low)
+    Only the reference designs; this design has no solver check or measurement yet.
+Input pedigree:                   level 1 (low)
+    Model tables: 0 datasheet, 5 typical, 2 estimate. Real parts in hardware mode carry their own datasheet source.
+Results uncertainty:              level 1 (low)
+    Concept models are taken as ±15%; the agent flags targets that a 15% error would break. No formal uncertainty propagation yet.
+Results robustness:               level 2 (medium)
+    Sensitivity: after an hour at 1.0 kW in 48 °C air the cells reach 51.9 °C; with 20% weaker cooling 52.9 °C, with 20% stronger 51.3 °C.
+Use history:                      level 0 (none)
+    New tool: no field history yet. The first prototype pack starts it.
+M&S management:                   level 2 (medium)
+    Version-controlled on GitHub; every change runs the test suite; results carry cache stamps and the design key they belong to.
+People qualification and review:  level 1 (low)
+    Built by one aeronautical engineer; no independent review yet.
+
+What raises it: run the solver checks (verify workflow), then measure the first prototype and import the CSV (sim-to-real).

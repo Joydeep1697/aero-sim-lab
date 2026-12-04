@@ -32,7 +32,7 @@
   };
   const ENCL = { steel: { name: 'Steel', m: 0.16, s: 6 }, aluminium: { name: 'Aluminium', m: 0.11, s: 7 }, composite: { name: 'Carbon composite', m: 0.07, s: 9 } };
   const TARGET = {
-    scooter: { name: 'Scooter', whkm: 35, kw: 6 }, bike: { name: 'Motorbike', whkm: 60, kw: 20 }, car: { name: 'Car', whkm: 150, kw: 150 },
+    ebike: { name: 'E-bike', whkm: 15, kw: 1 }, scooter: { name: 'Scooter', whkm: 35, kw: 6 }, bike: { name: 'Motorbike', whkm: 60, kw: 20 }, car: { name: 'Car', whkm: 150, kw: 150 },
     suv: { name: 'SUV', whkm: 200, kw: 250 }, bus: { name: 'City bus', whkm: 1100, kw: 300 }, truck: { name: 'Heavy truck', whkm: 1300, kw: 600 },
   };
 
@@ -402,6 +402,7 @@
         blade: { name: 'LFP blade pack', d: { target: 'car', chem: 'lfp', format: 'prism', s: 172, p: 1, cooling: 'liquid', barrier: true, enclosure: 'aluminium', ctp: true, chargeC: 1.5 } },
         scooter: { name: 'Scooter pack', d: { target: 'scooter', chem: 'nmc', format: 'c18650', s: 14, p: 16, cooling: 'air', barrier: false, enclosure: 'aluminium', ctp: false, chargeC: 1 } },
         bus: { name: 'Sodium-ion bus', d: { target: 'bus', chem: 'na', format: 'prism', s: 200, p: 4, cooling: 'liquid', barrier: true, enclosure: 'steel', ctp: false, chargeC: 1.5 } },
+        first48: { name: 'First build: 48 V e-bike', d: { target: 'ebike', chem: 'nmc', format: 'c21700', s: 13, p: 4, cooling: 'air', barrier: true, enclosure: 'aluminium', ctp: false, chargeC: 0.2, seal: 'ip65' } },
         dubai: { name: 'Dubai delivery pack', d: { target: 'scooter', chem: 'lfp', format: 'c21700', s: 20, p: 20, cooling: 'air', barrier: true, enclosure: 'aluminium', ctp: false, chargeC: 1 } },
         hyper: { name: 'Solid-state hypercar', d: { target: 'car', chem: 'ssb', format: 'pouch', s: 220, p: 2, cooling: 'immersion', barrier: true, enclosure: 'composite', ctp: true, chargeC: 3 } },
       },

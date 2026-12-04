@@ -5,10 +5,16 @@
    tools/export_designs.js reuses buildCtx() to write only the design JSON for the Phase 5 solvers. */
 const fs = require('fs'), path = require('path');
 const W = path.join(__dirname, '..', 'web');
-const F = require(path.join(W, 'forge', 'forge-core.js')); require(path.join(W, 'forge', 'drone-core.js'));
+const F = require(path.join(W, 'forge', 'forge-core.js')); require(path.join(W, 'forge', 'drone-core.js')); require(path.join(W, 'forge', 'agent-core.js'));
+const Verify = require(path.join(W, 'shared', 'verify-core.js'));
 const Parts = require(path.join(W, 'parts', 'parts-core.js')), BP = require(path.join(W, 'parts', 'buildpack-core.js'));
 const ix = Parts.index(JSON.parse(fs.readFileSync(path.join(W, 'parts', 'parts.json'), 'utf8')));
 const LABS = ['battery', 'engine', 'vehicle', 'drone'];
+
+/* the solver results for exactly this design, if the verify workflow has run on it */
+function verifiedFile(lab, d, env) {
+  try { const f = path.join(W, 'verified', Verify.key(lab, d, env) + '.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; } catch (e) { return null; }
+}
 
 /* the same context the site's build-pack button builds, for preset k of lab */
 function buildCtx(lab, k, env = {}) {
@@ -21,6 +27,7 @@ function buildCtx(lab, k, env = {}) {
     metrics: ms.map(([key, label, unit, dp]) => ({ key, label, value: R[key] == null ? null : +(+R[key]).toFixed(dp + 1), text: R[key] == null ? '—' : `${(+R[key]).toFixed(dp)} ${unit}`.trim() })),
     params: L.params.map(q => ({ label: q.label, text: String(d[q.k]) + (q.unit ? ' ' + q.unit : '') })),
     date: new Date().toISOString().slice(0, 10),
+    fixes: F.Agent.FIXES[lab], Forge: F, verified: verifiedFile(lab, d, env),
   };
 }
 

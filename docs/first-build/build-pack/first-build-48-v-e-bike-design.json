@@ -1,0 +1,404 @@
+{
+  "schema": "veda-design/1",
+  "generator": "VEDA Design",
+  "created": "2026-12-04",
+  "fidelity": "concept estimate",
+  "title": "First build: 48 V e-bike",
+  "lab": "battery",
+  "goal": null,
+  "climate": {
+    "ambientC": 48
+  },
+  "design": {
+    "target": "ebike",
+    "chem": "nmc",
+    "format": "c21700",
+    "s": 13,
+    "p": 4,
+    "cooling": "air",
+    "barrier": true,
+    "enclosure": "aluminium",
+    "ctp": false,
+    "chargeC": 0.2,
+    "seal": "ip65"
+  },
+  "results": {
+    "kwh": 0.91,
+    "range": 51.9,
+    "vnom": 47.4,
+    "peakKw": 2.7,
+    "packKg": 5.2,
+    "whkg": 175,
+    "volL": 2.1,
+    "chargeMin": 241.5,
+    "cycles": 1275,
+    "lifeKm": 59520.8,
+    "cost": 286.8
+  },
+  "checks": [
+    {
+      "name": "Voltage class",
+      "status": "ok",
+      "detail": "47 V nominal: low-voltage pack, touch-safe."
+    },
+    {
+      "name": "Power for the vehicle",
+      "status": "ok",
+      "detail": "3 kW peak vs about 1 kW a e-bike needs."
+    },
+    {
+      "name": "Range",
+      "status": "ok",
+      "detail": "About 52 km on a e-bike at 15 Wh/km."
+    },
+    {
+      "name": "Fast-charge heat",
+      "status": "ok",
+      "detail": "Cells reach about 25 °C charging 10→80% in 241 min at 25 °C."
+    },
+    {
+      "name": "Cell count",
+      "status": "ok",
+      "detail": "52 cells (13s4p). Manageable assembly."
+    },
+    {
+      "name": "Charge rate vs chemistry",
+      "status": "ok",
+      "detail": "0.2C requested; NMC 811 handles about 2.5C."
+    }
+  ],
+  "stressTests": [
+    {
+      "id": "desert",
+      "name": "Hot fast charge",
+      "desc": "45 °C air (or the mission heat), fastest allowed charge 10→80%",
+      "status": "ok",
+      "headline": "Peak cell temperature 48 °C in 48 °C air",
+      "detail": "Stays in the safe window.",
+      "temp": 48.143265498466334
+    },
+    {
+      "id": "cold",
+      "name": "Cold start",
+      "desc": "−20 °C (or the mission cold if colder), full power demand",
+      "status": "ok",
+      "headline": "75% capacity, 1 kW peak",
+      "detail": "At -20 °C range drops to about 39 km. Power stays usable.",
+      "temp": -20
+    },
+    {
+      "id": "climb",
+      "name": "Hill climb",
+      "desc": "Peak power for 2 minutes at 35 °C (or the mission heat)",
+      "status": "ok",
+      "headline": "Cells reach 53 °C after 2 min",
+      "detail": "Holds full power.",
+      "temp": 53.09676586676484
+    },
+    {
+      "id": "sand",
+      "name": "Sandstorm",
+      "desc": "Dust-clogged air filters and continuous power for 30 minutes in the mission heat",
+      "status": "ok",
+      "headline": "Cells reach 53 °C with clogged filters",
+      "temp": 52.89535766863051,
+      "detail": "50% airflow leaves 66% of the cooling (52 °C with clean filters). Holds its continuous power. An air-cooled pack pulls air through itself. The cells are dust-tight (IP65)."
+    },
+    {
+      "id": "flood",
+      "name": "Flooded street",
+      "desc": "Monsoon rain and a flooded underpass: the pack goes under water (IEC 60529 water digit)",
+      "status": "warn",
+      "headline": "IP65: handles jets and heavy rain, not immersion",
+      "detail": "Water in the pack shorts cells and corrodes the BMS. Seal it to IP67: that means sealed cells and a different way to cool them."
+    },
+    {
+      "id": "crash",
+      "name": "Crash pulse 30 g",
+      "desc": "Pack mounts and enclosure under a 30 g deceleration",
+      "status": "ok",
+      "headline": "Safety factor 1.83",
+      "detail": "2 kN load vs 3 kN enclosure capacity (Aluminium)."
+    },
+    {
+      "id": "runaway",
+      "name": "Single-cell thermal runaway",
+      "desc": "One cell fails; does the fire spread?",
+      "status": "ok",
+      "headline": "Contained; neighbours reach 64 °C",
+      "detail": "Runaway starts near 170 °C for NMC 811. Good margin.",
+      "temp": 64.375,
+      "runaway": false
+    }
+  ],
+  "basis": null,
+  "parts": {
+    "totalUsd": 346,
+    "totalInr": 30400,
+    "verdict": "ok",
+    "real": {
+      "cell": "INR21700-50E",
+      "s": 13,
+      "p": 4,
+      "kwh": 0.9172800000000002,
+      "cellsKg": 3.588,
+      "vnom": 46.800000000000004,
+      "vfull": 54.6,
+      "ah": 19.6,
+      "amps": 21.367521367521366
+    },
+    "items": [
+      {
+        "role": "Cells",
+        "id": "samsung-50e",
+        "mfr": "Samsung SDI",
+        "pn": "INR21700-50E",
+        "name": "Samsung 50E 21700",
+        "qty": 52,
+        "unit": "pcs",
+        "unitUsd": 4.5,
+        "totalUsd": 234,
+        "conf": "datasheet",
+        "source": "Samsung SDI INR21700-50E product specification (4900 mAh min, 9.8 A max continuous)",
+        "spec": "13S4P · 46.8 V · 19.6 Ah · 0.92 kWh",
+        "fit": "ok",
+        "why": ""
+      },
+      {
+        "role": "Cell spacers",
+        "id": "holder-21700",
+        "mfr": "Generic",
+        "pn": "21700 cell spacer (single)",
+        "name": "21700 cell spacer",
+        "qty": 104,
+        "unit": "pcs",
+        "unitUsd": 0.05,
+        "totalUsd": 5.2,
+        "conf": "estimate",
+        "source": "Generic snap-together plastic spacers, two per cell",
+        "spec": "two per cell",
+        "fit": "ok",
+        "why": ""
+      },
+      {
+        "role": "Cell interconnect",
+        "id": "nickel-0.2x8",
+        "mfr": "Generic",
+        "pn": "Pure nickel strip 0.2 × 8 mm",
+        "name": "Nickel strip 0.2 × 8 mm",
+        "qty": 1.5,
+        "unit": "m",
+        "unitUsd": 1.2,
+        "totalUsd": 1.8,
+        "conf": "typical",
+        "source": "Typical ampacity for short spot-welded pure nickel strip; stack strips for more current",
+        "spec": "1 layer per link for 5.3 A per cell",
+        "fit": "ok",
+        "why": ""
+      },
+      {
+        "role": "BMS",
+        "id": "daly-smart",
+        "mfr": "Daly",
+        "pn": "Smart BMS 13S 30A",
+        "name": "Daly smart BMS",
+        "qty": 1,
+        "unit": "pcs",
+        "unitUsd": 27.1,
+        "totalUsd": 27.1,
+        "conf": "typical",
+        "source": "Daly smart BMS listings (3-24S, 20-250 A); price varies by seller",
+        "spec": "13S, 30 A",
+        "fit": "ok",
+        "why": ""
+      },
+      {
+        "role": "Main fuse",
+        "id": "fuse-dc-125v",
+        "mfr": "Generic",
+        "pn": "DC fuse 30 A, 125 V DC",
+        "name": "DC-rated fuse, 125 V class",
+        "qty": 1,
+        "unit": "pcs",
+        "unitUsd": 14,
+        "totalUsd": 14,
+        "conf": "estimate",
+        "source": "Generic: choose a fuse rated for DC at or above the pack's full-charge voltage",
+        "spec": "30 A, rated ≥ 55 V DC",
+        "fit": "ok",
+        "why": ""
+      },
+      {
+        "role": "Charger",
+        "id": "charger-cccv",
+        "mfr": "Generic",
+        "pn": "CC/CV charger 54.6 V 3 A",
+        "name": "Constant-current / constant-voltage charger",
+        "qty": 1,
+        "unit": "pcs",
+        "unitUsd": 32.74,
+        "totalUsd": 32.74,
+        "conf": "estimate",
+        "source": "Generic e-bike and scooter chargers; set to the pack's full-charge voltage",
+        "spec": "54.6 V full charge, 3 A (6.5 h from empty)",
+        "fit": "ok",
+        "why": ""
+      },
+      {
+        "role": "Enclosure",
+        "id": null,
+        "mfr": "Custom",
+        "pn": "—",
+        "name": "Aluminium enclosure, about 2.3 L",
+        "qty": 1,
+        "unit": "pcs",
+        "unitUsd": 28.72,
+        "totalUsd": 28.72,
+        "conf": "estimate",
+        "source": "VEDA estimate: bent and riveted aluminium sheet, IP65 seals, about 55% cell fill",
+        "spec": "",
+        "fit": "ok",
+        "why": ""
+      },
+      {
+        "role": "Main leads",
+        "id": "wire-14awg",
+        "mfr": "Generic",
+        "pn": "Silicone wire 14 AWG",
+        "name": "14 AWG silicone wire",
+        "qty": 1,
+        "unit": "m",
+        "unitUsd": 1,
+        "totalUsd": 1,
+        "conf": "estimate",
+        "source": "Conservative ampacity for short runs in free air; derate in heat",
+        "spec": "25 A rating vs 21 A",
+        "fit": "ok",
+        "why": ""
+      },
+      {
+        "role": "Main connector",
+        "id": "xt60",
+        "mfr": "Amass",
+        "pn": "XT60H",
+        "name": "XT60 connector pair",
+        "qty": 1,
+        "unit": "pcs",
+        "unitUsd": 1.5,
+        "totalUsd": 1.5,
+        "conf": "typical",
+        "source": "Amass XT60 listing (about 30 A continuous)",
+        "spec": "30 A, 60 V",
+        "fit": "ok",
+        "why": ""
+      }
+    ]
+  },
+  "verification": {
+    "status": "not verified",
+    "key": "battery-ff68d0ce",
+    "cases": [
+      {
+        "id": "cell-heat-peak",
+        "solver": "pybamm",
+        "title": "Cell heat: 2 min at peak power",
+        "inputs": {
+          "chem": "nmc",
+          "chemName": "NMC 811",
+          "format": "c21700",
+          "cellAh": 4.7945,
+          "cellR": 0.015643,
+          "cellKg": 0.07,
+          "areaM2": 0.004016,
+          "hW": 25,
+          "vMax": 4.2,
+          "vNom": 3.65,
+          "paramSet": "Chen2020",
+          "geom": {
+            "dMm": 21,
+            "hMm": 70
+          },
+          "mode": "discharge",
+          "cellA": 14.384,
+          "seconds": 120,
+          "ambientC": 48,
+          "startSoc": 1
+        },
+        "concept": {
+          "tEndC": 53.1
+        },
+        "units": {
+          "tEndC": "°C",
+          "tMaxC": "°C",
+          "vMinV": "V"
+        },
+        "labels": {
+          "tEndC": "Cell temperature at the end",
+          "tMaxC": "Hottest moment",
+          "vMinV": "Lowest cell voltage"
+        }
+      },
+      {
+        "id": "cell-heat-charge",
+        "solver": "pybamm",
+        "title": "Cell heat: 0.2C fast charge in 48 °C air",
+        "inputs": {
+          "chem": "nmc",
+          "chemName": "NMC 811",
+          "format": "c21700",
+          "cellAh": 4.7945,
+          "cellR": 0.015643,
+          "cellKg": 0.07,
+          "areaM2": 0.004016,
+          "hW": 25,
+          "vMax": 4.2,
+          "vNom": 3.65,
+          "paramSet": "Chen2020",
+          "geom": {
+            "dMm": 21,
+            "hMm": 70
+          },
+          "mode": "charge",
+          "cellA": 0.959,
+          "seconds": 14490,
+          "ambientC": 48,
+          "startSoc": 0.1,
+          "endSoc": 0.8
+        },
+        "concept": {
+          "tEndC": 48.1
+        },
+        "units": {
+          "tEndC": "°C",
+          "tMaxC": "°C",
+          "vMaxV": "V"
+        },
+        "labels": {
+          "tEndC": "Cell temperature at the end",
+          "tMaxC": "Hottest moment",
+          "vMaxV": "Highest cell voltage"
+        }
+      },
+      {
+        "id": "air-cooling-h",
+        "solver": "openfoam",
+        "title": "Air cooling: heat transfer around one 21 mm cell at 3 m/s",
+        "inputs": {
+          "dMm": 21,
+          "airSpeed": 3,
+          "ambientC": 48,
+          "wallC": 63
+        },
+        "concept": {
+          "hW": 25
+        },
+        "units": {
+          "hW": "W/m²K"
+        },
+        "labels": {
+          "hW": "Heat transfer coefficient"
+        }
+      }
+    ]
+  }
+}

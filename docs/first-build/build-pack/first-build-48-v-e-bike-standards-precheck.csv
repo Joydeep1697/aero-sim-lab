@@ -1,0 +1,26 @@
+﻿# Pre-compliance screen from concept estimates. It is not certification: only an accredited test lab certifies a product. Check every clause against the official standard text.
+Standard,Requirement,VEDA screen,How VEDA judged it,Source
+UN 38.3,T1 Altitude: 11.6 kPa for at least 6 h,Needs a lab test,Tests the pack seals and vents; VEDA does not model them.,https://www.tuvsud.com/en-us/industries/mobility-and-automotive/automotive-and-oem/automotive-testing-solutions/battery-testing/un-dot-38-3
+UN 38.3,T2 Thermal cycling: −40 °C to +72 °C,Needs a lab test,"VEDA checks operating heat, not storage cycling.",https://www.tuvsud.com/en-us/industries/mobility-and-automotive/automotive-and-oem/automotive-testing-solutions/battery-testing/un-dot-38-3
+UN 38.3,T3 Vibration and T4 Shock,Needs a lab test,"Cell holders and welds decide it. Indicator: VEDA's 30 g crash test, safety factor 1.83.",https://www.tuvsud.com/en-us/industries/mobility-and-automotive/automotive-and-oem/automotive-testing-solutions/battery-testing/un-dot-38-3
+UN 38.3,T5 External short circuit at about 55 °C,Likely to pass (concept),"Main fuse (DC fuse 30 A, 125 V DC) and BMS over-current cut-off in the parts list.",https://www.tuvsud.com/en-us/industries/mobility-and-automotive/automotive-and-oem/automotive-testing-solutions/battery-testing/un-dot-38-3
+UN 38.3,T6 Impact/crush and T8 Forced discharge (cell tests),Ask the part maker for its test report,These are cell tests: ask the cell maker for its UN 38.3 test summary.,https://www.tuvsud.com/en-us/industries/mobility-and-automotive/automotive-and-oem/automotive-testing-solutions/battery-testing/un-dot-38-3
+UN 38.3,T7 Overcharge: twice the charge current for 24 h,Likely to pass (concept),BMS over-voltage cut-off (Smart BMS 13S 30A); confirm it trips in the bench test.,https://www.tuvsud.com/en-us/industries/mobility-and-automotive/automotive-and-oem/automotive-testing-solutions/battery-testing/un-dot-38-3
+UN 38.3,Test summary document for shipping,Needs a lab test,Shippers must hand over a UN 38.3 test summary; it comes from the lab report.,https://www.tuvsud.com/en-us/industries/mobility-and-automotive/automotive-and-oem/automotive-testing-solutions/battery-testing/un-dot-38-3
+AIS-156 Amendment 3,"Thermal propagation (clause 6.11, Annex 8J): no external fire or explosion after one cell runs away",Likely to pass (concept),VEDA single-cell thermal runaway test: Contained; neighbours reach 64 °C.,https://www.acma.in/uploads/ciculer-attachement/Amendment%203%20to%20AIS%20156.pdf
+AIS-156 Amendment 3,Pack-level fuse,Likely to pass (concept),"DC fuse 30 A, 125 V DC.",https://www.acma.in/uploads/ciculer-attachement/Amendment%203%20to%20AIS%20156.pdf
+AIS-156 Amendment 3,Temperature sensors inside the pack (practitioner reading: at least four; check the official text),Needs a lab test,"VEDA does not count sensors yet: place at least four NTCs, including the hottest cell found by the heat test.",https://www.acma.in/uploads/ciculer-attachement/Amendment%203%20to%20AIS%20156.pdf
+AIS-156 Amendment 3,Audio-visual warning of a thermal event (practitioner reading),Missing from the design,Not in VEDA's parts list yet: drive a buzzer and lamp from the BMS over-temperature alarm.,https://www.acma.in/uploads/ciculer-attachement/Amendment%203%20to%20AIS%20156.pdf
+UL 2271 / EN 50604-1,Overcharge and short circuit,Likely to pass (concept),BMS cut-offs and main fuse present.,https://www.batterydesign.net/legislation-rules-and-regulations/ul-2271/
+UL 2271 / EN 50604-1,Crush and drop,Likely to pass (concept),Indicator only: Safety factor 1.83. Drop is a lab test.,https://www.batterydesign.net/legislation-rules-and-regulations/ul-2271/
+UL 2271 / EN 50604-1,Immersion / water,At risk,Enclosure IP65 (IEC 60529).,https://www.batterydesign.net/legislation-rules-and-regulations/ul-2271/
+UL 2271 / EN 50604-1,Fire propagation between cells,Likely to pass (concept),Contained; neighbours reach 64 °C.,https://www.batterydesign.net/legislation-rules-and-regulations/ul-2271/
+IEC 60529,Dust: first digit 6,Likely to pass (concept),Dust-tight.,https://en.wikipedia.org/wiki/IP_code
+IEC 60529,Water: second digit 5,At risk,"IP65: handles jets and heavy rain, not immersion.",https://en.wikipedia.org/wiki/IP_code
+MIL-STD-810H,Method 501 High temperature,Likely to pass (concept),VEDA hot fast charge test: Peak cell temperature 48 °C in 48 °C air.,https://en.wikipedia.org/wiki/MIL-STD-810
+MIL-STD-810H,Method 502 Low temperature,Likely to pass (concept),"VEDA cold start test: 75% capacity, 1 kW peak.",https://en.wikipedia.org/wiki/MIL-STD-810
+MIL-STD-810H,Method 500 Low pressure (altitude),Needs a lab test,Not modelled by VEDA.,https://en.wikipedia.org/wiki/MIL-STD-810
+MIL-STD-810H,Method 510 Sand and dust,Likely to pass (concept),VEDA sandstorm test: Cells reach 53 °C with clogged filters.,https://en.wikipedia.org/wiki/MIL-STD-810
+MIL-STD-810H,Method 506 Rain,At risk,"VEDA flooded street test: IP65: handles jets and heavy rain, not immersion.",https://en.wikipedia.org/wiki/MIL-STD-810
+MIL-STD-810H,Method 514 Vibration,Needs a lab test,Not modelled by VEDA.,https://en.wikipedia.org/wiki/MIL-STD-810
+MIL-STD-810H,Method 516 Shock,Likely to pass (concept),VEDA crash pulse 30 g test: Safety factor 1.83.,https://en.wikipedia.org/wiki/MIL-STD-810

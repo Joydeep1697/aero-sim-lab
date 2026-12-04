@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VEDA Design — Forge labs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="../shared/veda-shell.css?v=1797200000">
+<link rel="stylesheet" href="../shared/veda-shell.css?v=1797300000">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE  same holographic hangar as the Aero Design Studio, now a forge: every machine VEDA can design
@@ -151,6 +151,12 @@ label.btn{display:inline-flex;align-items:center;justify-content:center}
 .d-idle{background:transparent;border:1.5px solid var(--mute)}
 .veda-fidelity.partly{border-color:#7ee2a8;color:#bff3d4}
 #verBox code{font-size:11px}
+details.std{border:1px solid var(--edge);border-radius:9px;margin:6px 0;background:rgba(10,30,52,.35)}
+details.std summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px;cursor:pointer;list-style:none}
+details.std summary::-webkit-details-marker{display:none}
+details.std summary span{color:var(--mute);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+details.std[open] summary span{white-space:normal}
+details.std .check,details.std .note{margin:4px 10px}
 /* hardware mode + build pack */
 #hwBtn{flex:none}
 #hwBtn[aria-pressed=true]{background:rgba(255,179,71,.22);border-color:var(--heat);color:#ffe2b8}
@@ -245,6 +251,7 @@ label.btn{display:inline-flex;align-items:center;justify-content:center}
     <h2 id="curveH">Curve</h2><canvas id="curve"></canvas>
     <h2>Design checks</h2><div id="checks"></div>
     <h2>Stress tests</h2><div id="tests"><p class="note">Tap “Stress test” to torture this design.</p></div>
+    <section id="stdBox" hidden aria-label="Standards pre-check"><h2>Standards pre-check</h2><div id="stdBody"></div></section>
     <section id="fleetBox" hidden aria-label="Delivery fleet"><h2>Delivery fleet</h2><div class="field"><label for="fleetRegion">Prices for</label><select id="fleetRegion" class="fleetSel"></select></div><div id="fleetIn" class="fleetIn"></div><div id="fleetOut"></div>
       <p class="note">Energy cost only (concept estimate). Prices change often: edit them.</p></section>
     <section id="calBox" hidden aria-label="Measured data"><h2>Measured data (sim-to-real)</h2><div id="calBody"></div></section>
@@ -274,26 +281,27 @@ label.btn{display:inline-flex;align-items:center;justify-content:center}
     <p class="safety">⚠ Safety: high-voltage packs, motors and propellers can cause fire, burns, electrocution and deep cuts. Every number in this pack is a concept estimate until the test plan has been run on real hardware.</p>
   </div>
 </section>
-<script src="forge-core.js?v=1797200000"></script>
-<script src="drone-core.js?v=1797200000"></script>
-<script src="agent-core.js?v=1797200000"></script>
-<script src="../shared/lab-api.js?v=1797200000"></script>
-<script src="../shared/project-store.js?v=1797200000"></script>
-<script src="../shared/relay-client.js?v=1797200000"></script>
-<script src="../shared/offline-parser.js?v=1797200000"></script>
-<script src="../shared/holo.js?v=1797200000"></script>
-<script src="../shared/veda-shell.js?v=1797200000"></script>
-<script src="../labs/battery.js?v=1797200000"></script>
-<script src="../labs/engine.js?v=1797200000"></script>
-<script src="../labs/vehicle.js?v=1797200000"></script>
-<script src="../labs/drone.js?v=1797200000"></script>
-<script src="../shared/verify-core.js?v=1797200000"></script>
-<script src="../parts/parts-core.js?v=1797200000"></script>
-<script src="../parts/buildpack-core.js?v=1797200000"></script>
-<script src="../parts/parts-ui.js?v=1797200000"></script>
-<script src="../shared/verify-ui.js?v=1797200000"></script>
-<script src="../shared/calib-core.js?v=1797200000"></script>
-<script src="../shared/calib-ui.js?v=1797200000"></script>
-<script src="forge.js?v=1797200000"></script>
+<script src="forge-core.js?v=1797300000"></script>
+<script src="drone-core.js?v=1797300000"></script>
+<script src="agent-core.js?v=1797300000"></script>
+<script src="../shared/lab-api.js?v=1797300000"></script>
+<script src="../shared/project-store.js?v=1797300000"></script>
+<script src="../shared/relay-client.js?v=1797300000"></script>
+<script src="../shared/offline-parser.js?v=1797300000"></script>
+<script src="../shared/holo.js?v=1797300000"></script>
+<script src="../shared/veda-shell.js?v=1797300000"></script>
+<script src="../labs/battery.js?v=1797300000"></script>
+<script src="../labs/engine.js?v=1797300000"></script>
+<script src="../labs/vehicle.js?v=1797300000"></script>
+<script src="../labs/drone.js?v=1797300000"></script>
+<script src="../shared/verify-core.js?v=1797300000"></script>
+<script src="../parts/parts-core.js?v=1797300000"></script>
+<script src="../shared/assurance-core.js?v=1797300000"></script>
+<script src="../parts/buildpack-core.js?v=1797300000"></script>
+<script src="../parts/parts-ui.js?v=1797300000"></script>
+<script src="../shared/verify-ui.js?v=1797300000"></script>
+<script src="../shared/calib-core.js?v=1797300000"></script>
+<script src="../shared/calib-ui.js?v=1797300000"></script>
+<script src="forge.js?v=1797300000"></script>
 </body>
 </html>

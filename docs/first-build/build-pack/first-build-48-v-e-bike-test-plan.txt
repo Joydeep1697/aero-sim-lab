@@ -1,0 +1,43 @@
+VEDA TEST PLAN: First build: 48 V e-bike
+Generated 2026-12-04 · Battery Lab
+
+Concept estimate from VEDA's simplified physics. It becomes a verified design only after high-fidelity analysis and the tests in the test plan.
+
+SAFETY FIRST
+High-voltage battery packs, motors, engines and spinning propellers can cause fire, burns, electrocution and deep cuts. Build and test real hardware only with proper protection, a fire-safe area, insulated tools and someone experienced supervising. Lithium cells that are crushed, punctured, over-charged or short-circuited can burn violently and cannot be put out with water alone.
+Keep a fire blanket, a sand bucket and a Class D or large water extinguisher within reach. Never leave a charging pack alone.
+
+LOGGING
+Log every powered test as CSV with these columns: time_s, temp_C, voltage_V, current_A. VEDA imports this format to compare prediction and measurement (Phase 6).
+
+TESTS
+1. Incoming cell check (every cell)
+   How: Measure open-circuit voltage and AC internal resistance; weigh a sample. Reject cells more than 0.05 V or 20% resistance from the median.
+   Expect: Samsung SDI INR21700-50E: about 69 g, 3.6 V nominal.
+2. Build matched parallel groups
+   How: Sort cells by capacity and resistance; spread them so every 4P group is within 1% of the others.
+   Expect: 13 groups of 4 cells.
+3. Insulation and polarity
+   How: Check each group voltage in order before joining the BMS. Measure insulation resistance from both poles to the enclosure with a 500 V tester.
+   Expect: Over 1 MΩ.
+4. BMS function
+   How: Bring one group up and down with a bench supply and load.
+   Expect: Charging stops at 4.2 V per cell, discharge stops at 2.5 V per cell, over-current and 60 °C cut-offs trip.
+5. Capacity at 25 °C
+   How: Charge to full, rest 1 h, discharge at about 0.2C to the cut-off. Log it.
+   Expect: About 0.92 kWh (19.6 Ah). Pass at 95% or more.
+6. Fast charge heat
+   How: Charge 10→80% at 0.2C in 48 °C air (climate chamber or a hot day in the shade), with a thermocouple on the hottest cell (centre of the pack).
+   Expect: See the stress-test predictions below; stop above 60 °C.
+
+STRESS-TEST PREDICTIONS TO CHECK (heat tests at 48 °C)
+- Hot fast charge: Peak cell temperature 48 °C in 48 °C air [pass]
+- Cold start: 75% capacity, 1 kW peak [pass]
+- Hill climb: Cells reach 53 °C after 2 min [pass]
+- Sandstorm: Cells reach 53 °C with clogged filters [pass]
+- Flooded street: IP65: handles jets and heavy rain, not immersion [warning]
+- Crash pulse 30 g: Safety factor 1.83 [pass]
+- Single-cell thermal runaway: Contained; neighbours reach 64 °C [pass]
+A difference over 15% between prediction and measurement means the model needs a correction factor (Phase 6).
+
+Record the result of every step. Do not move to the next step after a failure.

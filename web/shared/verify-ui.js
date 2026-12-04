@@ -14,7 +14,7 @@
 
   function create(o) {
     const V = root.VEDA && root.VEDA.Verify, $ = (id) => document.getElementById(id);
-    let index = null; const cache = {};
+    let index = null; const cache = {}, got = {};
     const ready = fetch(o.base + 'index.json' + (o.stamp || ''), { cache: 'no-cache' }).then(r => r.ok ? r.json() : null)
       .then(j => { index = j && Array.isArray(j.designs) ? j : { designs: [] }; render(); }).catch(() => { index = { designs: [] }; render(); });
 
@@ -26,7 +26,7 @@
       return { lab, key, cases, listed, env };
     }
     function load(key) {
-      if (!cache[key]) cache[key] = fetch(o.base + key + '.json' + (o.stamp || ''), { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+      if (!cache[key]) cache[key] = fetch(o.base + key + '.json' + (o.stamp || ''), { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => (got[key] = j, j));
       return cache[key];
     }
 
@@ -87,7 +87,9 @@
       }).join(' ');
     }
 
-    return { render, summary, ready };
+    /* the verified result file for the current design, if it has loaded (null otherwise): used by the build pack's DFMEA and credibility */
+    function verifiedNow() { const k = current().key; return (k && got[k]) || null; }
+    return { render, summary, ready, verifiedNow };
   }
 
   root.VEDA = root.VEDA || {}; root.VEDA.VerifyUI = { create };

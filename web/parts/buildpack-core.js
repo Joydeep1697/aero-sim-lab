@@ -8,6 +8,7 @@
   'use strict';
   const r = (x, d = 1) => { const p = 10 ** d; return Math.round(x * p) / p; };
   const Verify = (root.VEDA && root.VEDA.Verify) || (typeof require !== 'undefined' ? require('../shared/verify-core.js') : null);
+  const As = (root.VEDA && root.VEDA.Assurance) || (typeof require !== 'undefined' ? require('../shared/assurance-core.js') : null);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const slug = (s) => String(s || 'design').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'design';
   const money = (x) => '$' + Math.round(x).toLocaleString('en-US');
@@ -205,6 +206,67 @@ ${body}
       L.push('A difference over 15% between prediction and measurement means the model needs a correction factor (Phase 6).');
     } else L.push('', 'Run VEDA\'s stress tests before building; their predictions belong in this plan.');
     L.push('', 'Record the result of every step. Do not move to the next step after a failure.');
+    return L.join('\n') + '\n';
+  }
+
+  /* ---------------------------------------------------------------- assembly guide (cylindrical-cell packs) */
+  function assemblyGuide(ctx) {
+    const pk = ctx.pick || {}, real = pk.real || {}, c = real.cellPart, d = ctx.d;
+    if (ctx.lab !== 'battery' || !c || !/^c\d/.test(c.format || d.format)) return null;
+    const role = (re) => (pk.items || []).find(i => re.test(i.role) && i.id);
+    const bms = role(/^BMS/), fuse = role(/fuse/i), strip = role(/interconnect/i), lead = role(/leads/i), conn = role(/connector/i), chg = role(/charger/i);
+    const S = real.s, Pp = real.p, n = S * Pp, L = [], step = [];
+    const add = (title, ...lines) => step.push([title, lines]);
+    L.push(`VEDA ASSEMBLY GUIDE: ${ctx.title}`, `${S}S${Pp}P ${c.mfr} ${c.pn} · ${r(real.vnom, 1)} V nominal, ${r(real.vfull, 1)} V full · ${r(real.ah, 1)} Ah · ${r(real.kwh, 2)} kWh · ${n} cells`, `Generated ${ctx.date} by VEDA Design. ${CONCEPT}`, '');
+    L.push('READ THIS FIRST', SAFETY,
+      'Work on a non-flammable bench (metal or ceramic tile), outdoors or in a ventilated room with the door clear. Keep a metal bucket of dry sand and a fire blanket within reach.',
+      'Wear safety glasses and cotton clothes. Take off rings, watches and bracelets: a ring across two cell groups welds itself to your finger.',
+      'Wrap the metal of every tool in insulating tape. Cover the cells you are not working on with a sheet of fish paper or cardboard.',
+      `A ${S}S pack is ${r(real.vfull, 0)} V at full charge: ${real.vfull > 60 ? 'above 60 V DC, a shock hazard. Treat every bare part as live.' : 'below the 60 V DC touch-safe limit, but a short still releases hundreds of amps, melts tools and starts fires.'}`,
+      'If a cell gets hot, hisses, swells or smokes: step away, cover it with sand from a distance, and let it burn out outdoors. Do not breathe the smoke.', '');
+    L.push('TOOLS',
+      '- Capacitor or battery spot welder for nickel strip (never solder directly onto cells: the heat damages them).',
+      '- Multimeter, and an internal-resistance meter (AC 1 kHz type) for the incoming check.',
+      '- A cell charger/analyser that measures capacity, or a current-limited bench power supply and an electronic load.',
+      '- Insulated tools, Kapton tape, fish-paper insulator rings and sheets, heat-shrink, hot glue or silicone, a crimper for the main connector.',
+      '- At least one thermocouple logger (or the BMS app) that saves time, temperature, voltage and current as CSV.', '');
+    L.push('PARTS (from the build pack BOM)', `- ${n} × ${c.mfr} ${c.pn} (buy about 10% spare: ${Math.ceil(n * 1.1)}).`,
+      ...(pk.items || []).filter(i => i.id && !/^Cells$/.test(i.role)).map(i => `- ${i.role}: ${i.mfr} ${i.pn}${i.spec ? ` (${i.spec})` : ''}, ${i.qty} ${i.unit}.`), '');
+    add('Buy genuine cells', `Buy from the maker's authorised distributor or a seller who shows the maker's test documents. Fakes and re-wrapped used cells are common.`,
+      `Check every cell: ${c.g} g (±2 g), the maker's printed code and an undamaged wrap and top insulator. Reject anything lighter, re-wrapped or dented.`);
+    add('Incoming check (every cell)', 'Write a number on each cell. Measure and log its open-circuit voltage and internal resistance.',
+      'Reject any cell more than 0.05 V or 20% resistance from the median. Charge them all to the same storage voltage (about 3.6 V) before building.',
+      'Optional but best: measure the capacity of each cell, then build groups with equal total capacity.');
+    add(`Lay out ${S} groups of ${Pp}`, `Snap the cells into the spacers: ${Pp} cells side by side form one parallel group (all positive ends up), and the next group is flipped (positive ends down).`,
+      'Sort the cells so every group has the same total capacity within 1%. Number the groups 1 to ' + S + ' from the pack negative (B−) to the pack positive (B+).',
+      d.barrier ? 'Put fire-barrier sheets (mica or ceramic paper) between groups as VEDA designed it: the runaway test assumes them.' : 'No fire barriers in this design: VEDA\'s runaway test shows how far heat spreads. Add mica sheets between groups if you can.');
+    add('Insulate before welding', 'Stick a fish-paper ring on every positive end (it stops the strip touching the negative can rim, which is the most common pack short).',
+      'Lay fish-paper or Kapton under every strip that crosses a cell edge.');
+    add('Spot-weld the strip', `Use ${strip ? `${strip.pn} (${strip.spec})` : 'pure nickel strip, not nickel-plated steel (a magnet test: pure nickel is only weakly magnetic)'}.`,
+      'First weld a few test strips onto a spare cell and pull them off: a good weld tears the strip, not the weld. Adjust the welder until it does.',
+      'Weld the parallel links first (each group), then the series links between groups. Two or three welds per cell end. Never weld with the BMS connected.',
+      `After every series link, measure from B− to the new link: it should rise by about ${r(c.v, 1)} V each time. Stop if a reading is wrong.`);
+    add('Main fuse and leads', `Put the main fuse ${fuse ? `(${fuse.pn})` : ''} on the B+ side, as close to the cells as you can: it is what stops a crushed lead from becoming a fire.`,
+      `Main leads: ${lead ? lead.pn : 'silicone wire sized for the current'}; connector: ${conn ? conn.pn : 'a rated DC connector'}. Crimp, then heat-shrink every joint. Solder only to the strip tabs, never to a cell.`);
+    add('Temperature sensors', 'Put the BMS temperature sensor on a cell in the middle of the pack (the hottest place in VEDA\'s heat tests). Add a thermocouple next to it for logging.',
+      'For AIS-156 type approval, practitioners read the standard as at least four temperature sensors spread over the pack; check the official text.');
+    add('Balance leads, then the BMS (last)', `Leave the BMS ${bms ? `(${bms.pn})` : ''} unplugged. Solder its balance wires to the strip of each group: B− first, then the top of group 1, group 2 … group ${S}.`,
+      `With the plug still out, measure every pin of the balance plug against B−: the readings must rise by about ${r(c.v, 1)} V per pin, in order. A wrong order destroys the BMS and can short a group.`,
+      'Connect the BMS main wires as its manual says (usually B− to the pack negative, P− to the load and charger), then plug in the balance lead last.');
+    add('Wrap and enclose', 'Insulating board on top and bottom, foam padding so the cells cannot move, then a heat-shrink sleeve over the whole pack.',
+      `Mount it in the enclosure (${ctx.R && ctx.R.ip ? ctx.R.ip.name : 'sealed'} seals as designed), with strain relief on every wire where it leaves the box.`);
+    add('First power-up', `Measure the pack voltage at the connector: about ${r(S * 3.6, 1)} V at storage charge. Check that P− and B− behave as the BMS manual says.`,
+      'Measure insulation from each pole to the enclosure. Any reading other than open circuit means a wire or strip is touching metal: open the pack and fix it.');
+    add('First charge (stay with it)', `Charge on a concrete floor, away from anything that burns. Use a current-limited supply set to ${r(real.vfull, 1)} V and about 1 A, or the ${chg ? chg.pn : 'matching CC/CV charger'}.`,
+      'Watch group voltages in the BMS app: they should stay within 0.05 V of each other. Feel for warm spots every 10 minutes. Stop if any group runs ahead.');
+    add('Capacity and heat test, logged', `Discharge at about 0.2C (${r(real.ah * 0.2, 1)} A) to the cut-off while logging time_s, cell_temp_C, pack_voltage_V, pack_current_A and ambient_C as CSV (the column names the sim-to-real panel reads).`,
+      `Pass: about ${r(real.ah, 1)} Ah (${r(real.kwh, 2)} kWh) or more than 95% of it. Then repeat the hill-climb and charge tests from the test plan.`);
+    add('Close the loop with VEDA', 'Open this design in VEDA, go to "Measured data (sim-to-real)" and import the CSV. VEDA compares its prediction with your thermometer and fits its correction factors.',
+      'Keep the CSV: it is the first entry of the model\'s use history.');
+    add('Before you ride, sell or ship', 'For your own bicycle: check local rules (in India, an e-bike with a motor up to 250 W and a top speed up to 25 km/h is usually exempt from registration; check the current rules).',
+      'To ship by air, sea, road or rail it needs a UN 38.3 test report. To sell as an Indian L-category vehicle pack it needs AIS-156 type approval from a test agency such as ARAI or ICAT. VEDA\'s standards pre-check lists what to fix first.');
+    step.forEach(([t, lines], i) => { L.push(`${i + 1}. ${t}`); for (const x of lines) L.push('   ' + x); L.push(''); });
+    L.push('Do not move to the next step after a wrong reading. A pack that has been dropped hard, crushed, soaked or over-heated is scrap: keep it outdoors on sand, away from buildings, and take it to a lithium-battery recycler. Never put cells in household waste.');
     return L.join('\n') + '\n';
   }
 
@@ -440,7 +502,7 @@ h1{font-size:22px;margin:0 0 2px}h2{font-size:15px;margin:22px 0 8px;border-bott
 table{border-collapse:collapse;width:100%;margin:4px 0}td,th{border:1px solid #d5dbdb;padding:5px 7px;text-align:left;vertical-align:top}th{background:#eaf2f8}
 .num{text-align:right;white-space:nowrap}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
 .k{border:1px solid #d5dbdb;border-radius:6px;padding:6px 8px}.k span{display:block;color:#566573;font-size:11px}.k b{font-size:16px}
-.st{font-weight:bold;font-size:11px;padding:1px 6px;border-radius:4px;white-space:nowrap}.st.ok{background:#d5f5e3;color:#1e8449}.st.warn{background:#fdebd0;color:#9c640c}.st.fail{background:#fadbd8;color:#c0392b}
+.st{font-weight:bold;font-size:11px;padding:1px 6px;border-radius:4px;white-space:nowrap}.st.ok{background:#d5f5e3;color:#1e8449}.st.warn{background:#fdebd0;color:#9c640c}.st.fail{background:#fadbd8;color:#c0392b}.st.idle{background:#eaecee;color:#566573}
 .safety{border:2px solid #c0392b;background:#fdedec;padding:10px 12px;border-radius:8px;margin:14px 0}
 pre{white-space:pre-wrap;font:12px/1.45 Consolas,Menlo,monospace;background:#f8f9f9;border:1px solid #d5dbdb;padding:10px;border-radius:6px}
 .svg{overflow-x:auto;border:1px solid #d5dbdb;border-radius:6px}.svg svg{max-width:100%;height:auto}
@@ -470,11 +532,31 @@ ${rows(pk.items, i => `<tr><td><b>${esc(i.role)}</b><br>${esc(i.mfr)} ${esc(i.pn
 <table><tbody>${rows(pk.checks, c => `<tr><td>${dot(c.status)}</td><td><b>${esc(c.name)}</b><br>${esc(c.detail)}</td></tr>`)}</tbody></table>
 <p class="small">Prices are approximate retail for small quantities. Check every datasheet and a current price before buying.</p>` : '<p>No parts mapping for this design.</p>'}
 ${svg ? `<h2>Wiring diagram</h2><div class="svg">${svg.replace(/^<svg[^>]*?width="\d+" height="\d+"/, (m) => m.replace(/ width="\d+" height="\d+"/, ''))}</div>` : ''}
+${assuranceHtml(ctx)}
 <h2>Test plan</h2>
 <pre>${esc(plan)}</pre>
 <p class="small">VEDA Design · ${esc(ctx.title)} · ${esc(ctx.date)}</p>
 </body></html>
 `;
+  }
+
+  /* ---------------------------------------------------------------- standards, DFMEA and model credibility */
+  const PRE = { likely: 'ok', risk: 'warn', fail: 'fail', missing: 'fail', lab: 'idle', supplier: 'idle' };
+  function assuranceHtml(ctx) {
+    if (!As || !ctx.tests || !ctx.tests.length) return '';
+    const rows = (list, f) => list.map(f).join('');
+    const p = As.precheck(ctx), f = As.dfmea(ctx), c = As.credibility(ctx);
+    const badge = (st) => `<span class="st ${PRE[st] || ''}">${esc(As.STATUS[st])}</span>`;
+    return `<h2>Standards pre-check</h2><p class="small">${esc(p.disclaimer)}</p>
+<table><thead><tr><th>Standard</th><th>Requirement</th><th>VEDA screen</th><th>How it was judged</th></tr></thead><tbody>
+${rows(p.rows, x => `<tr><td><b>${esc(As.STANDARDS[x.std].name)}</b></td><td>${esc(x.item)}</td><td>${badge(x.status)}</td><td class="small">${esc(x.how)}</td></tr>`)}</tbody></table>
+<p class="small">Sources: ${p.standards.map(s => `${esc(s.name)}: ${esc(s.src)} (${esc(s.url)})`).join('; ')}.</p>
+<h2>Design FMEA</h2><p class="small">${esc(f.note)}</p>
+<table><thead><tr><th>Failure mode</th><th>Effect</th><th class="num">S</th><th class="num">O</th><th class="num">D</th><th>AP</th><th>Recommended action</th></tr></thead><tbody>
+${rows(f.rows, x => `<tr><td><b>${esc(x.mode)}</b><br><span class="small">${esc(x.cause)}</span></td><td>${esc(x.effect)}</td><td class="num">${x.S}</td><td class="num">${x.O}</td><td class="num">${x.D}</td><td><b>${x.AP}</b></td><td class="small">${esc(x.action)}</td></tr>`)}</tbody></table>
+<h2>Model credibility</h2><p class="small">${esc(c.note)}</p>
+<table><thead><tr><th>Factor</th><th>Level (0–4)</th><th>Evidence</th></tr></thead><tbody>
+${rows(c.factors, x => `<tr><td><b>${esc(x.factor)}</b></td><td>${x.level} · ${esc(x.levelName)}</td><td class="small">${esc(x.evidence)}</td></tr>`)}</tbody></table>`;
   }
 
   /* ---------------------------------------------------------------- everything as files */
@@ -485,7 +567,14 @@ ${svg ? `<h2>Wiring diagram</h2><div class="svg">${svg.replace(/^<svg[^>]*?width
     if (ctx.pick && ctx.pick.items.length) out.push({ name: `${base}-bom.csv`, mime: 'text/csv', text: bomCsv(ctx), label: 'Bill of materials (CSV)' });
     if (svg) out.push({ name: `${base}-wiring.svg`, mime: 'image/svg+xml', text: svg, label: 'Wiring diagram (SVG)' });
     out.push({ name: `${base}-test-plan.txt`, mime: 'text/plain', text: plan, label: 'Test plan' });
+    const guide = assemblyGuide(ctx);
+    if (guide) out.push({ name: `${base}-assembly-guide.txt`, mime: 'text/plain', text: guide, label: 'Assembly guide (step by step)' });
     if (cad) out.push({ name: `${base}-cad.py`, mime: 'text/x-python', text: cad, label: 'CAD script (Python, makes STEP)' });
+    if (As && ctx.tests && ctx.tests.length) {
+      out.push({ name: `${base}-standards-precheck.csv`, mime: 'text/csv', text: '﻿' + As.precheckCsv(ctx), label: 'Standards pre-check (CSV)' });
+      out.push({ name: `${base}-dfmea.csv`, mime: 'text/csv', text: '﻿' + As.dfmeaCsv(ctx), label: 'Design FMEA (CSV)' });
+      out.push({ name: `${base}-credibility.txt`, mime: 'text/plain', text: As.credibilityText(ctx), label: 'Model credibility report' });
+    }
     out.push({ name: `${base}-design.json`, mime: 'application/json', text: JSON.stringify(designJson(ctx), null, 2), label: 'Design data (JSON, for verification)' });
     return out;
   }
@@ -522,7 +611,7 @@ ${svg ? `<h2>Wiring diagram</h2><div class="svg">${svg.replace(/^<svg[^>]*?width
     return out;
   }
 
-  const BuildPack = { bomCsv, wiringSvg, testPlan, cadScript, designJson, specSheet, files, zip, crc32, slug, SAFETY };
+  const BuildPack = { bomCsv, wiringSvg, testPlan, assemblyGuide, cadScript, designJson, specSheet, files, zip, crc32, slug, SAFETY };
   if (typeof module !== 'undefined' && module.exports) module.exports = BuildPack;
   else { root.VEDA = root.VEDA || {}; root.VEDA.BuildPack = BuildPack; }
 })(typeof window !== 'undefined' ? window : globalThis);
