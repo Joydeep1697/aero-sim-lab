@@ -229,6 +229,7 @@
     { name: 'explore', description: 'Try thousands of random combinations around the current design and plot two results against each other, showing the best trade-offs. Result keys per lab: ' + JSON.stringify(Object.fromEntries(labsHere.map(p => [p.id, Object.keys(p.objectives)]))), parameters: { type: 'object', properties: { x: { type: 'string' }, y: { type: 'string' }, n: { type: 'integer' } }, required: ['x', 'y'] }, run: ({ x, y, n }) => { $('explorer').hidden = false; fillExplorerAxes(); $('exX').value = x; $('exY').value = y; const e = runExplorer(Math.min(n || 3000, 20000)); return { tried: e.points.length, passing: e.passing, front: e.front.slice(0, 8).map(p => ({ [x]: +p.x.toFixed(1), [y]: +p.y.toFixed(1) })) }; } },
     { name: 'optimize', description: 'Search thousands of designs in the current lab for the best value of one result key, subject to constraints, and load the winner. Constraint ops: >=, <=, >, <.', parameters: { type: 'object', properties: { objective: { type: 'string' }, constraints: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, op: { type: 'string' }, value: { type: 'number' } } } }, n: { type: 'integer' } }, required: ['objective'] }, run: ({ objective, constraints, n }) => optimizeNow(objective, constraints || [], n) },
     { name: 'get_state', description: 'Current lab, design, results, checks and stress test results.', parameters: { type: 'object', properties: {} }, run: () => summary() },
+    { name: 'design_to_mission', description: 'The autonomous design agent. Give it the user\'s design goal as one sentence (machine, targets, budget, climate). It plans, searches thousands of designs, stress-tests the best 5 in the mission climate, diagnoses each failure, applies engineering fixes, retests, verifies the winner and returns a report; the user watches each step on a timeline. Use it for any request to design something to targets.', parameters: { type: 'object', properties: { goal: { type: 'string', description: 'the design goal in one sentence, in the user\'s words' } }, required: ['goal'] }, run: async ({ goal }) => { await runAgent(goal); return agentBrief(AG.result) || { error: 'no result' }; } },
     // lab-specific tools from each plugin, bound to this page
     ...labsHere.flatMap(p => p.tools.map(t => ({ name: t.name, description: t.description, parameters: t.parameters, run: (args) => t.run(args || {}, app) }))),
   ];
@@ -311,21 +312,100 @@
       const r = setParams(S.lab, changes);
       return `Changed ${r.changed.join(', ')}. ${S.R.checks.filter(c => c.status !== 'ok').map(c => c.name + ': ' + c.detail).join(' ') || 'Every check passes.'}`;
     } });
-  const HELP = 'Just type what you want; I move to the right part by myself. I can change anything by name (“bore to 90”, “24 cells in parallel”, “18 inch props”), switch chemistry or fuel (“make it LFP”, “hydrogen”, “make it a hexacopter”), run “stress test”, “explore cost vs range”, “combine”, or design to targets: “design a scooter battery with 150 km range under $900”, “design a delivery drone that carries 5 kg for 25 minutes”.';
+  const HELP = 'Just type what you want; I move to the right part by myself. I can change anything by name (“bore to 90”, “24 cells in parallel”, “18 inch props”), switch chemistry or fuel (“make it LFP”, “hydrogen”, “make it a hexacopter”), run “stress test”, “explore cost vs range”, “combine”, or design to targets: “design a scooter battery with 150 km range under $900”, “design a delivery drone that carries 5 kg for 25 minutes”. A design goal in one sentence starts the design agent: it plans, searches thousands of designs, stress-tests the best 5, fixes what breaks, verifies and reports. Or tap “Design for me”.';
+
+  /* ---------------- autonomous design agent: one sentence in, a visible step timeline, a verified-by-retest design out ----------------
+     The loop itself is pure (forge/agent-core.js); this part animates it and shows every candidate it tests in the hologram. */
+  const AG = { running: false, result: null, lab: null, env: {}, cands: {} };
+  const EXAMPLES = {
+    battery: 'Design a battery pack for Dubai delivery scooters: 50 °C summers, 150 km a day, under $800.',
+    drone: 'Design a delivery drone that carries 5 kg for 25 minutes in Dubai.',
+    vehicle: 'Design an electric car with 400 km range and 0-100 in 5 s under $45000.',
+    engine: 'Design a 150 kW electric motor under 40 kg.',
+  };
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const paint = (t) => esc(t).replace(/[●✓]/g, '<i class="g">$&</i>').replace(/◐/g, '<i class="y">$&</i>').replace(/✕/g, '<i class="r">$&</i>');
+  function agOpen(goal) {
+    $('agent').hidden = false; $('app').classList.add('agentOn'); $('agEnd').hidden = true; $('agGoal').textContent = '“' + goal + '”';
+    $('agSteps').innerHTML = F.Agent.STEPS.map(st => `<li class="ag s-wait" id="ag_${st.id}"><i class="agi"></i><details><summary><b>${st.name}</b><span class="ags">waiting</span></summary><div class="agl"></div></details></li>`).join('');
+    requestAnimationFrame(resize);
+    if (innerWidth <= 980) $('agent').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function agClose() { $('agent').hidden = true; $('app').classList.remove('agentOn'); requestAnimationFrame(resize); }
+  function showDesign(lab, d, tests) {
+    if (lab !== S.lab) switchLab(lab);
+    S.d[lab] = Object.assign({}, d); S.preset[lab] = null; buildParams(); markPresets(); S.tests = null; recalc();
+    S.tests = tests || null; S.testAt = performance.now(); renderTests();
+  }
+  const testsFor = (lab, d) => Labs.runTests(Labs.get(lab), d, Labs.evaluate(Labs.get(lab), d), AG.env);
+  function stepBody(e) {
+    const list = e.step === 'stress' ? e.data.cands : e.step === 'retest' ? e.data : null;
+    if (list) { AG.cands[e.step] = list; return e.lines.map((l, k) => `<button class="agc" data-step="${e.step}" data-k="${k}" title="Load this design">${paint(l)}</button>`).join(''); }
+    return e.lines.map(l => `<p>${paint(l)}</p>`).join('');
+  }
+  $('agSteps').addEventListener('click', (ev) => {
+    const b = ev.target.closest('.agc'); if (!b || AG.running) return;
+    const c = AG.cands[b.dataset.step][+b.dataset.k];
+    showDesign(AG.lab, c.d, testsFor(AG.lab, c.d));
+    con.say(`Loaded design #${c.i} (${b.dataset.step === 'stress' ? 'before' : 'after'} fixes): ${c.name}.`);
+  });
+  async function runAgent(goal) {
+    if (AG.running) return 'Still working on the last design; watch the timeline.';
+    AG.running = true; AG.result = null; AG.cands = {}; closeExplorer(); agOpen(goal);
+    const s = goal.toLowerCase(); let guess = S.lab; for (const [re, l] of LABWORD) if (re.test(s)) { guess = l; break; }
+    const it = F.Agent.run(goal, { lab: guess, current: S.d[guess], seed: 7 });
+    let prev = null;
+    try {
+      for (;;) {
+        const { value: e, done } = it.next(); if (done) break;
+        const li = $('ag_' + e.step), sum = li.querySelector('.ags');
+        if (e.state === 'run') { li.className = 'ag s-run'; sum.textContent = 'working…'; if (innerWidth > 980) li.scrollIntoView({ block: 'nearest' }); await sleep(260); continue; }
+        if (e.state === 'progress') { sum.textContent = e.summary; if (e.d) showDesign(AG.lab, e.d, e.tests); await sleep(e.d ? 520 : 140); continue; }
+        if (e.step === 'plan') { AG.lab = e.data.lab; AG.env = e.data.env.hot ? { hot: e.data.env.hot } : {}; if (AG.lab !== S.lab) switchLab(AG.lab); }
+        if (e.step === 'report') AG.result = e.data;
+        li.className = 'ag s-' + e.status; sum.textContent = e.summary; li.querySelector('.agl').innerHTML = stepBody(e);
+        if (prev) prev.open = false;
+        prev = li.querySelector('details'); prev.open = true;
+        await sleep(e.step === 'report' ? 0 : 460);
+      }
+    } catch (err) { console.error(err); AG.running = false; return 'The design agent hit an error: ' + (err && err.message || err); }
+    AG.running = false;
+    const r = AG.result; if (!r) return 'Nothing to report.';
+    if (r.winner) showDesign(r.lab, r.winner.d, testsFor(r.lab, r.winner.d));
+    $('ag_verify').querySelector('details').open = true;
+    $('agEnd').hidden = false;
+    return r.text;
+  }
+  /* compact result for VEDA's reasoning service: it writes the explanation, the numbers come from here */
+  const agentBrief = (r) => r && ({ ok: r.ok, fidelity: r.fidelity, lab: r.lab, targets: r.req.constraints.filter(c => c.key !== 'concept'), objective: r.objective, climateC: r.req.env.hot || null,
+    assumptions: r.req.assumptions, notes: r.req.notes, tried: r.tried, passing: r.passing, report: r.text,
+    winner: r.winner && { design: r.winner.name, params: r.winner.d, metrics: r.winner.metrics, stress: r.winner.tests.map(t => `${t.status}: ${t.name} - ${t.headline}`), fixesKept: r.winner.fixes.map(f => `${f.rule} for ${f.test}: ${f.change} (${f.before} -> ${f.after})`), fixesRejected: r.winner.rejected.map(f => `${f.rule}: ${f.why}`), stillOpen: r.winner.open.map(f => `${f.test}: ${f.why}`) },
+    candidates: r.candidates, tightMargins: r.tight, failsWith5CMoreHeat: r.hotBroke });
+  $('agClose').onclick = agClose;
+  $('agStress').onclick = () => con.say(stress());
+  $('agSave').onclick = () => {
+    if (!AG.result) return;
+    const blob = new Blob([JSON.stringify({ generator: 'VEDA Design agent', fidelity: 'concept estimate', goal: AG.result.req.text, ...agentBrief(AG.result) }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'veda-agent-report.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    con.say('Downloaded the agent report as JSON.');
+  };
 
   /* ---------------- VEDA console (shared shell) + online reasoning through the relay ---------------- */
-  const SYSTEM = 'You are VEDA, the engineering design assistant inside VEDA Design, a platform of labs for batteries, combustion engines, electric motors, vehicles (cars, bikes, scooters, trucks), drones (multirotors and VTOL quad-planes) and aircraft. The user is an aeronautical engineer who designs by typing to you. There are no tabs: you decide which lab a request belongs to and open it with switch_lab before changing anything. Use the tools to change designs, run stress tests, explore combinations and optimize; never invent numbers, read them from tool results, and use parameter keys exactly as the tools list them. When asked to design something to targets, use optimize with constraints, then stress_test, then explain the result and what to change. Never hide or soften a failing check. Be concise and concrete: 2 to 5 short sentences, plain text. Results are concept estimates from simplified physics; say so if the user is about to rely on them for real hardware, and warn that high-voltage packs and engines can cause fire, burns and electrocution.';
+  const SYSTEM = 'You are VEDA, the engineering design assistant inside VEDA Design, a platform of labs for batteries, combustion engines, electric motors, vehicles (cars, bikes, scooters, trucks), drones (multirotors and VTOL quad-planes) and aircraft. The user is an aeronautical engineer who designs by typing to you. There are no tabs: you decide which lab a request belongs to and open it with switch_lab before changing anything. Use the tools to change designs, run stress tests, explore combinations and optimize; never invent numbers, read them from tool results, and use parameter keys exactly as the tools list them. When asked to design something to targets (a mission in one sentence), call design_to_mission with the sentence of the user, then explain its report in plain words: what it chose and why, what failed in the stress tests and how it fixed it, what it rejected, and what is still open or tight. For small targeted changes use set_params or optimize. Never hide or soften a failing check. Be concise and concrete: 2 to 5 short sentences, plain text. Results are concept estimates from simplified physics; say so if the user is about to rely on them for real hardware, and warn that high-voltage packs and engines can cause fire, burns and electrocution.';
   const relay = Relay.create({ url: Relay.resolveUrl(location, (() => { try { return localStorage; } catch (e) { return null; } })()) });
   const con = Shell.console({
     log: $('log'), input: $('q'), sendBtn: $('send'), mic: $('mic'), speakBtn: $('spk'), status: $('jstatus'),
     onSend: async (q) => {
       if (forAircraft(q.toLowerCase())) return toAircraft(q);
+      const mission = F.Agent.isMission(q);
       const quick = /^(stress|explore|open|go to|switch|combine|undo)/i.test(q) || q.split(/\s+/).length <= 4;
       if (relay.online && !quick) {
-        const p = con.pending('thinking…');
+        const p = con.pending('thinking…'), before = AG.result;
         try { const text = await relay.ask(q, { system: SYSTEM, state: summary, tools: TOOLS, onProgress: p.update, onThinking: con.thinking }); p.done(text); return; }
-        catch (e) { p.remove(); con.status('VEDA online reasoning is busy; answering offline.'); }
+        catch (e) { p.remove(); con.status('VEDA online reasoning is busy; answering offline.'); if (AG.result && AG.result !== before) return AG.result.text; }   // the agent already ran this turn: give its own report
       }
+      if (mission) return runAgent(q);   // offline: the same agent, with its own plain-words report
       return parser.parse(q) || HELP;
     },
   });
@@ -333,7 +413,9 @@
     await relay.health();
     con.status(relay.online ? 'VEDA online. Ask anything, or design to targets.' : 'VEDA offline command mode: type anything, e.g. “bore to 90”, “stress test”, “design a scooter battery with 150 km range under $900”.');
     const pend = Shell.takePending(PAGE);   // a message typed on the aircraft page that belongs here
+    let link = null; try { link = new URLSearchParams(location.search).get('agent'); } catch (e) { }   // shareable demo: ?agent=<goal> (or ?agent=1 for this lab's example)
     if (pend) { $('q').value = pend.q; con.send(); }
+    else if (link) { $('q').value = link === '1' ? (EXAMPLES[S.lab] || EXAMPLES.battery) : link; setTimeout(() => con.send(), 1500); }
   })();
 
   /* ---------------- wire up ---------------- */
@@ -347,16 +429,17 @@
   });
   addEventListener('hashchange', () => { const h = Shell.hashLab(); if (h && LAB_IDS.includes(h) && h !== S.lab) switchLab(h); });
   $('btnStress').onclick = () => con.say(stress());
+  $('btnAgent').onclick = () => { if (AG.running) return; if (!$('q').value.trim() || !F.Agent.isMission($('q').value)) $('q').value = EXAMPLES[S.lab] || EXAMPLES.battery; con.send(); };
   $('btnExplore').onclick = openExplorer;
   $('exRun').onclick = () => runExplorer();
   $('exClose').onclick = closeExplorer;
   $('exX').onchange = $('exY').onchange = () => runExplorer();
   $('btnCombine').onclick = () => con.say(combine(S.lab === 'drone' ? 'drone' : 'vehicle'));
   $('btnSend').onclick = () => con.say(combine());
-  window.VEDAForge = { S, switchLab, setParam, setParams, stress, combine, parser, optimizeNow, runExplorer, TOOLS, summary };
+  window.VEDAForge = { S, switchLab, setParam, setParams, stress, combine, parser, optimizeNow, runExplorer, TOOLS, summary, runAgent, AG };
 
   resize(); switchLab(S.lab); requestAnimationFrame(frameLoop);
-  if (!Shell.hasPending()) con.say('VEDA ready. Tell me what to build and I bring up the right parts: “design an electric scooter with 120 km range under $1500”, “design a delivery drone that carries 5 kg for 25 minutes”, “bore to 90”, or “make the wing span 40 m”.');
+  if (!Shell.hasPending()) con.say('VEDA ready. Tell me what to build and I bring up the right parts: “design an electric scooter with 120 km range under $1500”, “design a delivery drone that carries 5 kg for 25 minutes”, “bore to 90”, or “make the wing span 40 m”. Give me a whole mission in one sentence and I design it by myself, step by step; or tap “Design for me”.');
   const ps = document.querySelectorAll('#boot p'); ps.forEach((p, i) => setTimeout(() => p.classList.add('on'), 150 + i * 220));
   setTimeout(() => { $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 600); }, 1300);
 })();

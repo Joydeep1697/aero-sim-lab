@@ -59,7 +59,7 @@
     const cost = kwh * (c.cost + k.cost + (d.barrier ? 6 : 0)) + 150 + n * 0.05;
     const res = {
       vnom, vmax, ah, kwh, packKg, volL, whkg: kwh * 1000 / packKg, whl: kwh * 1000 / volL, peakKw, contKw: peakKw * (d.cooling === 'air' ? 0.35 : d.cooling === 'liquid' ? 0.55 : 0.7),
-      range, chargeMin, chargeTemp: ch.t, cycles, lifeKm: cycles * range * 0.9, cost, cells: n, cellWh, cellAh, cellR, packR, tau, enclKg, chem: c, fmt: f, cool: k, encl: e, tgt: t, heatAt,
+      range, chargeMin, chargeTemp: ch.t, cycles, concept: c.note ? 1 : 0, lifeKm: cycles * range * 0.9, cost, cells: n, cellWh, cellAh, cellR, packR, tau, enclKg, chem: c, fmt: f, cool: k, encl: e, tgt: t, heatAt,
     };
     res.checks = [
       { name: 'Voltage class', status: vmax > 1000 ? 'fail' : vmax > 60 ? 'ok' : 'ok', detail: vmax > 1000 ? `${r(vmax, 0)} V max is above common EV systems (1000 V).` : vmax > 60 ? `${r(vnom, 0)} V nominal: high-voltage pack, needs HV safety and isolation monitoring.` : `${r(vnom, 0)} V nominal: low-voltage pack, touch-safe.` },
@@ -74,12 +74,12 @@
   }
 
   const BATTERY_TESTS = [
-    { id: 'desert', name: 'Desert fast charge', desc: '45 °C air, fastest allowed charge 10→80%',
-      run(d, R) { const T = R.heatAt(Math.min(d.chargeC, R.chem.cC) * R.ah, R.chargeMin * 60, 45); return { status: status(T.t, 55, 62), headline: `Peak cell temperature ${r(T.t, 0)} °C`, detail: T.t >= 62 ? 'Too hot: the BMS would cut charging power, and cells age fast above 60 °C. Better cooling or a lower charge rate.' : T.t >= 55 ? 'Hot: charging will be throttled near the end.' : 'Stays in the safe window.', temp: T.t }; } },
+    { id: 'desert', name: 'Desert fast charge', desc: '45 °C air (or the mission heat), fastest allowed charge 10→80%',
+      run(d, R, env) { const amb = Math.max(45, (env && env.hot) || 0), T = R.heatAt(Math.min(d.chargeC, R.chem.cC) * R.ah, R.chargeMin * 60, amb); return { status: status(T.t, 55, 62), headline: `Peak cell temperature ${r(T.t, 0)} °C in ${amb} °C air`, detail: T.t >= 62 ? 'Too hot: the BMS would cut charging power, and cells age fast above 60 °C. Better cooling or a lower charge rate.' : T.t >= 55 ? 'Hot: charging will be throttled near the end.' : 'Stays in the safe window.', temp: T.t }; } },
     { id: 'cold', name: 'Himalayan cold start', desc: '−20 °C, full power demand',
       run(d, R) { const cap = R.chem.cold, pk = R.peakKw / R.chem.coldR * 1.4; return { status: status(pk / R.tgt.kw, 0.8, 0.5, false), headline: `${r(cap * 100, 0)}% capacity, ${r(pk, 0)} kW peak`, detail: `Range drops to about ${r(R.range * cap, 0)} km. ${pk / R.tgt.kw < 0.8 ? 'Not enough power until the pack warms; add a heater.' : 'Power stays usable.'}`, temp: -20 }; } },
-    { id: 'climb', name: 'Ghat hill climb', desc: 'Peak power for 2 minutes at 35 °C',
-      run(d, R) { const I = R.peakKw * 1000 / R.vnom; const T = R.heatAt(I, 120, 35); return { status: status(T.t, 55, 65), headline: `Cells reach ${r(T.t, 0)} °C after 2 min`, detail: T.t >= 65 ? 'Overheats: power would be derated halfway up the climb.' : T.t >= 55 ? 'Warm: some derating near the top.' : 'Holds full power.', temp: T.t }; } },
+    { id: 'climb', name: 'Ghat hill climb', desc: 'Peak power for 2 minutes at 35 °C (or the mission heat)',
+      run(d, R, env) { const I = R.peakKw * 1000 / R.vnom; const T = R.heatAt(I, 120, Math.max(35, (env && env.hot) || 0)); return { status: status(T.t, 55, 65), headline: `Cells reach ${r(T.t, 0)} °C after 2 min`, detail: T.t >= 65 ? 'Overheats: power would be derated halfway up the climb.' : T.t >= 55 ? 'Warm: some derating near the top.' : 'Holds full power.', temp: T.t }; } },
     { id: 'crash', name: 'Crash pulse 30 g', desc: 'Pack mounts and enclosure under a 30 g deceleration',
       run(d, R) { const load = R.packKg * 30 * G / 1000, cap = R.enclKg * R.encl.s * (d.ctp ? 1.3 : 1); const sf = cap / load; return { status: status(sf, 1.5, 1.0, false), headline: `Safety factor ${r(sf, 2)}`, detail: `${r(load, 0)} kN load vs ${r(cap, 0)} kN enclosure capacity (${R.encl.name}${d.ctp ? ', cell-to-pack structural' : ''}).` }; } },
     { id: 'runaway', name: 'Single-cell thermal runaway', desc: 'One cell fails; does the fire spread?',
@@ -188,7 +188,7 @@
       run(d, R) { if (R.kind === 'motor') { const T = R.heat(R.peakKw, 600, 40); return { status: status(T, 170, 190), headline: `Windings reach ${r(T, 0)} °C`, detail: T > 180 ? 'Insulation would fail: the controller must derate.' : 'Holds.', temp: T }; }
         const sf = (R.gasKN * 1.8) / (R.inertiaKN + 1e-9); return { status: status(sf, 2.5, 1.5, false), headline: `Rod inertia load ${r(R.inertiaKN, 1)} kN`, detail: `Rod is sized for gas load (${r(R.gasKN, 0)} kN); inertia margin ${r(sf, 1)}×. ${sf < 2.5 ? 'Lighter pistons or a lower redline.' : ''}` }; } },
     { id: 'desert', name: '48 °C desert tow', desc: 'Continuous high load in extreme heat',
-      run(d, R) { if (R.kind === 'motor') { const T = R.heat(R.contKw, 3600, 48); return { status: status(T, 165, 180), headline: `Windings at ${r(T, 0)} °C`, detail: 'One hour at continuous rating with 48 °C coolant/air.', temp: T }; }
+      run(d, R, env) { if (R.kind === 'motor') { const T = R.heat(R.contKw, 3600, Math.max(48, (env && env.hot) || 0)); return { status: status(T, 165, 180), headline: `Windings at ${r(T, 0)} °C`, detail: 'One hour at continuous rating with 48 °C coolant/air.', temp: T }; }
         const load = R.peakKw * 0.7 * (1 - R.eta) / R.eta * 0.3; const rad = R.L * 40 + (d.fuel === 'diesel' ? 15 : 0); const ratio = load / rad; return { status: status(ratio, 0.9, 1.1), headline: `Cooling demand ${r(ratio * 100, 0)}% of a typical radiator`, detail: ratio > 1.1 ? 'Overheats: needs a bigger radiator or derating.' : 'Coolant stays in range.' }; } },
     { id: 'cold', name: '−30 °C cold start', desc: 'Siberian morning',
       run(d, R) { if (R.kind === 'motor') return { status: d.magnet === 'ferrite' && d.mtype !== 'induction' ? 'warn' : 'ok', headline: d.magnet === 'ferrite' ? 'Ferrite magnets lose coercivity in deep cold' : 'Starts instantly', detail: d.magnet === 'ferrite' ? 'Limit current until warm to avoid cold demagnetisation.' : 'Electric motors do not care about cold starts.' };
@@ -397,7 +397,8 @@
     const worst = R.checks.reduce((a, c) => c.status === 'fail' ? 'fail' : a === 'fail' ? a : c.status === 'warn' ? 'warn' : a, 'ok');
     return Object.assign(R, { verdict: worst });
   }
-  function runTests(lab, d, R) { return LABS[lab].tests.map(t => Object.assign({ id: t.id, name: t.name, desc: t.desc }, t.run(d, R))); }
+  /* env (optional): mission conditions, e.g. { hot: 50 } for a 50 °C summer; tests that depend on heat use the hotter of their own case and env.hot. */
+  function runTests(lab, d, R, env) { return LABS[lab].tests.map(t => Object.assign({ id: t.id, name: t.name, desc: t.desc }, t.run(d, R, env || {}))); }
 
   /* ---- combination explorer: random sweep + Pareto front ---- */
   function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }

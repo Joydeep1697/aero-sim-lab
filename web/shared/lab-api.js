@@ -80,7 +80,7 @@
     if (!R.fidelity) R.fidelity = 'concept estimate';
     return R;
   }
-  const runTests = (p, d, R) => p.tests.map(t => Object.assign({ id: t.id, name: t.name, desc: t.desc }, t.run(d, R)));
+  const runTests = (p, d, R, env) => p.tests.map(t => Object.assign({ id: t.id, name: t.name, desc: t.desc }, t.run(d, R, env || {})));
 
   /* Short spec of a lab's parameters, for tool descriptions (so the online model uses the real keys). */
   const paramSpec = (p) => p.params.map(q => q.type === 'select' ? `${q.k} (${q.options.map(o => o[0]).join('|')})`

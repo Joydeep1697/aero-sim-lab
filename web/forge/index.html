@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VEDA Design — Forge labs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="../shared/veda-shell.css?v=1796470008">
+<link rel="stylesheet" href="../shared/veda-shell.css?v=1796470102">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE  same holographic hangar as the Aero Design Studio, now a forge: every machine VEDA can design
@@ -17,7 +17,42 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif}
 body{overflow:hidden}
 #app{height:100%;display:grid;grid-template-columns:300px minmax(0,1fr) 340px;grid-template-rows:auto minmax(0,1fr) 190px}
-header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:9px 14px;border-bottom:1px solid var(--edge);background:linear-gradient(180deg,rgba(10,30,55,.92),rgba(6,13,24,.6));flex-wrap:wrap}
+header{grid-column:1/-1;grid-row:1}
+#left{grid-column:1;grid-row:2}#view{grid-column:2;grid-row:2}#right{grid-column:3;grid-row:2}#console{grid-row:3}
+#app.agentOn{grid-template-columns:400px minmax(0,1fr) 340px}
+/* the agent timeline sits over the parameters column while it works; the hologram stays in view */
+#agent{grid-column:1;grid-row:2;z-index:5;overflow:auto;padding:12px;background:#06101e;border-right:1px solid var(--edge);display:flex;flex-direction:column;gap:8px}
+#agent[hidden]{display:none}
+.aghead{display:flex;align-items:center;gap:8px}
+.aghead b{font:700 12px Orbitron,sans-serif;letter-spacing:.14em;color:var(--heat)}
+.aghead .btn{margin-left:auto;min-width:44px}
+#agGoal{font-size:12.5px;color:var(--ink);font-style:italic;line-height:1.35}
+#agSteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;position:relative}
+.ag{display:flex;gap:10px;position:relative;padding-bottom:4px}
+.ag::before{content:"";position:absolute;left:8px;top:22px;bottom:-4px;width:2px;background:rgba(90,215,255,.18)}
+.ag:last-child::before{display:none}
+.agi{flex:none;width:18px;height:18px;border-radius:50%;margin-top:12px;border:2px solid rgba(138,163,191,.5);background:#0b1a2e;z-index:1}
+.s-run .agi{border-color:var(--holo);box-shadow:0 0 10px var(--holo);animation:agp 1s ease-in-out infinite}
+.s-ok .agi{background:var(--ok);border-color:var(--ok);box-shadow:0 0 8px var(--ok)}
+.s-warn .agi{background:var(--warn);border-color:var(--warn);box-shadow:0 0 8px var(--warn)}
+.s-fail .agi{background:var(--fail);border-color:var(--fail);box-shadow:0 0 8px var(--fail)}
+.s-skip .agi{opacity:.4}
+@keyframes agp{50%{transform:scale(.7)}}
+.ag details{flex:1;min-width:0}
+.ag summary{cursor:pointer;min-height:44px;padding:8px 0 4px;list-style:none;display:flex;flex-direction:column;gap:2px}
+.ag summary::-webkit-details-marker{display:none}
+.ag summary b{font:700 13px Rajdhani,Inter,sans-serif;letter-spacing:.06em;color:#fff;text-transform:uppercase}
+.s-wait summary b{color:var(--mute)}
+.ags{font-size:12.5px;color:var(--mute);line-height:1.35}
+.s-run .ags{color:var(--holo)}
+.agl{font-size:12px;color:#c4d6ea;line-height:1.4;padding:2px 0 8px}
+.agl p{margin:0 0 5px}
+.agc{display:block;width:100%;text-align:left;font:500 12px/1.35 Inter,sans-serif;color:#c4d6ea;background:rgba(90,215,255,.05);border:1px solid var(--edge);border-radius:8px;padding:6px 8px;margin:0 0 5px;cursor:pointer;min-height:44px}
+.agc:hover,.agc:focus-visible{border-color:var(--holo);outline:none}
+.agl .g{color:var(--ok);font-style:normal}.agl .y{color:var(--warn);font-style:normal}.agl .r{color:var(--fail);font-style:normal}
+.agend{display:flex;gap:6px;flex-wrap:wrap}
+.agend .btn{flex:1 1 140px}
+header{display:flex;align-items:center;gap:12px;padding:9px 14px;border-bottom:1px solid var(--edge);background:linear-gradient(180deg,rgba(10,30,55,.92),rgba(6,13,24,.6));flex-wrap:wrap}
 h1{margin:0;font:900 21px Orbitron,sans-serif;letter-spacing:.05em;color:#fff;text-shadow:0 0 14px rgba(90,215,255,.6);white-space:nowrap}
 h1 span{color:var(--heat);text-shadow:0 0 14px rgba(255,179,71,.6)}
 .presets{display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:none}
@@ -96,9 +131,11 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
 @media (max-width:980px){
   body{overflow:auto}
   #app{display:flex;flex-direction:column;height:auto;min-height:100%}
-  header{position:sticky;top:0;z-index:6}
+  header{position:sticky;top:0;z-index:6;background:#071426}
+  .viewbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.viewbar .btn{flex:none}
   h1{font-size:17px}
   .presets{order:4;flex-basis:100%}
+  #agent{order:1;border:0;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);overflow:visible}
   #now{order:1}
   header{gap:8px 10px}
   h1{font-size:16px}
@@ -135,6 +172,7 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
     <div class="hudTop"><div class="name" id="hName">—</div><div class="sub" id="hSub"></div><span class="verdict" id="hVerdict"></span><span class="veda-fidelity" id="hFid">concept estimate</span></div>
     <div class="hudBig"><b id="hBig">—</b><span id="hBigU"></span></div>
     <div class="viewbar">
+      <button class="btn primary" id="btnAgent" title="VEDA designs it by itself: plan, explore, stress-test, fix, verify">◎ Design for me</button>
       <button class="btn heat" id="btnStress">🔥 Stress test</button>
       <button class="btn" id="btnExplore">✦ Explore combinations</button>
       <button class="btn" id="btnCombine" hidden>⇄ Use my battery + engine</button>
@@ -158,6 +196,12 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
     <h2>Design checks</h2><div id="checks"></div>
     <h2>Stress tests</h2><div id="tests"><p class="note">Tap “Stress test” to torture this design.</p></div>
   </aside>
+  <section id="agent" hidden aria-label="VEDA design agent">
+    <div class="aghead"><b>VEDA AGENT</b><button class="btn" id="agClose" aria-label="Close the agent timeline">✕</button></div>
+    <div id="agGoal"></div>
+    <ol id="agSteps"></ol>
+    <div class="agend" id="agEnd" hidden><button class="btn heat" id="agStress">🔥 Stress test again</button><button class="btn" id="agSave">⬇ Download report</button></div>
+  </section>
   <section id="console" aria-label="VEDA console">
     <div id="log" aria-live="polite"></div>
     <div class="ask">
@@ -167,18 +211,19 @@ select{width:100%;background:#0b1a2e;color:var(--ink);border:1px solid var(--edg
     </div>
   </section>
 </div>
-<script src="forge-core.js?v=1796470008"></script>
-<script src="drone-core.js?v=1796470008"></script>
-<script src="../shared/lab-api.js?v=1796470008"></script>
-<script src="../shared/project-store.js?v=1796470008"></script>
-<script src="../shared/relay-client.js?v=1796470008"></script>
-<script src="../shared/offline-parser.js?v=1796470008"></script>
-<script src="../shared/holo.js?v=1796470008"></script>
-<script src="../shared/veda-shell.js?v=1796470008"></script>
-<script src="../labs/battery.js?v=1796470008"></script>
-<script src="../labs/engine.js?v=1796470008"></script>
-<script src="../labs/vehicle.js?v=1796470008"></script>
-<script src="../labs/drone.js?v=1796470008"></script>
-<script src="forge.js?v=1796470008"></script>
+<script src="forge-core.js?v=1796470102"></script>
+<script src="drone-core.js?v=1796470102"></script>
+<script src="agent-core.js?v=1796470102"></script>
+<script src="../shared/lab-api.js?v=1796470102"></script>
+<script src="../shared/project-store.js?v=1796470102"></script>
+<script src="../shared/relay-client.js?v=1796470102"></script>
+<script src="../shared/offline-parser.js?v=1796470102"></script>
+<script src="../shared/holo.js?v=1796470102"></script>
+<script src="../shared/veda-shell.js?v=1796470102"></script>
+<script src="../labs/battery.js?v=1796470102"></script>
+<script src="../labs/engine.js?v=1796470102"></script>
+<script src="../labs/vehicle.js?v=1796470102"></script>
+<script src="../labs/drone.js?v=1796470102"></script>
+<script src="forge.js?v=1796470102"></script>
 </body>
 </html>

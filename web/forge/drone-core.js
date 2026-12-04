@@ -231,13 +231,13 @@
     return ambient + q / hA * (1 - Math.exp(-secs / tau));
   }
   const DRONE_TESTS = [
-    { id: 'heat', name: 'Dubai heat 50 °C', desc: 'Full flight in 50 °C air (11% thinner than standard)',
-      run(d, R) {
-        const rho = rhoAt(50), P = R.perf(rho, R.vnom, R.W), tw = P.Tmax / R.W;
+    { id: 'heat', name: 'Dubai heat 50 °C', desc: 'Full flight in 50 °C air (11% thinner than standard), or the mission heat if hotter',
+      run(d, R, env) {
+        const hot = Math.max(50, (env && env.hot) || 0), rho = rhoAt(hot), P = R.perf(rho, R.vnom, R.W), tw = P.Tmax / R.W;
         const vtol = d.config === 'vtol', pAvg = vtol ? R.pCruise * Math.sqrt(RHO0 / rho) : P.pHover;   // a quad-plane spends most of the flight in cruise
         const tFlight = P.canHover ? R.usableWh / pAvg * 3600 : 0;
-        const Tpack = heatUp(R, 50, tFlight, pAvg / R.vnom);
-        const Tmot = motorTemp(50, P.Ph1 / (ETA_M * ETA_ESC), d.motorW, rho);
+        const Tpack = heatUp(R, hot, tFlight, pAvg / R.vnom);
+        const Tmot = motorTemp(hot, P.Ph1 / (ETA_M * ETA_ESC), d.motorW, rho);
         const st = [status(tw, d.config === 'vtol' ? 1.4 : 1.7, d.config === 'vtol' ? 1.15 : 1.3, false), status(Tpack, R.cell.tmax - 5, R.cell.tmax), status(Tmot, 100, 120)];
         const worst = st.includes('fail') ? 'fail' : st.includes('warn') ? 'warn' : 'ok';
         return { status: worst, headline: P.canHover ? `Pack ${r(Tpack, 0)} °C, motors ${r(Tmot, 0)} °C, thrust/weight ${r(tw, 2)}` : 'Cannot take off in the heat', temp: Tpack, motorTemp: Tmot,
