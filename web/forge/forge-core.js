@@ -187,9 +187,11 @@
     { id: 'redline', name: 'Redline abuse', desc: 'Held at redline, full load, 10 min',
       run(d, R) { if (R.kind === 'motor') { const T = R.heat(R.peakKw, 600, 40); return { status: status(T, 170, 190), headline: `Windings reach ${r(T, 0)} °C`, detail: T > 180 ? 'Insulation would fail: the controller must derate.' : 'Holds.', temp: T }; }
         const sf = (R.gasKN * 1.8) / (R.inertiaKN + 1e-9); return { status: status(sf, 2.5, 1.5, false), headline: `Rod inertia load ${r(R.inertiaKN, 1)} kN`, detail: `Rod is sized for gas load (${r(R.gasKN, 0)} kN); inertia margin ${r(sf, 1)}×. ${sf < 2.5 ? 'Lighter pistons or a lower redline.' : ''}` }; } },
-    { id: 'desert', name: '48 °C desert tow', desc: 'Continuous high load in extreme heat',
-      run(d, R, env) { if (R.kind === 'motor') { const T = R.heat(R.contKw, 3600, Math.max(48, (env && env.hot) || 0)); return { status: status(T, 165, 180), headline: `Windings at ${r(T, 0)} °C`, detail: 'One hour at continuous rating with 48 °C coolant/air.', temp: T }; }
-        const load = R.peakKw * 0.7 * (1 - R.eta) / R.eta * 0.3; const rad = R.L * 40 + (d.fuel === 'diesel' ? 15 : 0); const ratio = load / rad; return { status: status(ratio, 0.9, 1.1), headline: `Cooling demand ${r(ratio * 100, 0)}% of a typical radiator`, detail: ratio > 1.1 ? 'Overheats: needs a bigger radiator or derating.' : 'Coolant stays in range.' }; } },
+    { id: 'desert', name: 'Desert tow', desc: 'Continuous high load in 48 °C air (or the mission heat)',
+      run(d, R, env) { const amb = Math.max(48, (env && env.hot) || 0);
+        if (R.kind === 'motor') { const T = R.heat(R.contKw, 3600, amb); return { status: status(T, 165, 180), headline: `Windings at ${r(T, 0)} °C in ${amb} °C air`, detail: `One hour at continuous rating with ${amb} °C coolant/air.`, temp: T }; }
+        // a radiator rejects heat in proportion to (coolant 105 °C - air): the typical size below is for 48 °C air
+        const load = R.peakKw * 0.7 * (1 - R.eta) / R.eta * 0.3; const rad = (R.L * 40 + (d.fuel === 'diesel' ? 15 : 0)) * (105 - amb) / (105 - 48); const ratio = load / rad; return { status: status(ratio, 0.9, 1.1), headline: `Cooling demand ${r(ratio * 100, 0)}% of a typical radiator in ${amb} °C air`, detail: ratio > 1.1 ? 'Overheats: needs a bigger radiator or derating.' : 'Coolant stays in range.' }; } },
     { id: 'cold', name: '−30 °C cold start', desc: 'Siberian morning',
       run(d, R) { if (R.kind === 'motor') return { status: d.magnet === 'ferrite' && d.mtype !== 'induction' ? 'warn' : 'ok', headline: d.magnet === 'ferrite' ? 'Ferrite magnets lose coercivity in deep cold' : 'Starts instantly', detail: d.magnet === 'ferrite' ? 'Limit current until warm to avoid cold demagnetisation.' : 'Electric motors do not care about cold starts.' };
         const ok = R.fuel.si ? true : d.cr >= 16; return { status: d.fuel === 'e85' ? 'warn' : ok ? 'ok' : 'fail', headline: d.fuel === 'e85' ? 'E85 struggles below −15 °C' : ok ? 'Starts' : 'Will not start without glow plugs/heater', detail: !R.fuel.si ? `Diesel at ${d.cr}:1 ${ok ? 'self-ignites with glow plugs.' : 'needs ~16:1 for reliable cold starts.'}` : 'Spark ignition with cold-start enrichment.' }; } },
@@ -267,6 +269,13 @@
         : { name: 'Rollover resistance', status: status(res.ssf, 1.15, 1.0, false), detail: `Static stability factor ${r(res.ssf, 2)} (tyres grip ~1.0 g; below that it tips before sliding).` },
       { name: 'Mass', status: 'ok', detail: `${r(mass, 0)} kg kerb (frame ${r(frameKg, 0)} kg, powertrain ${r(ptKg, 0)} kg).` },
     ];
+    /* realism: geometry has to fit the body, and figures beyond today's production vehicles are marked as concepts */
+    const wbLo = b.bike ? 1.15 : b.wb * 0.8, wbHi = b.bike ? 1.8 : b.wb * 1.2;
+    res.checks.push({ name: 'Wheelbase fits the body', status: d.wb < wbLo || d.wb > wbHi ? 'fail' : 'ok', detail: `${r(d.wb, 2)} m (a ${b.name.toLowerCase()} is ${r(wbLo, 2)}–${r(wbHi, 2)} m).` });
+    if (!b.bike) res.checks.push({ name: 'Crumple zone fits the nose', status: status(d.crush / b.crush, 1.3, 1.5), detail: `${d.crush} mm (typical ${b.crush} mm for a ${b.name.toLowerCase()}; much longer needs a longer front end).` });
+    const lowDrag = d.aero < 0.78, densePack = ev && d.packWhkg > 220;
+    res.concept = lowDrag || densePack ? 1 : 0;
+    if (res.concept) res.checks.push({ name: 'Beyond production vehicles', status: 'warn', detail: [lowDrag ? `drag area ${r(cda, 2)} m² is below the slipperiest production cars (about 0.78 × a typical ${b.name.toLowerCase()})` : '', densePack ? `${d.packWhkg} Wh/kg is above today's best production packs (about 220 Wh/kg)` : ''].filter(Boolean).join('; ') + '. Concept figures.' });
     return res;
   }
 
@@ -278,11 +287,12 @@
     { id: 'crash', name: 'Frontal crash 50 km/h', desc: 'Average deceleration through the crumple zone',
       run(d, R) { if (R.body.bike) return { status: 'warn', headline: 'Riders are not protected by structure', detail: 'Two-wheelers rely on gear and airbag vests.' };
         const crush = d.crush / 1000, gAvg = (50 / 3.6) ** 2 / (2 * crush) / G; return { status: status(gAvg, 20, 30), headline: `${r(gAvg, 1)} g average`, detail: `${d.crush} mm crumple zone. ${gAvg > 20 ? 'Lengthen the crumple zone.' : 'Within survivable limits.'}` }; } },
-    { id: 'ghat', name: 'Ghat climb', desc: '8% grade at 60 km/h, full load, 15 min',
-      run(d, R) { const v = 60 / 3.6, need = (R.testMass * G * (0.08 + R.body.crr) + 0.5 * RHO_AIR * R.cda * v * v) * v / 1000; const avail = R.ev ? d.motorKw * 0.55 : d.engKw * 0.8;
-        return { status: status(need / avail, 0.85, 1.0), headline: `Needs ${r(need, 0)} kW of ${r(avail, 0)} kW continuous`, detail: need > avail ? 'Slows down on the climb.' : 'Climbs at speed.' }; } },
-    { id: 'heat', name: '46 °C Rajasthan summer', desc: 'Range with full AC in extreme heat',
-      run(d, R) { const k = R.ev ? (R.body.bike ? 0.95 : 0.8) : 0.9; return { status: status(R.range * k, R.body.bike ? 50 : 200, R.body.bike ? 25 : 100, false), headline: `Range ${r(R.range * k, 0)} km`, detail: R.ev ? 'AC and battery cooling cost energy.' : 'AC load raises fuel use about 10%.' }; } },
+    { id: 'ghat', name: 'Ghat climb', desc: '8% grade at 60 km/h (scooters 40 km/h), full load, 15 min',
+      run(d, R) { const kmh = d.body === 'scooter' ? 40 : 60, v = kmh / 3.6, need = (R.testMass * G * (0.08 + R.body.crr) + 0.5 * RHO_AIR * R.cda * v * v) * v / 1000; const avail = R.ev ? d.motorKw * 0.55 : d.engKw * 0.8;
+        return { status: status(need / avail, 0.85, 1.0), headline: `Needs ${r(need, 1)} kW of ${r(avail, 1)} kW continuous at ${kmh} km/h`, detail: need > avail ? 'Slows down on the climb.' : 'Climbs at speed.', need, avail }; } },
+    { id: 'heat', name: 'Summer heat with AC', desc: 'Range with full AC in 46 °C air (Rajasthan summer), or the mission heat',
+      run(d, R, env) { const amb = Math.max(46, (env && env.hot) || 0), x = amb - 46;   // each degree above 46 °C adds AC and cooling load
+        const k = R.ev ? (R.body.bike ? 0.95 - 0.004 * x : 0.8 - 0.01 * x) : 0.9 - 0.005 * x; return { status: status(R.range * k, R.body.bike ? 50 : 200, R.body.bike ? 25 : 100, false), headline: `Range ${r(R.range * k, 0)} km in ${amb} °C`, detail: R.ev ? 'AC and battery cooling cost energy.' : `AC load raises fuel use about ${r((1 / k - 1) * 100, 0)}%.`, temp: amb }; } },
     { id: 'corner', name: 'Emergency swerve', desc: 'Moose test at 70 km/h',
       run(d, R) { if (R.body.bike) return { status: 'ok', headline: 'Lean limited by tyre grip', detail: 'Bikes lean instead of rolling over.' };
         return { status: status(R.ssf, 1.15, 1.0, false), headline: R.ssf < 1 ? 'Tips over before the tyres slide' : 'Slides before it tips', detail: `Stability factor ${r(R.ssf, 2)}. ${R.ssf < 1.15 ? 'Lower the centre of gravity (battery in the floor helps).' : ''}` }; } },

@@ -938,7 +938,6 @@ function toOBJ() {
   });
   return out;
 }
-let downloads = null;
 /* ---- CFD export: watertight half-model surface (STL) + flight condition for OpenFOAM ---- */
 function cfdGeometry() {
   const tris = [], f = D.fus, w = D.wing, wst = R.wst, bwb = D.cls === 'bwb';
@@ -991,7 +990,6 @@ function cfdPackage(speed) {
     stl: toSTL(cfdGeometry()) };
 }
 async function saveText(name, data, msg) {
-  if (downloads) { try { await downloads.save({ filename: name, data }); say(msg); } catch (e) { say('The download was cancelled.'); } return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); say(msg);
 }
 async function exportCFD() {
@@ -1023,7 +1021,6 @@ function cfdCpAt(x, y, z) {
 }
 $('export').onclick = async () => {
   const name = (D.name || 'aircraft').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.obj', data = toOBJ();
-  if (downloads) { try { await downloads.save({ filename: name, data }); say(`Exported ${name}: opens in Blender, Fusion 360 or any CAD viewer.`); } catch (e) { say('The download was cancelled.'); } return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/plain' })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
   say(`Exported ${name}: opens in Blender, Fusion 360 or any CAD viewer.`);
 };
@@ -1037,8 +1034,6 @@ document.querySelector('.mobileTabs').addEventListener('click', e => { const t =
 $('params').addEventListener('input', onParam); $('params').addEventListener('change', onParam);
 
 /* ================= VEDA ================= */
-let sample = null, tts = null;
-const history = [];
 /* The console is the shared VEDA shell console (web/shared/veda-shell.js); created on first use. */
 let vcon = null;
 function con() {
@@ -1047,8 +1042,8 @@ function con() {
   vcon = VEDA.Shell.console({
     log: $('log'), input: $('q'), form: $('ask'), speakBtn: $('voice'), status: $('jstatus'), orb: $('orb'),
     cls: { me: 'you', veda: 'jv' }, speakLabels: ['Voice off', 'Voice on'],
-    speak: (t) => tts ? tts.speak(t.slice(0, 1900), { voice: 'glassy', rate: 1.05 }).catch(() => { }) : ('speechSynthesis' in window ? browserSpeak(t) : null),
-    stopSpeaking: () => { if (tts) tts.stop(); else if ('speechSynthesis' in window) speechSynthesis.cancel(); },
+    speak: (t) => ('speechSynthesis' in window ? browserSpeak(t) : null),
+    stopSpeaking: () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); },
     onSend: (q) => onAsk(q),
   });
   return vcon;
@@ -1171,16 +1166,6 @@ const TOOLS = [
   { name: 'export_cfd', description: 'Download the 3D OpenFOAM package (watertight half-model STL + flight condition JSON) for cfd/aircraft3d.py.', inputSchema: { type: 'object', properties: {} }, execute: async () => { await exportCFD(); return { ok: true }; } },
   { name: 'set_view', description: 'Camera: top, side or 3q.', inputSchema: { type: 'object', properties: { view: { type: 'string', enum: ['top', 'side', '3q'] } } }, execute: ({ view: v }) => { frame(v || '3q'); return { ok: true }; } },
 ];
-async function askHost(q) {
-  history.push({ role: 'user', content: q });
-  while (history.length > 14) history.shift();
-  if (history[0].role !== 'user') history.shift();
-  const msgs = [{ role: 'user', content: SYSTEM + '\n\nCurrent results: ' + JSON.stringify(summary()) + '\n\n(Conversation follows.)' }, { role: 'assistant', content: 'Understood.' }, ...history];
-  const p = document.createElement('p'); p.className = 'jv'; p.textContent = '…'; $('log').appendChild(p);
-  const r = await sample(msgs, { tools: TOOLS, cache: false, onText: ({ text }) => { p.textContent = text; $('log').scrollTop = 1e9; } });
-  p.textContent = r.text; history.push({ role: 'assistant', content: r.text });
-  if (con().speakOn && tts) tts.speak(r.text.slice(0, 1900), { voice: 'glassy', rate: 1.05 }).catch(() => { });
-}
 
 /* ---- online reasoning through the shared VEDA relay client (the key stays server-side) ---- */
 const relay = VEDA.Relay.create({ url: VEDA.Relay.resolveUrl(location, (() => { try { return localStorage; } catch (e) { return null; } })()), maxRounds: 6 });
@@ -1193,7 +1178,7 @@ async function askCore(q) {
   } catch (e) { p.remove(); throw e; }
 }
 async function connectCore() {
-  if (!sample) { await relay.health(); con().status(relay.online ? 'VEDA online. Ask anything about your design.' : OFFLINE_HINT); }
+  await relay.health(); con().status(relay.online ? 'VEDA online. Ask anything about your design.' : OFFLINE_HINT);
   const pend = VEDA.Shell.takePending('studio/index.html');   // a message typed on the Forge page that belongs here
   if (pend) { $('q').value = pend.q; con().send(); }
 }
@@ -1282,14 +1267,12 @@ const offline = VEDA.Offline.create()
 async function onAsk(q) {
   const ground = groundLab(q); if (ground) return toGround(ground, q);
   try {
-    if (sample) { await askHost(q); return; }
     if (relay.online) {
       try { await askCore(q); return; }
       catch (err) { say(err.code === 'rate_limited' ? 'My reasoning core is busy, so this one ran offline.' : 'My reasoning core is not answering right now, so this one ran offline.'); }
     }
     return offline.parse(q);
   } catch (err) {
-    if (err && err.code === 'not_granted') { sample = null; con().status('VEDA is in offline command mode.'); return offline.parse(q); }
     if (err && err.code === 'rate_limited') return 'I need a moment; too many requests. Try again shortly.';
     return offline.parse(q);
   }
@@ -1328,13 +1311,8 @@ VEDA.Shell.projectMenu({
   if (quick) { boot.remove(); return; }
   lines.forEach((p, i) => setTimeout(() => p.classList.add('on'), 250 + i * 320));
   setTimeout(() => { boot.style.opacity = 0; setTimeout(() => boot.remove(), 650); }, 250 + lines.length * 320 + 450); })();
-say(`Good evening. ${restored ? (D.name || 'Your last design') + ' restored from your project' : A.PRESETS.narrowbody.name + ' loaded'}: ${t1(R.W0)} take-off weight, cruise L/D ${R.LD.toFixed(1)}. Drag any slider, pick a class above, or tell me what to build.`);
+say(`${(h => h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening')(new Date().getHours())}. ${restored ? (D.name || 'Your last design') + ' restored from your project' : A.PRESETS.narrowbody.name + ' loaded'}: ${t1(R.W0)} take-off weight, cruise L/D ${R.LD.toFixed(1)}. Drag any slider, pick a class above, or tell me what to build.`);
 con().status('Connecting VEDA…');
-if (window.claude && window.claude.use) {
-  window.claude.use('sample').then(s => { if (s) { sample = s; con().status('VEDA online. Ask anything about your design.'); } }).catch(() => { });
-  window.claude.use('tts').then(t => { if (t) { tts = t; $('voice').hidden = false; } }).catch(() => { });
-  window.claude.use('downloads').then(d => { if (d) downloads = d; }).catch(() => { });
-}
 setTimeout(connectCore, 600);
 
 /* ================= CFD lab ================= */

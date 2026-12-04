@@ -37,15 +37,15 @@
   /* result keys in words */
   const KEY = {
     range: ['range', 'km'], rangeKm: ['range', 'km'], cost: ['cost', 'USD'], packKg: ['pack mass', 'kg'], mass: ['mass', 'kg'],
-    peakKw: ['peak power', 'kW'], peakTq: ['peak torque', 'Nm'], t100: ['0–100 km/h', 's'], vmax: ['top speed', 'km/h'],
+    peakKw: ['peak power', 'kW'], peakRpm: ['peak-power speed', 'rpm'], peakTq: ['peak torque', 'Nm'], t100: ['0–100 km/h', 's'], vmax: ['top speed', 'km/h'],
     enduranceMin: ['flight time', 'min'], chargeMin: ['fast charge 10–80%', 'min'], cycles: ['cycle life', 'cycles'], kwh: ['energy', 'kWh'],
     whkg: ['pack density', 'Wh/kg'], kwkg: ['power density', 'kW/kg'], eta: ['efficiency', ''], whkm: ['consumption', 'Wh/km'],
     vnom: ['voltage', 'V'], maxPayload: ['max payload', 'kg'], tw: ['thrust/weight', ''], concept: ['unproven technology', ''],
   };
   const keyName = (k) => (KEY[k] || [k])[0];
-  const valText = (k, v) => { const u = (KEY[k] || [k, ''])[1]; return u === 'USD' ? '$' + fmt(v, 0) : nice(v) + (u ? ' ' + u : ''); };
+  const valText = (k, v) => { const u = (KEY[k] || [k, ''])[1]; return u === 'USD' ? '$' + fmt(v, 0) : (u === 's' || u === 'min') && Math.abs(v) < 100 ? fmt(v, 1) + ' ' + u : nice(v) + (u ? ' ' + u : ''); };   // times keep a decimal: 13.8 s is not 14 s
   const opText = (op) => op === '>=' ? '≥' : op === '<=' ? '≤' : op;
-  const consText = (c) => c.key === 'concept' ? 'only cells in mass production' : `${keyName(c.key)} ${opText(c.op)} ${valText(c.key, c.value)}`;
+  const consText = (c) => c.key === 'concept' ? 'only technology in production today' : `${keyName(c.key)} ${opText(c.op)} ${valText(c.key, c.value)}`;
   const meets = (R, c) => { const v = R[c.key]; return v != null && isFinite(v) && (c.op === '<' ? v < c.value : c.op === '>' ? v > c.value : c.op === '<=' ? v <= c.value : v >= c.value); };
 
   /* ================================================================ 1. PLAN: sentence -> mission */
@@ -112,8 +112,22 @@
       const t = s.match(/scooter|motor ?bike|motorcycle|\bbike\b|truck|pickup|\bsuv\b|supercar|hypercar|hatch|sedan|\bcar\b/);
       req.fixed.body = t ? (t[0] === 'scooter' ? 'scooter' : /bike|motorcycle/.test(t[0]) ? 'bike' : /truck|pickup/.test(t[0]) ? 'truck' : t[0] === 'suv' ? 'suv' : /super|hyper/.test(t[0]) ? 'super' : t[0] === 'hatch' ? 'hatch' : 'sedan') : (cur.body || 'sedan');
       req.fixed.pt = /electric|\bev\b|battery/.test(s) ? 'ev' : /petrol|diesel|combustion|gasoline|\bice\b|engine/.test(s) ? 'ice' : (cur.pt || 'ev');
+      if (!/concept|future|record/.test(s)) add('concept', '<=', 0);   // production-level drag and pack density unless a concept is asked for
+      // no performance target given: a usable minimum for this kind of vehicle, so the cheapest answer is not a car that cannot climb a hill
+      if (!has('t100') && !has('vmax')) {
+        const body = req.fixed.body, floor = body === 'scooter' ? null : body === 'super' ? 4 : body === 'bike' ? 20 : body === 'truck' ? 15 : 14;
+        if (floor) { add('t100', '<=', floor); req.assumptions.push(`No acceleration target given, so 0–100 km/h in ${floor} s or less (a usable ${optName('vehicle', 'body', body).toLowerCase()}).`); }
+        else { add('vmax', '>=', 45); req.assumptions.push('No speed target given, so a top speed of at least 45 km/h (a usable scooter).'); }
+      }
     }
-    if (lab === 'engine') req.fixed.type = /motor|electric/.test(s) ? 'motor' : /engine|petrol|diesel|cylinder|turbo/.test(s) ? 'ice' : (cur.type || 'motor');
+    if (lab === 'engine') {
+      req.fixed.type = /motor|electric/.test(s) ? 'motor' : /engine|petrol|diesel|cylinder|turbo/.test(s) ? 'ice' : (cur.type || 'motor');
+      if (req.fixed.type === 'ice') {
+        const fuel = /petrol|gasoline|\bgas engine/.test(s) ? 'petrol' : /diesel/.test(s) ? 'diesel' : /\be85\b|ethanol/.test(s) ? 'e85' : /\bcng\b|natural gas/.test(s) ? 'cng' : /hydrogen|\bh2\b/.test(s) ? 'h2' : null;
+        if (fuel) req.fixed.fuel = fuel;
+        if (/truck|lorry|\bbus\b|tractor|generator|genset|marine|boat|ship|heavy.?duty/.test(s) && !has('peakRpm')) { add('peakRpm', '<=', 5000); req.assumptions.push('Heavy-duty use: peak power below 5,000 rpm, for long life at high load.'); }
+      }
+    }
     if (lab === 'drone') {
       const cfg = /vtol|quad-?plane|fixed.?wing/.test(s) ? 'vtol' : /octo/.test(s) ? 'octo' : /hexa/.test(s) ? 'hexa' : /\bquad/.test(s) ? 'quad' : null;
       if (cfg) req.fixed.config = cfg;
@@ -231,9 +245,12 @@
           { label: 'Fatigue-resistant material', tries: choose('mat', ['hss', 'cf', 'ti']) }] },
       crash: { cause: (d) => `Stopping from 50 km/h in ${d.crush} mm of crumple zone averages ${fmt((50 / 3.6) ** 2 / (2 * d.crush / 1000) / 9.81, 0)} g on the occupants.`,
         rules: [{ label: 'Longer crumple zone', tries: (d) => [100, 200, 300].map(x => ({ crush: d.crush + x })) }], stuck: 'Two-wheelers have no crumple zone: riders rely on gear and airbag vests.' },
-      ghat: { cause: (d, R) => `Climbing 8% at 60 km/h fully loaded needs more than the ${R.ev ? `${fmt(d.motorKw * 0.55, 0)} kW the motor can give continuously` : `${fmt(d.engKw * 0.8, 0)} kW the engine can hold`}.`,
-        rules: [{ label: 'More motor power', tries: only(d => d.pt === 'ev', scale('motorKw', [1.2, 1.4, 1.7])) }, { label: 'More engine power', tries: only(d => d.pt !== 'ev', scale('engKw', [1.2, 1.4, 1.7])) }] },
-      heat: { cause: (d, R, t, ctx) => `In extreme heat the air-conditioning and battery cooling take ${R.ev ? 'about 20%' : 'about 10%'} of the energy, so range falls to ${t.headline.replace(/^Range /, '')}.`,
+      ghat: { cause: (d, R, t) => `Climbing 8% at ${d.body === 'scooter' ? 40 : 60} km/h fully loaded needs ${t && t.need ? fmt(t.need, 1) + ' kW, more than' : 'more than'} the ${R.ev ? `${fmt(d.motorKw * 0.55, 1)} kW the motor can give continuously` : `${fmt(d.engKw * 0.8, 0)} kW the engine can hold`}.`,
+        rules: [
+          // size the motor for the hill itself (continuous = 55% of peak, used to at most 80% on the hill), then also with a slightly bigger battery to hold the range
+          { label: 'Motor sized for the climb', tries: only(d => d.pt === 'ev', (d, R, t) => { if (!t || !t.need) return scale('motorKw', [1.2, 1.4, 1.7])(d); const kw = Math.ceil(t.need / 0.55 / 0.8); return kw <= d.motorKw ? [] : [{ motorKw: kw }, { motorKw: kw, kwh: +(d.kwh * 1.1).toFixed(1) }, { motorKw: kw, kwh: +(d.kwh * 1.2).toFixed(1) }]; }) },
+          { label: 'Engine sized for the climb', tries: only(d => d.pt !== 'ev', (d, R, t) => { if (!t || !t.need) return scale('engKw', [1.2, 1.4, 1.7])(d); const kw = Math.ceil(t.need / 0.8 / 0.8); return kw <= d.engKw ? [] : [{ engKw: kw }, { engKw: kw, tank: Math.round(d.tank * 1.15) }]; }) }] },
+      heat: { cause: (d, R, t, ctx) => { const x = hotOf(ctx, 46) - 46, k = R.ev ? (R.body.bike ? 0.95 - 0.004 * x : 0.8 - 0.01 * x) : 0.9 - 0.005 * x; return `In ${hotOf(ctx, 46)} °C heat the air-conditioning and ${R.ev ? 'battery cooling take' : 'engine cooling take'} about ${fmt((1 - k) * 100, 0)}% of the energy, so range falls to ${t.headline.replace(/^Range /, '')}.`; },
         rules: [{ label: 'Bigger battery', tries: only(d => d.pt === 'ev', scale('kwh', [1.15, 1.3, 1.5])) }, { label: 'Bigger tank', tries: only(d => d.pt !== 'ev', scale('tank', [1.2, 1.4])) },
           { label: 'Lower drag', tries: scale('aero', [0.92, 0.85]) }] },
       corner: { cause: (d, R) => `The body's track is narrow for its centre of gravity (stability factor ${fmt(R.ssf, 2)}), so it tips before the tyres slide.`, rules: [], stuck: 'Set by the body shape: choose a lower, wider body (a battery in the floor helps).' },
@@ -255,6 +272,8 @@
     drone: {
       heat: { cause: (d, R, t, ctx) => { const hot = hotOf(ctx, 50), thin = (1 - F.Drone.rhoAt(hot) / 1.225) * 100; return `At ${hot} °C the air is ${fmt(thin, 0)}% thinner, so every prop spins faster for the same lift. ${t.motorTemp >= 100 ? `The motors run at ${fmt(t.motorTemp, 0)} °C, too close to their ${d.motorW} W rating. ` : ''}${t.temp >= R.cell.tmax - 5 ? `The pack reaches ${fmt(t.temp, 0)} °C, against a ${R.cell.tmax} °C cell limit, because hover current heats its resistance.` : ''}`.trim(); },
         rules: [{ label: 'Bigger motors', tries: only((d, R, t) => t.motorTemp >= 100, scale('motorW', [1.25, 1.5, 2])) },
+          // bigger motors weigh more and can cost flight time: also try them with a bigger battery to win it back
+          { label: 'Bigger motors and battery', tries: only((d, R, t) => t.motorTemp >= 100, (d) => [1.25, 1.5].flatMap(fm => [1.1, 1.2, 1.35].map(fb => ({ motorW: Math.round(d.motorW * fm), mah: Math.round(d.mah * fb / 100) * 100 })))) },
           { label: 'Bigger battery (less current per cell)', tries: only((d, R, t) => t.temp >= R.cell.tmax - 5, scale('mah', [1.25, 1.5, 2])) },
           { label: 'Bigger props on a bigger frame', tries: (d) => [1.1, 1.2].map(f => ({ propD: d.propD * f, frame: d.frame * f })) },
           { label: 'Bigger motors', tries: scale('motorW', [1.25, 1.5]) }] },
@@ -378,21 +397,21 @@
 
     /* 2. EXPLORE */
     yield { step: 'explore', state: 'run' };
-    const starts = startsFor(req); let pool = [], tried = 0;
+    const starts = startsFor(req), keepKeys = Object.keys(req.fixed).concat(req.keep); let pool = [], tried = 0;   // the mission's fixed choices (fuel, layout, body...) are never searched over
     for (let i = 0; i < starts.length; i++) {
-      const ex = F.explore(lab, starts[i].d, nPer, obj, 'cost', { constraints: cons, seed: seed + 101 * i, keep: req.keep });
+      const ex = F.explore(lab, starts[i].d, nPer, obj, 'cost', { constraints: cons, seed: seed + 101 * i, keep: keepKeys });
       tried += ex.points.length; for (const p of ex.points) if (p.ok) pool.push(p);
       yield { step: 'explore', state: 'progress', summary: `Starting point ${i + 1} of ${starts.length} (${starts[i].name}): ${fmt(tried, 0)} designs tried, ${fmt(pool.length, 0)} meet every target.` };
     }
     let s = (seed * 2654435761) >>> 0 || 1; const rand = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
     const seeds = pickTop(lab, pool, obj, 3);
-    for (const p of seeds) tried += climb(lab, p.d, obj, cons, Math.round(nPer / 2), rand, Object.keys(req.fixed).concat(req.keep), pool);
+    for (const p of seeds) tried += climb(lab, p.d, obj, cons, Math.round(nPer / 2), rand, keepKeys, pool);
     let relaxed = false;
     if (!pool.length) {   // nothing meets the targets: find the closest designs that pass the checks, and say how far off they are
       relaxed = true;
       const hard = cons.filter(c => c.key === 'concept');
       for (let i = 0; i < starts.length; i++) {
-        const ex = F.explore(lab, starts[i].d, nPer, obj, 'cost', { constraints: hard, seed: seed + 7 + 101 * i, keep: req.keep }); tried += ex.points.length;
+        const ex = F.explore(lab, starts[i].d, nPer, obj, 'cost', { constraints: hard, seed: seed + 7 + 101 * i, keep: keepKeys }); tried += ex.points.length;
         for (const p of ex.points) if (p.ok) { const R = F.evaluate(lab, p.d); p.x = -realCons.reduce((a, c) => a + (meets(R, c) ? 0 : Math.abs(R[c.key] - c.value) / Math.abs(c.value || 1)), 0) * dir; pool.push(p); }
       }
     }
@@ -479,13 +498,15 @@
 
     /* 8. REPORT */
     yield { step: 'report', state: 'run' };
-    const ms = (Lb.metricsFor ? Lb.metricsFor(dW) : []).slice(0, 6);
+    const RW = F.evaluate(lab, dW), ms = (Lb.metricsFor ? Lb.metricsFor(dW) : []).filter(m => RW[m[0]] != null && isFinite(RW[m[0]])).slice(0, 6);   // skip results that do not apply (0–100 for a 85 km/h scooter)
     const fixesWin = win.log.filter(e => e.kind === 'kept'), stuck = win.log.filter(e => e.kind === 'stuck'), rejWin = win.log.filter(e => e.kind === 'rejected');
     const fails = fresh.tests.filter(t => t.status === 'fail');
     const headline = relaxed ? `No design meets every target. Best attempt: ${describe(lab, dW)}.` : fails.length || fresh.misses.length ? `Best found: ${describe(lab, dW)}, but it still fails ${[...fails.map(t => lc1(t.name)), ...fresh.misses.map(c => consText(c))].join(', ')}.` : `Design: ${describe(lab, dW)}.`;
     const textParts = [headline,
       ms.map(([k, l, u, dp]) => `${l} ${k === 'cost' ? '$' + fmt(fresh.R[k], 0) : fmt(fresh.R[k], dp) + (u && u !== 'USD' ? ' ' + u : '')}`).join(', ') + '.',
       `Stress tests${req.env.hot ? ` at ${req.env.hot} °C` : ''}: ${fresh.tests.filter(t => t.status === 'ok').length} of ${fresh.tests.length} pass${fails.length ? `, ${fails.length} fail` : ''}${fresh.tests.some(t => t.status === 'warn') ? `, ${fresh.tests.filter(t => t.status === 'warn').length} warn` : ''}.`,
+      ckBad.length ? `Design checks: ${ckBad.map(c => `${lc1(c.name)} ${c.status === 'fail' ? 'fails' : 'warns'} (${c.detail.replace(/\.$/, '')})`).join('; ')}.` : '',
+      hotBroke.length ? `With 5 °C more heat: ${hotBroke.map(t => `${lc1(t.name)} becomes ${t.status === 'fail' ? 'a fail' : 'a warning'}`).join(', ')}.` : '',
       fixesWin.length ? `I changed it myself: ${fixesWin.map(e => `${e.rule.toLowerCase()} (${e.change}) because ${lc1(e.test)} was ${lc1(e.before)}`).join('; ')}.` : '',
       rejWin.length ? `Rejected: ${rejWin.slice(0, 2).map(e => `${e.rule.toLowerCase()}, because ${e.why}`).join('; ')}.` : '',
       stuck.length ? `Still open: ${stuck.map(e => `${lc1(e.test)} (${lc1(e.headline)}): ${e.why}`).join(' ')}` : '',
@@ -497,7 +518,7 @@
       winner: { i: win.i, name: describe(lab, dW), d: dW, metrics: ms.map(([k, l, u, dp]) => ({ k, label: l, unit: u, value: fresh.R[k] == null ? null : +(+fresh.R[k]).toFixed(dp + 1) })),
         tests: fresh.tests.map(t => ({ id: t.id, name: t.name, status: t.status, headline: t.headline })), checks: fresh.R.checks.map(c => ({ name: c.name, status: c.status })), fixes: fixesWin, rejected: rejWin, open: stuck },
       candidates: cands.map(c => ({ i: c.i, name: c.name, before: c.before.tests.map(t => t.status), after: c.after.tests.map(t => t.status), objective: c.after.R[obj], pen: c.after.pen })),
-      tried, passing, tight: tight.map(c => c.key), hotBroke: hotBroke.map(t => t.name), fidelity: 'concept estimate', text: textParts.join(' '),
+      tried, passing, tight: tight.map(c => c.key), hotBroke: hotBroke.map(t => t.name), hotStatus: hotBroke.map(t => ({ name: t.name, status: t.status, headline: t.headline })), fidelity: 'concept estimate', text: textParts.join(' '),
     };
     const rLines = [...textParts.slice(1), ...(req.notes || []), 'Safety: high-voltage packs, engines and spinning propellers can cause fire, burns, electrocution and deep cuts. Prototype with protection and supervision.', 'Next: the build pack (real parts, BOM, wiring and test plan) and a high-fidelity check.'];
     yield { step: 'report', state: 'done', status: result.ok ? (vStatus === 'ok' ? 'ok' : 'warn') : 'fail', summary: headline, lines: rLines, data: result };

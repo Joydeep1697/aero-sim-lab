@@ -100,12 +100,18 @@
     if (!S.tests) { $('tests').innerHTML = '<p class="note">Tap “Stress test” to torture this design.</p>'; return; }
     $('tests').innerHTML = S.tests.map(t => `<div class="check"><i class="dot d-${t.status}"></i><div><b>${t.name}: ${t.headline}</b><span>${t.desc}. ${t.detail}</span></div></div>`).join('');
   }
-  function stress() {
-    S.tests = Labs.runTests(L(), D(), S.R); S.testAt = performance.now(); renderTests();
+  /* env (optional): mission climate, e.g. { hot: 50 }; heat tests then run at the hotter of their own case and env.hot */
+  const lcName = (x) => /^(Dubai|Himalayan|Rajasthan|Siberian|NdFeB|LFP|NMC|NCA|LTO)/.test(x) ? x : x.charAt(0).toLowerCase() + x.slice(1);
+  function stress(env) {
+    env = env && env.hot ? { hot: env.hot } : {};
+    S.tests = Labs.runTests(L(), D(), S.R, env); S.testEnv = env; S.testAt = performance.now(); renderTests();
     if (innerWidth <= 980) $('tests').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    const bad = S.tests.filter(t => t.status === 'fail'), warn = S.tests.filter(t => t.status === 'warn');
-    return bad.length ? `Failed ${bad.length} of ${S.tests.length}: ${bad.map(t => t.name.toLowerCase() + ' (' + t.headline.toLowerCase() + ')').join('; ')}.` : warn.length ? `Survived all ${S.tests.length}, with warnings on ${warn.map(t => t.name.toLowerCase()).join(', ')}.` : `Survived all ${S.tests.length} stress tests.`;
+    const bad = S.tests.filter(t => t.status === 'fail'), warn = S.tests.filter(t => t.status === 'warn'), at = env.hot ? ` (heat tests at ${env.hot} °C)` : '';
+    return bad.length ? `Failed ${bad.length} of ${S.tests.length}${at}: ${bad.map(t => lcName(t.name) + ' (' + lcName(t.headline) + ')').join('; ')}.` : warn.length ? `Survived all ${S.tests.length}${at}, with warnings on ${warn.map(t => lcName(t.name)).join(', ')}.` : `Survived all ${S.tests.length} stress tests${at}.`;
   }
+  /* a climate named in a typed command: "stress test at 50 °C", "stress test in Dubai" */
+  const climateOf = (s) => { let m; if (/\b(dubai|abu dhabi|sharjah|uae|gulf|doha|qatar|riyadh|saudi|oman|kuwait|desert)\b/.test(s)) return { hot: 50 };
+    if ((m = s.match(/(\d{2})\s*(?:°|º|deg(?:rees?)?)\s*c?\b/) || s.match(/\b(\d{2})\s*c\b/))) { const T = +m[1]; if (T >= 30 && T <= 70) return { hot: T }; } return {}; };
 
   /* ---------------- curve chart (right panel) ---------------- */
   function drawCurve() {
@@ -218,14 +224,14 @@
   const DRONE_WORDS = Offline.LAB_ALIASES.drone;
   function summary() {
     const ms = L().metricsFor(D());
-    return { lab: S.lab, fidelity: S.R.fidelity, design: D(), results: Object.fromEntries(ms.map(([k, , , dp]) => [k, S.R[k] == null ? null : +(+S.R[k]).toFixed(dp + 1)])), checks: S.R.checks.map(c => `${c.status}: ${c.name} - ${c.detail}`), stress: S.tests ? S.tests.map(t => `${t.status}: ${t.name} - ${t.headline}`) : 'not run' };
+    return { lab: S.lab, fidelity: S.R.fidelity, design: D(), results: Object.fromEntries(ms.map(([k, , , dp]) => [k, S.R[k] == null ? null : +(+S.R[k]).toFixed(dp + 1)])), checks: S.R.checks.map(c => `${c.status}: ${c.name} - ${c.detail}`), stress: S.tests ? S.tests.map(t => `${t.status}: ${t.name} - ${t.headline}`) : 'not run', stressClimate: S.tests ? (S.testEnv && S.testEnv.hot ? `heat tests at ${S.testEnv.hot} °C` : 'standard conditions') : undefined };
   }
   const labsHere = LAB_IDS.map(id => Labs.get(id));
   const TOOLS = [
     { name: 'switch_lab', description: 'Open a lab: battery, engine (combustion engines and electric motors), vehicle (cars, bikes, scooters, trucks), drone (quad, hexa and octo multirotors, VTOL quad-planes) or aircraft (opens the aircraft studio page).', parameters: { type: 'object', properties: { lab: { type: 'string', enum: [...LAB_IDS, 'aircraft'] } }, required: ['lab'] }, run: ({ lab }) => { if (lab === 'aircraft') { setTimeout(() => Shell.go('aircraft', PAGE), 1200); return { note: 'Opening the aircraft studio.' }; } switchLab(lab); return summary(); } },
     { name: 'set_params', description: 'Change design parameters in the current lab. Use these exact keys. ' + labsHere.map(p => `${p.id}: ${Labs.paramSpec(p)}`).join('. '), parameters: { type: 'object', properties: { params: { type: 'object', description: 'key: value pairs, keys exactly as listed' } }, required: ['params'] }, run: ({ params }) => { const r = setParams(S.lab, params); return Object.assign(summary(), r.ignored.length ? { ignored: r.ignored, note: 'Those keys or values are not valid in this lab.' } : {}); } },
     { name: 'load_preset', description: 'Load a starting design. Presets per lab: ' + JSON.stringify(Object.fromEntries(labsHere.map(p => [p.id, Object.keys(p.presets)]))), parameters: { type: 'object', properties: { lab: { type: 'string', enum: LAB_IDS }, preset: { type: 'string' } }, required: ['preset'] }, run: ({ lab, preset }) => { if (lab && lab !== S.lab) switchLab(lab); if (L().presets[preset]) loadPreset(preset); return summary(); } },
-    { name: 'stress_test', description: 'Run every stress test on the current design.', parameters: { type: 'object', properties: {} }, run: () => ({ verdict: stress(), ...summary() }) },
+    { name: 'stress_test', description: 'Run every stress test on the current design. Give ambientC for a hot mission climate (e.g. 50 for a Dubai summer); heat tests then run at the hotter of their own case and ambientC. Leave it out for the standard conditions.', parameters: { type: 'object', properties: { ambientC: { type: 'number', description: 'mission air temperature in °C, 30 to 70' } } }, run: ({ ambientC } = {}) => ({ verdict: stress(ambientC >= 30 && ambientC <= 70 ? { hot: +ambientC } : {}), ...summary() }) },
     { name: 'explore', description: 'Try thousands of random combinations around the current design and plot two results against each other, showing the best trade-offs. Result keys per lab: ' + JSON.stringify(Object.fromEntries(labsHere.map(p => [p.id, Object.keys(p.objectives)]))), parameters: { type: 'object', properties: { x: { type: 'string' }, y: { type: 'string' }, n: { type: 'integer' } }, required: ['x', 'y'] }, run: ({ x, y, n }) => { $('explorer').hidden = false; fillExplorerAxes(); $('exX').value = x; $('exY').value = y; const e = runExplorer(Math.min(n || 3000, 20000)); return { tried: e.points.length, passing: e.passing, front: e.front.slice(0, 8).map(p => ({ [x]: +p.x.toFixed(1), [y]: +p.y.toFixed(1) })) }; } },
     { name: 'optimize', description: 'Search thousands of designs in the current lab for the best value of one result key, subject to constraints, and load the winner. Constraint ops: >=, <=, >, <.', parameters: { type: 'object', properties: { objective: { type: 'string' }, constraints: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, op: { type: 'string' }, value: { type: 'number' } } } }, n: { type: 'integer' } }, required: ['objective'] }, run: ({ objective, constraints, n }) => optimizeNow(objective, constraints || [], n) },
     { name: 'get_state', description: 'Current lab, design, results, checks and stress test results.', parameters: { type: 'object', properties: {} }, run: () => summary() },
@@ -298,7 +304,7 @@
     .add({ id: 'aircraft', run: (s, q) => forAircraft(s) ? toAircraft(q) : null })
     .add({ id: 'route', run: (s) => { const lab = Offline.pickLab(s, S.lab, labsHere); if (lab !== S.lab) switchLab(lab); return null; } })
     .add({ id: 'open', run: (s) => Offline.openCommand(s, LAB_IDS) ? `Here is the ${L().name}.` : null })
-    .add({ id: 'stress', run: (s) => /stress|torture|test it|break it/.test(s) ? stress() : null })
+    .add({ id: 'stress', run: (s) => /stress|torture|test it|break it/.test(s) ? stress(climateOf(s)) : null })
     .add({ id: 'combine', run: (s) => /combine|put .* (in|into) (a |the )?(vehicle|drone)|use my battery/.test(s) ? combine(S.lab === 'drone' || DRONE_WORDS.test(s) ? 'drone' : 'vehicle') : null })
     .add({ id: 'design', run: (s) => ((/(?:design|build|make|create|i need|i want|give me)\b.*?(battery|pack|engine|\bmotor\b|\bcar\b|bike|scooter|vehicle|truck|suv|sedan|drone|copter|multirotor|vtol|quad-?plane|air taxi)/.test(s) && /\d|range|under|budget|cheap|light|power|fast|quick|far|passenger/.test(s)) || /optimi[sz]e|maximi[sz]e|minimi[sz]e|cheapest|lightest|most powerful|longest range|best/.test(s)) ? autoDesign(s) : null })
     .add({ id: 'explore', run: (s) => { if (!/explore|combinations|sweep|trade.?off/.test(s)) return null; openExplorer(); const keys = Object.keys(L().objectives); const named = keys.filter(k => s.includes(k.toLowerCase()) || s.includes(objLabel(k).toLowerCase().split(' (')[0])); if (named.length >= 2) { $('exX').value = named[0]; $('exY').value = named[1]; runExplorer(); } return $('exInfo').textContent; } })
@@ -336,7 +342,7 @@
   function showDesign(lab, d, tests) {
     if (lab !== S.lab) switchLab(lab);
     S.d[lab] = Object.assign({}, d); S.preset[lab] = null; buildParams(); markPresets(); S.tests = null; recalc();
-    S.tests = tests || null; S.testAt = performance.now(); renderTests();
+    S.tests = tests || null; S.testEnv = tests ? AG.env : {}; S.testAt = performance.now(); renderTests();
   }
   const testsFor = (lab, d) => Labs.runTests(Labs.get(lab), d, Labs.evaluate(Labs.get(lab), d), AG.env);
   function stepBody(e) {
@@ -380,10 +386,11 @@
   /* compact result for VEDA's reasoning service: it writes the explanation, the numbers come from here */
   const agentBrief = (r) => r && ({ ok: r.ok, fidelity: r.fidelity, lab: r.lab, targets: r.req.constraints.filter(c => c.key !== 'concept'), objective: r.objective, climateC: r.req.env.hot || null,
     assumptions: r.req.assumptions, notes: r.req.notes, tried: r.tried, passing: r.passing, report: r.text,
-    winner: r.winner && { design: r.winner.name, params: r.winner.d, metrics: r.winner.metrics, stress: r.winner.tests.map(t => `${t.status}: ${t.name} - ${t.headline}`), fixesKept: r.winner.fixes.map(f => `${f.rule} for ${f.test}: ${f.change} (${f.before} -> ${f.after})`), fixesRejected: r.winner.rejected.map(f => `${f.rule}: ${f.why}`), stillOpen: r.winner.open.map(f => `${f.test}: ${f.why}`) },
-    candidates: r.candidates, tightMargins: r.tight, failsWith5CMoreHeat: r.hotBroke });
+    winner: r.winner && { design: r.winner.name, params: r.winner.d, metrics: r.winner.metrics, designChecksNotOk: r.winner.checks.filter(c => c.status !== 'ok').map(c => `${c.status}: ${c.name}`), stress: r.winner.tests.map(t => `${t.status}: ${t.name} - ${t.headline}`), fixesKept: r.winner.fixes.map(f => `${f.rule} for ${f.test}: ${f.change} (${f.before} -> ${f.after})`), fixesRejected: r.winner.rejected.map(f => `${f.rule}: ${f.why}`), stillOpen: r.winner.open.map(f => `${f.test}: ${f.why}`) },
+    candidates: r.candidates, tightMargins: r.tight,
+    with5CMoreHeat: (r.hotStatus || []).map(h => `${h.name} would become ${h.status === 'fail' ? 'a FAIL' : 'a warning'}: ${h.headline}`) });
   $('agClose').onclick = agClose;
-  $('agStress').onclick = () => con.say(stress());
+  $('agStress').onclick = () => con.say(stress(AG.lab === S.lab ? AG.env : {}));   // same climate as the mission
   $('agSave').onclick = () => {
     if (!AG.result) return;
     const blob = new Blob([JSON.stringify({ generator: 'VEDA Design agent', fidelity: 'concept estimate', goal: AG.result.req.text, ...agentBrief(AG.result) }, null, 2)], { type: 'application/json' });
@@ -407,7 +414,7 @@
         if (!relay.online || !AG.result) return report;
         const p = con.pending('explaining…');
         const brief = JSON.stringify(agentBrief(AG.result));
-        const ask = `The design agent has finished the mission "${q}". Its result (JSON): ${brief}\nExplain it to the user in plain words: what it chose and why, what failed in the stress tests and how it was fixed, what was rejected, and what is still open or tight. Use only numbers from this result, keep the stated climate, and do not change the design.`;
+        const ask = `The design agent has finished the mission "${q}". Its result (JSON): ${brief}\nExplain it to the user in plain words: what it chose and why, what failed in the stress tests and how it was fixed, what was rejected, and what is still open or tight. Use only numbers from this result and do not change the design. Each stress test runs at the conditions in its own line (the mission climate applies to the heat tests, not to cold-start or crash tests). Say "warning" for warnings and "fail" only for failures.`;
         try { const text = await relay.ask(ask, { system: SYSTEM, state: summary, tools: TOOLS.filter(t => t.name === 'get_state'), onProgress: p.update, onThinking: con.thinking }); p.done(text); return; }
         catch (e) { p.remove(); con.status('VEDA online reasoning is busy; here is the agent report.'); return report; }
       }

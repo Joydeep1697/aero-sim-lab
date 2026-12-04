@@ -231,7 +231,7 @@
     return ambient + q / hA * (1 - Math.exp(-secs / tau));
   }
   const DRONE_TESTS = [
-    { id: 'heat', name: 'Dubai heat 50 °C', desc: 'Full flight in 50 °C air (11% thinner than standard), or the mission heat if hotter',
+    { id: 'heat', name: 'Dubai heat', desc: 'Full flight in 50 °C air (11% thinner than standard), or the mission heat if hotter',
       run(d, R, env) {
         const hot = Math.max(50, (env && env.hot) || 0), rho = rhoAt(hot), P = R.perf(rho, R.vnom, R.W), tw = P.Tmax / R.W;
         const vtol = d.config === 'vtol', pAvg = vtol ? R.pCruise * Math.sqrt(RHO0 / rho) : P.pHover;   // a quad-plane spends most of the flight in cruise
@@ -240,7 +240,7 @@
         const Tmot = motorTemp(hot, P.Ph1 / (ETA_M * ETA_ESC), d.motorW, rho);
         const st = [status(tw, d.config === 'vtol' ? 1.4 : 1.7, d.config === 'vtol' ? 1.15 : 1.3, false), status(Tpack, R.cell.tmax - 5, R.cell.tmax), status(Tmot, 100, 120)];
         const worst = st.includes('fail') ? 'fail' : st.includes('warn') ? 'warn' : 'ok';
-        return { status: worst, headline: P.canHover ? `Pack ${r(Tpack, 0)} °C, motors ${r(Tmot, 0)} °C, thrust/weight ${r(tw, 2)}` : 'Cannot take off in the heat', temp: Tpack, motorTemp: Tmot,
+        return { status: worst, headline: P.canHover ? `In ${hot} °C air: pack ${r(Tpack, 0)} °C, motors ${r(Tmot, 0)} °C, thrust/weight ${r(tw, 2)}` : `Cannot take off in ${hot} °C air`, temp: Tpack, motorTemp: Tmot,
           detail: `Hover power rises to ${r(P.pHover, 0)} W. ${Tpack >= R.cell.tmax ? `The pack passes its ${R.cell.tmax} °C limit: shade it, add airflow or land earlier.` : Tpack >= R.cell.tmax - 5 ? 'The pack runs close to its limit; keep it out of the sun before flight.' : 'The pack stays inside its limit.'} ${Tmot >= 120 ? 'Motor windings overheat: bigger motors.' : Tmot >= 100 ? 'Motors run hot.' : ''}`.trim() };
       } },
     { id: 'gust', name: '15 m/s gust', desc: 'Side gust of 54 km/h while hovering',
