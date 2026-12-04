@@ -1,0 +1,55 @@
+{
+ "schema": "veda-verified-index/1",
+ "designs": [
+  {
+   "key": "battery-068741f5",
+   "lab": "battery",
+   "title": "LFP blade pack",
+   "ran": "2026-12-04 16:41 UTC",
+   "cases": {
+    "cell-heat-peak": "ok",
+    "cell-heat-charge": "ok"
+   }
+  },
+  {
+   "key": "battery-7576782c",
+   "lab": "battery",
+   "title": "Scooter pack",
+   "ran": "2026-12-04 16:41 UTC",
+   "cases": {
+    "cell-heat-peak": "ok",
+    "cell-heat-charge": "ok"
+   }
+  },
+  {
+   "key": "battery-9694c8ff",
+   "lab": "battery",
+   "title": "Long-range EV car",
+   "ran": "2026-12-04 16:41 UTC",
+   "cases": {
+    "cell-heat-peak": "ok",
+    "cell-heat-charge": "ok"
+   }
+  },
+  {
+   "key": "battery-d51c1b05",
+   "lab": "battery",
+   "title": "Scooter pack",
+   "ran": "2026-12-04 16:41 UTC",
+   "cases": {
+    "cell-heat-peak": "ok",
+    "cell-heat-charge": "ok"
+   }
+  },
+  {
+   "key": "battery-f5f895ce",
+   "lab": "battery",
+   "title": "Sodium-ion bus",
+   "ran": "2026-12-04 16:41 UTC",
+   "cases": {
+    "cell-heat-peak": "unsupported",
+    "cell-heat-charge": "unsupported"
+   }
+  }
+ ]
+}

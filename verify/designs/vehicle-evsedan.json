@@ -1,0 +1,376 @@
+{
+ "schema": "veda-design/1",
+ "generator": "VEDA Design",
+ "created": "2026-12-04",
+ "fidelity": "concept estimate",
+ "title": "EV sedan",
+ "lab": "vehicle",
+ "goal": null,
+ "climate": null,
+ "design": {
+  "body": "sedan",
+  "pt": "ev",
+  "drive": "awd",
+  "kwh": 75,
+  "packWhkg": 160,
+  "motorKw": 324,
+  "engKw": 150,
+  "tank": 50,
+  "mat": "hss",
+  "rail": 120,
+  "wall": 4,
+  "wb": 2.88,
+  "crush": 700,
+  "aero": 0.95
+ },
+ "results": {
+  "t100": 3.65,
+  "t60": 1.85,
+  "vmax": 250,
+  "range": 483.7,
+  "whkm": 139.5,
+  "mass": 1850.5,
+  "frameKg": 144.76,
+  "cda": 0.522,
+  "cost": 27321.7
+ },
+ "checks": [
+  {
+   "name": "0–100 km/h",
+   "status": "ok",
+   "detail": "3.6 s."
+  },
+  {
+   "name": "Top speed",
+   "status": "ok",
+   "detail": "250 km/h, limited by gearing/electronics (power alone would allow 344)."
+  },
+  {
+   "name": "Range",
+   "status": "ok",
+   "detail": "484 km at 140 Wh/km."
+  },
+  {
+   "name": "Frame on a 3 g pothole",
+   "status": "ok",
+   "detail": "Rail stress 305 MPa vs 550 MPa yield (High-strength steel)."
+  },
+  {
+   "name": "Rollover resistance",
+   "status": "ok",
+   "detail": "Static stability factor 1.58 (tyres grip ~1.0 g; below that it tips before sliding)."
+  },
+  {
+   "name": "Mass",
+   "status": "ok",
+   "detail": "1851 kg kerb (frame 145 kg, powertrain 556 kg)."
+  },
+  {
+   "name": "Wheelbase fits the body",
+   "status": "ok",
+   "detail": "2.88 m (a sedan is 2.28–3.42 m)."
+  },
+  {
+   "name": "Crumple zone fits the nose",
+   "status": "ok",
+   "detail": "700 mm (typical 700 mm for a sedan; much longer needs a longer front end)."
+  }
+ ],
+ "stressTests": [
+  {
+   "id": "pothole",
+   "name": "Pothole slam",
+   "desc": "3 g vertical hit at full load",
+   "status": "ok",
+   "headline": "Safety factor 1.8",
+   "detail": "Frame stress 305 MPa in High-strength steel. ",
+   "stress": 0.554835223713464
+  },
+  {
+   "id": "fatigue",
+   "name": "Rough-road fatigue",
+   "desc": "200,000 km of broken roads (1.5 g cycles)",
+   "status": "ok",
+   "headline": "153 MPa vs 275 MPa fatigue limit",
+   "detail": "Survives with margin.",
+   "stress": 0.554835223713464
+  },
+  {
+   "id": "crash",
+   "name": "Frontal crash 50 km/h",
+   "desc": "Average deceleration through the crumple zone",
+   "status": "ok",
+   "headline": "14 g average",
+   "detail": "700 mm crumple zone. Within survivable limits."
+  },
+  {
+   "id": "ghat",
+   "name": "Ghat climb",
+   "desc": "8% grade at 60 km/h (scooters 40 km/h), full load, 15 min",
+   "status": "ok",
+   "headline": "Needs 30.6 kW of 178.2 kW continuous at 60 km/h",
+   "detail": "Climbs at speed.",
+   "need": 30.56186174768729,
+   "avail": 178.20000000000002
+  },
+  {
+   "id": "heat",
+   "name": "Summer heat with AC",
+   "desc": "Range with full AC in 46 °C air (Rajasthan summer), or the mission heat",
+   "status": "ok",
+   "headline": "Range 387 km in 46 °C",
+   "detail": "AC and battery cooling cost energy.",
+   "temp": 46
+  },
+  {
+   "id": "corner",
+   "name": "Emergency swerve",
+   "desc": "Moose test at 70 km/h",
+   "status": "ok",
+   "headline": "Slides before it tips",
+   "detail": "Stability factor 1.58. "
+  }
+ ],
+ "parts": {
+  "totalUsd": 27227,
+  "totalInr": 2396000,
+  "verdict": "fail",
+  "real": {
+   "cell": "INR18650-35E",
+   "s": 180,
+   "p": 39,
+   "kwh": 84.6612,
+   "vnom": 648,
+   "vfull": 756,
+   "amps": 500
+  },
+  "items": [
+   {
+    "role": "Battery: Cells",
+    "id": "samsung-35e",
+    "mfr": "Samsung SDI",
+    "pn": "INR18650-35E",
+    "name": "Samsung 35E 18650",
+    "qty": 7020,
+    "unit": "pcs",
+    "unitUsd": 3.2,
+    "totalUsd": 22464,
+    "conf": "datasheet",
+    "source": "Samsung SDI INR18650-35E product specification (3350 mAh min, 8 A continuous)",
+    "spec": "180S39P · 648 V · 130.7 Ah · 84.66 kWh",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Cell spacers",
+    "id": "holder-18650",
+    "mfr": "Generic",
+    "pn": "18650 cell spacer (single)",
+    "name": "18650 cell spacer",
+    "qty": 14040,
+    "unit": "pcs",
+    "unitUsd": 0.04,
+    "totalUsd": 561.6,
+    "conf": "estimate",
+    "source": "Generic snap-together plastic spacers, two per cell",
+    "spec": "two per cell",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Cell interconnect",
+    "id": "nickel-0.2x8",
+    "mfr": "Generic",
+    "pn": "Pure nickel strip 0.2 × 8 mm",
+    "name": "Nickel strip 0.2 × 8 mm",
+    "qty": 342.4,
+    "unit": "m",
+    "unitUsd": 1.2,
+    "totalUsd": 410.88,
+    "conf": "typical",
+    "source": "Typical ampacity for short spot-welded pure nickel strip; stack strips for more current",
+    "spec": "2 layers per link for 12.8 A per cell",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: BMS",
+    "id": "orion-bms2",
+    "mfr": "Ewert Energy Systems",
+    "pn": "Orion BMS 2",
+    "name": "Orion BMS 2 (automotive)",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 1980,
+    "totalUsd": 1980,
+    "conf": "typical",
+    "source": "Orion BMS 2 product page (up to 180 cells in series); price depends on cell count",
+    "spec": "180S, 1000 A; needs an external current sensor and main contactors",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Main fuse",
+    "id": "fuse-dc-1000v",
+    "mfr": "Generic (EV fuse)",
+    "pn": "EV fuse 630 A, 1000 V DC",
+    "name": "High-voltage EV fuse",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 70,
+    "totalUsd": 70,
+    "conf": "estimate",
+    "source": "Generic: high-voltage DC fuse class used in EV packs",
+    "spec": "630 A, rated ≥ 756 V DC",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Main contactors",
+    "id": "te-ev200",
+    "mfr": "TE Connectivity",
+    "pn": "EV200AAANA",
+    "name": "Kilovac EV200 main contactor",
+    "qty": 2,
+    "unit": "pcs",
+    "unitUsd": 150,
+    "totalUsd": 300,
+    "conf": "datasheet",
+    "source": "TE Kilovac EV200 datasheet (12-900 V DC, 500 A continuous)",
+    "spec": "one on each pole",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Pre-charge",
+    "id": "precharge-kit",
+    "mfr": "Generic",
+    "pn": "Pre-charge relay + resistor",
+    "name": "Pre-charge circuit",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 45,
+    "totalUsd": 45,
+    "conf": "estimate",
+    "source": "Generic pre-charge relay and power resistor for capacitor inrush",
+    "spec": "limits the inrush into the controller capacitors",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Enclosure",
+    "id": null,
+    "mfr": "Custom",
+    "pn": "—",
+    "name": "Aluminium enclosure, about 221.3 L",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 379.05,
+    "totalUsd": 379.05,
+    "conf": "estimate",
+    "source": "VEDA estimate: bent and riveted aluminium sheet, IP65 seals, about 55% cell fill",
+    "spec": "",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Main leads",
+    "id": "hv-cable-95mm2",
+    "mfr": "Generic",
+    "pn": "Shielded HV cable 95 mm², orange",
+    "name": "95 mm² HV cable",
+    "qty": 4,
+    "unit": "m",
+    "unitUsd": 50,
+    "totalUsd": 200,
+    "conf": "estimate",
+    "source": "Generic shielded orange high-voltage cable",
+    "spec": "550 A rating vs 500 A",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Main connector",
+    "id": "hv-conn-500",
+    "mfr": "Generic",
+    "pn": "HV EV connector 500 A, 1000 V",
+    "name": "High-voltage EV connector 500 A",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 220,
+    "totalUsd": 220,
+    "conf": "estimate",
+    "source": "Generic touch-safe high-voltage EV connector with interlock (HVIL)",
+    "spec": "500 A, 1000 V",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Drive: Motor",
+    "id": null,
+    "mfr": "—",
+    "pn": "not in library",
+    "name": "Motor",
+    "qty": 0,
+    "unit": "pcs",
+    "unitUsd": 0,
+    "totalUsd": 0,
+    "conf": "estimate",
+    "source": "",
+    "spec": "",
+    "fit": "fail",
+    "why": "No 324 kW motor for 648 V in the library. Hub and mid-drive motors there go up to about 8 kW; car-sized traction motors are sold to carmakers, not as parts."
+   },
+   {
+    "role": "Frame tube",
+    "id": "hss-sq-120x5",
+    "mfr": "Generic",
+    "pn": "S500MC square tube 120 × 120 × 5",
+    "name": "High-strength steel square tube 120 × 5",
+    "qty": 15.7,
+    "unit": "m",
+    "unitUsd": 38,
+    "totalUsd": 596.6,
+    "conf": "estimate",
+    "source": "Generic cold-formed high-strength steel (about 500 MPa yield)",
+    "spec": "120 × 120 × 5 mm, two rails + cross members, 10% offcut",
+    "fit": "ok",
+    "why": ""
+   }
+  ]
+ },
+ "verification": {
+  "status": "not verified",
+  "key": "vehicle-e99db410",
+  "cases": [
+   {
+    "id": "frame-3g",
+    "solver": "calculix",
+    "title": "Ladder frame on a 3 g pothole",
+    "inputs": {
+     "railMm": 120,
+     "wallMm": 4,
+     "wheelbaseM": 2.88,
+     "railGapM": 0.948,
+     "testMassKg": 2000.5,
+     "gLoad": 3,
+     "material": "hss",
+     "eGpa": 205,
+     "yieldMpa": 550,
+     "loadCase": "Whole test mass spread evenly along both rails, rails resting on the axles"
+    },
+    "concept": {
+     "stressMpa": 305.2
+    },
+    "units": {
+     "stressMpa": "MPa",
+     "deflMm": "mm"
+    },
+    "labels": {
+     "stressMpa": "Peak rail stress",
+     "deflMm": "Mid-wheelbase sag"
+    }
+   }
+  ]
+ }
+}

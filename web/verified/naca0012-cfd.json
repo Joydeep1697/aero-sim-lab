@@ -1,0 +1,95 @@
+{
+ "schema": "veda-verified/1",
+ "kind": "cfd-validation",
+ "fidelity": "verified",
+ "title": "NACA 0012 at Re = 6 million, Spalart-Allmaras",
+ "solver": "OpenFOAM simpleFoam (2D, steady RANS)",
+ "reference": "NASA Langley Turbulence Modeling Resource, case 2DN00 (CFL3D, FUN3D, NTS)",
+ "referenceUrl": "https://tmbwg.github.io/turbmodels/naca0012_val_sa.html",
+ "runDir": "runs/tmr0012_SA_Re6e06",
+ "runs": [
+  {
+   "level": "medium",
+   "cells": 60000,
+   "alpha": 0.0,
+   "iterations": 2010,
+   "cl": -0.00146,
+   "cd": 0.008609,
+   "cm": -0.00046
+  },
+  {
+   "level": "medium",
+   "cells": 60000,
+   "alpha": 10.0,
+   "iterations": 3000,
+   "cl": 1.05257,
+   "cd": 0.015945,
+   "cm": 0.00789
+  },
+  {
+   "level": "medium",
+   "cells": 60000,
+   "alpha": 15.0,
+   "iterations": 3000,
+   "cl": 1.4902,
+   "cd": 0.028784,
+   "cm": 0.01528
+  }
+ ],
+ "ref": [
+  {
+   "code": "CFL3D",
+   "alpha": 0.0,
+   "cl": 0.0,
+   "cd": 0.00819
+  },
+  {
+   "code": "CFL3D",
+   "alpha": 10.0,
+   "cl": 1.0909,
+   "cd": 0.01231
+  },
+  {
+   "code": "CFL3D",
+   "alpha": 15.0,
+   "cl": 1.5461,
+   "cd": 0.02124
+  },
+  {
+   "code": "FUN3D",
+   "alpha": 0.0,
+   "cl": 0.0,
+   "cd": 0.00812
+  },
+  {
+   "code": "FUN3D",
+   "alpha": 10.0,
+   "cl": 1.0983,
+   "cd": 0.01242
+  },
+  {
+   "code": "FUN3D",
+   "alpha": 15.0,
+   "cl": 1.5547,
+   "cd": 0.02159
+  },
+  {
+   "code": "NTS",
+   "alpha": 0.0,
+   "cl": 0.0,
+   "cd": 0.00813
+  },
+  {
+   "code": "NTS",
+   "alpha": 10.0,
+   "cl": 1.0891,
+   "cd": 0.01243
+  },
+  {
+   "code": "NTS",
+   "alpha": 15.0,
+   "cl": 1.5461,
+   "cd": 0.02105
+  }
+ ]
+}

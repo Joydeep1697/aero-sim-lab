@@ -178,7 +178,8 @@
       { name: 'Continuous winding temp', status: status(tWind, 155, 180), detail: `About ${r(tWind, 0)} °C at ${r(contKw, 0)} kW continuous (class H insulation: 180 °C).` },
       d.mtype === 'induction' ? { name: 'Magnets', status: 'ok', detail: 'No magnets: no demagnetisation risk and no rare earths.' }
         : { name: 'Magnet temperature', status: status((40 + (tWind - 40) * 0.6) / g.tmax, 0.9, 1.0), detail: `Magnets near ${r(40 + (tWind - 40) * 0.6, 0)} °C vs ${g.tmax} °C rating for ${g.name}.` },
-      { name: 'Power density', status: 'ok', detail: `${r(peakKw / mass, 1)} kW/kg peak.` },
+      // production EV motors reach about 4-6 kW/kg peak; the best demonstrated aerospace motors about 10-13 kW/kg
+      { name: 'Power density', status: status(peakKw / mass, 8, 14), detail: `${r(peakKw / mass, 1)} kW/kg peak.${peakKw / mass > 8 ? ' Beyond production EV motors (about 4–6 kW/kg); only the best aerospace motors come close.' : ''}` },
     ];
     return res;
   }
@@ -453,6 +454,25 @@
     return { best: ok[0] || null, tried: ex.points.length, passing: ok.length };
   }
 
-  const Forge = { LABS, evaluate, runTests, explore, optimize, CHEM, FORMAT, COOL, FUEL, MOTOR, MAG, BODY, MAT, round: r };
+  /* ---- mission climate: one table for VEDA's typed commands and the design agent ----
+     hot = design hot-day air temperature in °C, close to each place's recorded summer highs
+     (source: national weather-service records; a typical value, not a datasheet). A typed temperature always wins. */
+  const CLIMATES = {
+    dubai: { where: 'Dubai', hot: 50 }, 'abu dhabi': { where: 'Abu Dhabi', hot: 50 }, sharjah: { where: 'Sharjah', hot: 50 },
+    uae: { where: 'the UAE', hot: 50 }, gulf: { where: 'the Gulf', hot: 50 }, doha: { where: 'Doha', hot: 50 }, qatar: { where: 'Qatar', hot: 50 },
+    riyadh: { where: 'Riyadh', hot: 50 }, saudi: { where: 'Saudi Arabia', hot: 51 }, oman: { where: 'Oman', hot: 50 },
+    kuwait: { where: 'Kuwait', hot: 52 }, desert: { where: 'the desert', hot: 50 },
+  };
+  const CLIMATE_SOURCE = 'Design hot-day air temperature near recorded summer highs (typical, not measured for this design).';
+  const PLACE_RX = new RegExp('\\b(' + Object.keys(CLIMATES).join('|') + ')\\b');
+  /* "stress test in Dubai" → { hot: 50, where: 'Dubai' }; "at 47 °C" → { hot: 47 }; nothing → {} */
+  function climateOf(text) {
+    const s = String(text || '').toLowerCase(), out = {}; let m;
+    if ((m = s.match(PLACE_RX))) Object.assign(out, CLIMATES[m[1]]);
+    if ((m = s.match(/(\d{2})\s*(?:°|º|deg(?:rees?)?)\s*c?\b/) || s.match(/\b(\d{2})\s*c\b/))) { const T = +m[1]; if (T >= 30 && T <= 70) out.hot = T; }
+    return out;
+  }
+
+  const Forge = { LABS, evaluate, runTests, explore, optimize, CLIMATES, CLIMATE_SOURCE, climateOf, CHEM, FORMAT, COOL, FUEL, MOTOR, MAG, BODY, MAT, round: r };
   if (typeof module !== 'undefined' && module.exports) module.exports = Forge; else root.Forge = Forge;
 })(typeof window !== 'undefined' ? window : globalThis);

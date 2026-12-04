@@ -21,7 +21,8 @@
     if (!lib || !Array.isArray(lib.parts)) throw new Error('parts library is missing or malformed');
     const by = {};
     for (const p of lib.parts) (by[p.cat] = by[p.cat] || []).push(p);
-    return { lib, by, fx: (lib.fx && lib.fx.inrPerUsd) || 88 };
+    if (!(lib.fx && lib.fx.inrPerUsd > 0)) throw new Error('parts library has no fx.inrPerUsd exchange rate');
+    return { lib, by, fx: lib.fx.inrPerUsd };
   }
 
   /* one bill-of-materials line */

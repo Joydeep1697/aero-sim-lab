@@ -75,7 +75,7 @@
     function context() {
       const d = o.design(), R = o.result(), t = o.tests();   // { list, ran }: ran = run just now for the pack
       return {
-        lab: o.lab(), labName: o.labName(), title: o.title(), goal: o.goal(), d, R, pick: current() || { items: [], checks: [], fx: 88, totalUsd: 0, totalInr: 0, verdict: 'warn', real: {} },
+        lab: o.lab(), labName: o.labName(), title: o.title(), goal: o.goal(), d, R, pick: current() || { items: [], checks: [], fx: null, totalUsd: 0, totalInr: 0, verdict: 'warn', real: {} },
         tests: t.list, ranTests: t.ran, env: o.env(), checks: R.checks, metrics: o.metrics(), params: o.params(), date: new Date().toISOString().slice(0, 10),
       };
     }

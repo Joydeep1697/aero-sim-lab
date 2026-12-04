@@ -10,6 +10,7 @@
   /* ---------------- state, restored from the shared project ---------------- */
   const project0 = Project.load();
   const S = { lab: null, d: {}, preset: {}, R: null, tests: null, testAt: 0 };
+  let VER = null;  // high-fidelity check panel (web/shared/verify-ui.js)
   let HW = null;   // hardware mode and build pack (web/parts/parts-ui.js), created once the console exists
   for (const lab of LAB_IDS) {
     const saved = Project.getDesign(project0, lab);
@@ -92,13 +93,14 @@
     $('hName').textContent = S.preset[S.lab] ? L().presets[S.preset[S.lab]].name : 'Custom ' + L().name.replace(' Lab', '').toLowerCase();
     $('hSub').textContent = L().hud(D(), R);
     const v = $('hVerdict'); v.className = 'verdict v-' + R.verdict; v.textContent = R.verdict === 'ok' ? 'ALL CHECKS PASS' : R.verdict === 'warn' ? 'PASSES WITH WARNINGS' : 'FAILS A CHECK';
-    $('hFid').textContent = R.fidelity; $('hFid').classList.toggle('verified', R.fidelity === 'verified');
+    $('hFid').textContent = R.fidelity; $('hFid').classList.toggle('verified', R.fidelity === 'verified'); $('hFid').classList.remove('partly');
     if (S.lab === 'vehicle' && R.t100 == null) { $('hBig').textContent = fmt(R.t60, 1); $('hBigU').textContent = 's 0–60 km/h (cannot reach 100)'; }
     else { const [hk, hu] = L().hero; $('hBig').textContent = fmt(R[hk], ['t100', 'kwh', 'enduranceMin'].includes(hk) ? 1 : 0); $('hBigU').textContent = hu; }
     drawCurve();
     if (HW) HW.render();
   }
   function renderTests() {
+    if (VER) VER.render();   // the mission climate of the tests is part of which verified result applies
     if (!S.tests) { $('tests').innerHTML = '<p class="note">Tap “Stress test” to torture this design.</p>'; return; }
     $('tests').innerHTML = S.tests.map(t => `<div class="check"><i class="dot d-${t.status}"></i><div><b>${t.name}: ${t.headline}</b><span>${t.desc}. ${t.detail}</span></div></div>`).join('');
   }
@@ -112,8 +114,7 @@
     return bad.length ? `Failed ${bad.length} of ${S.tests.length}${at}: ${bad.map(t => lcName(t.name) + ' (' + lcName(t.headline) + ')').join('; ')}.` : warn.length ? `Survived all ${S.tests.length}${at}, with warnings on ${warn.map(t => lcName(t.name)).join(', ')}.` : `Survived all ${S.tests.length} stress tests${at}.`;
   }
   /* a climate named in a typed command: "stress test at 50 °C", "stress test in Dubai" */
-  const climateOf = (s) => { let m; if (/\b(dubai|abu dhabi|sharjah|uae|gulf|doha|qatar|riyadh|saudi|oman|kuwait|desert)\b/.test(s)) return { hot: 50 };
-    if ((m = s.match(/(\d{2})\s*(?:°|º|deg(?:rees?)?)\s*c?\b/) || s.match(/\b(\d{2})\s*c\b/))) { const T = +m[1]; if (T >= 30 && T <= 70) return { hot: T }; } return {}; };
+  const climateOf = (s) => { const c = F.climateOf(s); return c.hot ? { hot: c.hot } : {}; };
 
   /* ---------------- curve chart (right panel) ---------------- */
   function drawCurve() {
@@ -238,6 +239,7 @@
     { name: 'optimize', description: 'Search thousands of designs in the current lab for the best value of one result key, subject to constraints, and load the winner. Constraint ops: >=, <=, >, <.', parameters: { type: 'object', properties: { objective: { type: 'string' }, constraints: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, op: { type: 'string' }, value: { type: 'number' } } } }, n: { type: 'integer' } }, required: ['objective'] }, run: ({ objective, constraints, n }) => optimizeNow(objective, constraints || [], n) },
     { name: 'get_state', description: 'Current lab, design, results, checks and stress test results.', parameters: { type: 'object', properties: {} }, run: () => summary() },
     { name: 'real_parts', description: 'Hardware mode: real, buyable parts for the current design (cells, BMS, fuses, wire, motors, controllers, drone motors, props, ESCs, packs, tubes) with part numbers, quantities, approximate prices in USD and INR, the source of each value and fit checks against the design. apply=true changes the design to use exactly those parts and recalculates. Prices are approximate; say so.', parameters: { type: 'object', properties: { apply: { type: 'boolean' } } }, run: ({ apply } = {}) => { HW.toggle(true); const msg = apply ? HW.snap() : HW.summary(); const p = HW.current(); return p ? { message: msg, totalUsd: p.totalUsd, totalInr: p.totalInr, verdict: p.verdict, items: p.items.map(i => `${i.fit}: ${i.role}: ${i.mfr} ${i.pn} x${i.qty} ${i.unit} $${i.totalUsd} (${i.conf})`), checks: p.checks.map(c => `${c.status}: ${c.name} - ${c.detail}`), results: summary().results } : { message: msg }; } },
+    { name: 'verification', description: 'High-fidelity check of the current design: for each solver case (PyBaMM cell heat, CalculiX frame or arm stress, OpenFOAM air cooling) the concept estimate and, if the verify workflow has run on exactly this design, the verified number and the difference. Use it whenever the user asks whether a result is verified, accurate or checked.', parameters: { type: 'object', properties: {} }, run: async () => VER ? await VER.summary() : 'Verification is not available here.' },
     { name: 'build_pack', description: 'Open the build pack for the current design: spec sheet (print to PDF), bill of materials with prices, wiring diagram, test plan with the predicted values to check, CAD script that makes a STEP file, and the design JSON for verification. The user downloads the files from the window that opens.', parameters: { type: 'object', properties: {} }, run: () => ({ message: HW.openPack() }) },
     { name: 'design_to_mission', description: 'The autonomous design agent. Give it the user\'s design goal as one sentence (machine, targets, budget, climate). It plans, searches thousands of designs, stress-tests the best 5 in the mission climate, diagnoses each failure, applies engineering fixes, retests, verifies the winner and returns a report; the user watches each step on a timeline. Use it for any request to design something to targets.', parameters: { type: 'object', properties: { goal: { type: 'string', description: 'the design goal in one sentence, in the user\'s words' } }, required: ['goal'] }, run: async ({ goal }) => { await runAgent(goal); return agentBrief(AG.result) || { error: 'no result' }; } },
     // lab-specific tools from each plugin, bound to this page
@@ -308,6 +310,7 @@
     .add({ id: 'aircraft', run: (s, q) => forAircraft(s) ? toAircraft(q) : null })
     .add({ id: 'snap', run: (s) => /\buse (these|those|the|real) (real )?parts|snap (it )?to (the )?real parts|match (the )?real parts/.test(s) ? HW.snap() : null })
     .add({ id: 'pack', run: (s) => /build ?pack|bill of materials|\bbom\b|spec ?sheet|wiring( diagram)?|\bcad\b|step file|test plan|parts list|shopping list/.test(s) ? HW.openPack() : null })
+    .add({ id: 'verify', run: (s) => /\bverif|high.?fidelity|pybamm|calculix|openfoam|is (it|this|that) (accurate|right|real|checked)|how accurate/.test(s) ? (VER ? VER.summary() : null) : null })
     .add({ id: 'hardware', run: (s) => /hardware mode|real parts|buyable|part numbers?|what parts|which parts|cost to build/.test(s) ? (/\b(off|disable|stop)\b|concept mode/.test(s) ? HW.toggle(false) : HW.toggle(true)) : null })
     .add({ id: 'route', run: (s) => { const lab = Offline.pickLab(s, S.lab, labsHere); if (lab !== S.lab) switchLab(lab); return null; } })
     .add({ id: 'open', run: (s) => Offline.openCommand(s, LAB_IDS) ? `Here is the ${L().name}.` : null })
@@ -446,7 +449,8 @@
   const agentDesignShown = () => AG.result && AG.result.winner && AG.lab === S.lab && JSON.stringify(AG.result.winner.d) === JSON.stringify(D());
   const packEnv = () => S.tests && S.testEnv && S.testEnv.hot ? S.testEnv : AG.lab === S.lab && AG.env.hot ? AG.env : {};
   HW = window.VEDA.PartsUI.create({
-    libUrl: '../parts/parts.json?v=1796600500',
+    // same ?v= cache stamp as this script, so one stamp in index.html refreshes the library too
+    libUrl: '../parts/parts.json' + (document.querySelector('script[src*="forge.js"]')?.getAttribute('src') || '').replace(/^[^?]*/, ''),
     lab: () => S.lab, labName: () => L().name, design: () => D(), result: () => S.R, title: () => $('hName').textContent,
     goal: () => agentDesignShown() ? AG.result.req.text : null,
     env: packEnv,
@@ -455,6 +459,10 @@
     params: () => L().params.filter(visible).map(p => ({ label: p.label, text: p.type === 'select' ? ((p.options.find(o => String(o[0]) === String(D()[p.k])) || [0, D()[p.k]])[1]) : p.type === 'bool' ? (D()[p.k] ? 'yes' : 'no') : `${D()[p.k]} ${p.unit || ''}`.trim() })),
     apply: (changes) => setParams(S.lab, changes),
     say: (t) => con.say(t),
+  });
+  VER = window.VEDA.VerifyUI.create({
+    base: '../verified/', stamp: (document.querySelector('script[src*="forge.js"]')?.getAttribute('src') || '').replace(/^[^?]*/, ''),
+    lab: () => S.lab, design: () => D(), result: () => S.R, env: packEnv, box: 'verBox', body: 'verBody', badge: 'hFid',
   });
   $('btnPack').onclick = () => con.say(HW.openPack());
   $('agPack').onclick = () => con.say(HW.openPack());

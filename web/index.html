@@ -161,10 +161,6 @@ th:first-child,td:first-child{text-align:left}
 </section>
 </main>
 <script>
-window.CFD_RESULTS=[{a:0,cl:-0.0015,cd:0.00861},{a:10,cl:1.0526,cd:0.01594},{a:15,cl:1.4902,cd:0.02878}];
-window.CFD_NOTE='Lift is within 4% of NASA at every angle. Drag matches at 0° but runs 29–35% high at 10–15° (vs the mean of NASA’s three codes): the leading-edge suction peak is under-resolved on this grid (Cp −10.4 vs about −12.7 inviscid at 15°), and the 50-chord far field adds a little. A fine-grid study is the next step.';
-</script>
-<script>
 {
 const $=id=>document.getElementById(id), R=Math.PI/180;
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -305,17 +301,27 @@ function atmo(){const h=val('atH',0,' m'),dT=val('atDT',0,' K'),V=val('atV',0,' 
  g+=`<line x1="${ax.m.l}" x2="${ax.W-ax.m.r}" y1="${ax.sy(h/1000)}" y2="${ax.sy(h/1000)}" stroke="var(--hot)" stroke-width="2"/><text x="${ax.W-24}" y="${ax.sy(h/1000)-8}" text-anchor="end" style="fill:var(--hot)">${(h/1000).toFixed(2)} km</text>`;s.innerHTML=g}
 
 /* ---------- CFD bay ---------- */
-const REF=[['CFL3D',0,0,0.00819],['CFL3D',10,1.0909,0.01231],['CFL3D',15,1.5461,0.02124],['FUN3D',0,0,0.00812],['FUN3D',10,1.0983,0.01242],['FUN3D',15,1.5547,0.02159],['NTS',0,0,0.00813],['NTS',10,1.0891,0.01243],['NTS',15,1.5461,0.02105]];
-const OF=window.CFD_RESULTS||[];
+let REF=[],OF=[],CFDJ=null;
+/* numbers come from verified/naca0012-cfd.json, written by cfd/publish_site.py from the run files */
+const cfdLoad=fetch('verified/naca0012-cfd.json').then(r=>r.ok?r.json():null).then(j=>{if(!j)return;CFDJ=j;
+ REF=j.ref.map(r=>[r.code,r.alpha,r.cl,r.cd]);OF=j.runs.map(r=>({a:r.alpha,cl:r.cl,cd:r.cd}));if((location.hash||'')==='#cfd')cfd()}).catch(()=>{});
+/* the note is worked out from the numbers, so it can never disagree with the table */
+function cfdNoteText(mean){if(!OF.length)return'OpenFOAM results appear here after a run.';
+ const lift=OF.filter(o=>o.a!==0).map(o=>Math.abs(o.cl-mean(o.a)[0])/mean(o.a)[0]*100),drag=OF.map(o=>({a:o.a,e:(o.cd-mean(o.a)[1])/mean(o.a)[1]*100}));
+ const hi=drag.filter(x=>x.e>15),lo=drag.filter(x=>Math.abs(x.e)<=15),pc=v=>Math.round(v)+'%',rng=a=>a.length>1?pc(Math.min(...a))+'–'+pc(Math.max(...a)):pc(a[0]);
+ let t=`Lift is within ${pc(Math.max(...lift))} of NASA at every angle with lift (${OF.filter(o=>o.a!==0).map(o=>o.a+'°').join(', ')}). `;
+ t+=lo.length?`Drag is within ${pc(Math.max(...lo.map(x=>Math.abs(x.e))))} at ${lo.map(x=>x.a+'°').join(', ')}. `:'';
+ t+=hi.length?`Drag runs ${rng(hi.map(x=>x.e))} high at ${hi.map(x=>x.a+'°').join(', ')} (vs the mean of NASA’s ${new Set(REF.map(r=>r[0])).size} codes), so this grid (${OF.length&&CFDJ?CFDJ.runs[0].cells.toLocaleString('en')+' cells':''}) is not yet good enough for drag at high angles. A finer grid is the next step.`:'Drag matches at every angle.';
+ return t}
 function cfd(){const s=$('cfdSvg'),tmr=naca('0012',81),as=[];for(let x=-2;x<=17;x+=1)as.push(x);const inv=as.map(a=>panel(tmr,a).cl);
  const ax=axes(s,{x0:-2,x1:17,y0:-0.2,y1:1.9,xl:'α deg',yl:'Cl'});let g=ax.g+`<path d="${path(as,inv,ax.sx,ax.sy)}" fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="6 5"/><text x="${ax.sx(15.5)}" y="${ax.sy(inv[17])-10}" text-anchor="end">inviscid panel</text>`;
  for(const[c,a,cl]of REF)g+=`<rect x="${ax.sx(a)-6}" y="${ax.sy(cl)-6}" width="12" height="12" fill="none" stroke="var(--pre)" stroke-width="2"/>`;
  if(OF.length)g+=`<path d="${path(OF.map(o=>o.a),OF.map(o=>o.cl),ax.sx,ax.sy)}" fill="none" stroke="var(--hot)" stroke-width="2"/>`+OF.map(o=>`<circle cx="${ax.sx(o.a)}" cy="${ax.sy(o.cl)}" r="6" fill="var(--hot)"/>`).join('');
  g+=`<text x="${ax.sx(-1.5)}" y="${ax.sy(1.75)}" style="fill:var(--pre)">□ NASA TMR, SA</text><text x="${ax.sx(-1.5)}" y="${ax.sy(1.6)}" style="fill:var(--hot)">● OpenFOAM, this lab</text>`;s.innerHTML=g;
- const mean=a=>{const v=REF.filter(r=>r[1]===a);return[v.reduce((s,r)=>s+r[2],0)/v.length,v.reduce((s,r)=>s+r[3],0)/v.length]};
- $('cfdTab').innerHTML='<tr><th>α</th><th>Cl</th><th>NASA mean</th><th>Cd</th><th>NASA mean</th><th>ΔCd</th></tr>'+[0,10,15].map(a=>{const o=OF.find(x=>x.a===a),[rc,rd]=mean(a);
+ const mean=a=>{const v=REF.filter(r=>r[1]===a);if(!v.length)return[NaN,NaN];return[v.reduce((s,r)=>s+r[2],0)/v.length,v.reduce((s,r)=>s+r[3],0)/v.length]};
+ $('cfdTab').innerHTML='<tr><th>α</th><th>Cl</th><th>NASA mean</th><th>Cd</th><th>NASA mean</th><th>ΔCd</th></tr>'+[...new Set(REF.map(r=>r[1]))].map(a=>{const o=OF.find(x=>x.a===a),[rc,rd]=mean(a);
   return`<tr><td>${a}°</td><td>${o?fmt(o.cl,4):'—'}</td><td>${fmt(rc,4)}</td><td>${o?fmt(o.cd,5):'—'}</td><td>${fmt(rd,5)}</td><td>${o?((o.cd-rd)/rd*100).toFixed(1)+'%':'—'}</td></tr>`}).join('');
- $('cfdNote').textContent=OF.length?(window.CFD_NOTE||''):'OpenFOAM results appear here after a run.'}
+ $('cfdNote').textContent=cfdNoteText(mean)}
 
 /* ---------- wiring ---------- */
 const bays={airfoil,wing,rotor:rotorBay,atmosphere:atmo,cfd};

@@ -7,6 +7,7 @@
 (function (root) {
   'use strict';
   const r = (x, d = 1) => { const p = 10 ** d; return Math.round(x * p) / p; };
+  const Verify = (root.VEDA && root.VEDA.Verify) || (typeof require !== 'undefined' ? require('../shared/verify-core.js') : null);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const slug = (s) => String(s || 'design').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'design';
   const money = (x) => '$' + Math.round(x).toLocaleString('en-US');
@@ -404,7 +405,9 @@ print("wrote", NAME + ".step")
       results: Object.fromEntries((ctx.metrics || []).map(m => [m.key, m.value])),
       checks: ctx.checks || [], stressTests: ctx.tests || [],
       parts: ctx.pick ? { totalUsd: ctx.pick.totalUsd, totalInr: ctx.pick.totalInr, verdict: ctx.pick.verdict, real: Object.fromEntries(Object.entries(ctx.pick.real || {}).filter(([k]) => !/Part$/.test(k))), items: ctx.pick.items } : null,
-      verification: { status: 'not verified', solvers: ['PyBaMM (cell heat)', 'CalculiX/FEniCS (frame stress)', 'OpenFOAM (cooling airflow)'] },
+      // what the Phase 5 solvers will check (verify/run.py reads this block); key matches web/verified/<key>.json
+      verification: Verify ? { status: 'not verified', key: Verify.key(ctx.lab, ctx.d, ctx.env), cases: Verify.cases(ctx.lab, ctx.d, ctx.R, ctx.env) }
+        : { status: 'not verified', key: null, cases: [] },
     };
   }
 

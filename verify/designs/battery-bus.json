@@ -1,0 +1,219 @@
+{
+ "schema": "veda-design/1",
+ "generator": "VEDA Design",
+ "created": "2026-12-04",
+ "fidelity": "concept estimate",
+ "title": "Sodium-ion bus",
+ "lab": "battery",
+ "goal": null,
+ "climate": null,
+ "design": {
+  "target": "bus",
+  "chem": "na",
+  "format": "prism",
+  "s": 200,
+  "p": 4,
+  "cooling": "liquid",
+  "barrier": true,
+  "enclosure": "steel",
+  "ctp": false,
+  "chargeC": 1.5
+ },
+ "results": {
+  "kwh": 240,
+  "range": 186.5,
+  "vnom": 620,
+  "peakKw": 960,
+  "packKg": 2500,
+  "whkg": 96,
+  "volL": 1323.5,
+  "chargeMin": 32.2,
+  "cycles": 3000,
+  "lifeKm": 503672.7,
+  "cost": 25630
+ },
+ "checks": [
+  {
+   "name": "Voltage class",
+   "status": "ok",
+   "detail": "620 V nominal: high-voltage pack, needs HV safety and isolation monitoring."
+  },
+  {
+   "name": "Power for the vehicle",
+   "status": "ok",
+   "detail": "960 kW peak vs about 300 kW a city bus needs."
+  },
+  {
+   "name": "Range",
+   "status": "ok",
+   "detail": "About 187 km on a city bus at 1100 Wh/km."
+  },
+  {
+   "name": "Fast-charge heat",
+   "status": "ok",
+   "detail": "Cells reach about 27 °C charging 10→80% in 32 min at 25 °C."
+  },
+  {
+   "name": "Cell count",
+   "status": "ok",
+   "detail": "800 cells (200s4p). Manageable assembly."
+  },
+  {
+   "name": "Charge rate vs chemistry",
+   "status": "ok",
+   "detail": "1.5C requested; Sodium-ion handles about 3C."
+  }
+ ],
+ "stressTests": [
+  {
+   "id": "desert",
+   "name": "Desert fast charge",
+   "desc": "45 °C air (or the mission heat), fastest allowed charge 10→80%",
+   "status": "ok",
+   "headline": "Peak cell temperature 47 °C in 45 °C air",
+   "detail": "Stays in the safe window.",
+   "temp": 47.04075453971096
+  },
+  {
+   "id": "cold",
+   "name": "Himalayan cold start",
+   "desc": "−20 °C, full power demand",
+   "status": "ok",
+   "headline": "90% capacity, 747 kW peak",
+   "detail": "Range drops to about 168 km. Power stays usable.",
+   "temp": -20
+  },
+  {
+   "id": "climb",
+   "name": "Ghat hill climb",
+   "desc": "Peak power for 2 minutes at 35 °C (or the mission heat)",
+   "status": "ok",
+   "headline": "Cells reach 40 °C after 2 min",
+   "detail": "Holds full power.",
+   "temp": 39.81789409540363
+  },
+  {
+   "id": "crash",
+   "name": "Crash pulse 30 g",
+   "desc": "Pack mounts and enclosure under a 30 g deceleration",
+   "status": "ok",
+   "headline": "Safety factor 2.09",
+   "detail": "736 kN load vs 1536 kN enclosure capacity (Steel)."
+  },
+  {
+   "id": "runaway",
+   "name": "Single-cell thermal runaway",
+   "desc": "One cell fails; does the fire spread?",
+   "status": "ok",
+   "headline": "Contained; neighbours reach 41 °C",
+   "detail": "Runaway starts near 220 °C for Sodium-ion. Good margin.",
+   "temp": 41.2,
+   "runaway": false
+  }
+ ],
+ "parts": {
+  "totalUsd": 0,
+  "totalInr": 0,
+  "verdict": "fail",
+  "real": {},
+  "items": [
+   {
+    "role": "Cells",
+    "id": null,
+    "mfr": "—",
+    "pn": "not in library",
+    "name": "Cells",
+    "qty": 0,
+    "unit": "pcs",
+    "unitUsd": 0,
+    "totalUsd": 0,
+    "conf": "estimate",
+    "source": "",
+    "spec": "",
+    "fit": "fail",
+    "why": "No Sodium-ion cells in the library: they are not sold as parts yet."
+   }
+  ]
+ },
+ "verification": {
+  "status": "not verified",
+  "key": "battery-f5f895ce",
+  "cases": [
+   {
+    "id": "cell-heat-peak",
+    "solver": "pybamm",
+    "title": "Cell heat: 2 min at peak power",
+    "inputs": {
+     "chem": "na",
+     "chemName": "Sodium-ion",
+     "format": "prism",
+     "cellAh": 96.7742,
+     "cellR": 0.000651,
+     "cellKg": 2,
+     "areaM2": 0.044744,
+     "hW": 150,
+     "vMax": 4,
+     "vNom": 3.1,
+     "paramSet": null,
+     "geom": null,
+     "mode": "discharge",
+     "cellA": 387.097,
+     "seconds": 120,
+     "ambientC": 35,
+     "startSoc": 1
+    },
+    "concept": {
+     "tEndC": 39.8
+    },
+    "units": {
+     "tEndC": "°C",
+     "tMaxC": "°C",
+     "vMinV": "V"
+    },
+    "labels": {
+     "tEndC": "Cell temperature at the end",
+     "tMaxC": "Hottest moment",
+     "vMinV": "Lowest cell voltage"
+    }
+   },
+   {
+    "id": "cell-heat-charge",
+    "solver": "pybamm",
+    "title": "Cell heat: 1.5C fast charge in 45 °C air",
+    "inputs": {
+     "chem": "na",
+     "chemName": "Sodium-ion",
+     "format": "prism",
+     "cellAh": 96.7742,
+     "cellR": 0.000651,
+     "cellKg": 2,
+     "areaM2": 0.044744,
+     "hW": 150,
+     "vMax": 4,
+     "vNom": 3.1,
+     "paramSet": null,
+     "geom": null,
+     "mode": "charge",
+     "cellA": 145.161,
+     "seconds": 1932,
+     "ambientC": 45,
+     "startSoc": 0.1,
+     "endSoc": 0.8
+    },
+    "concept": {
+     "tEndC": 47
+    },
+    "units": {
+     "tEndC": "°C",
+     "tMaxC": "°C",
+     "vMaxV": "V"
+    },
+    "labels": {
+     "tEndC": "Cell temperature at the end",
+     "tMaxC": "Hottest moment",
+     "vMaxV": "Highest cell voltage"
+    }
+   }
+  ]
+ }
+}

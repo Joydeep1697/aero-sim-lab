@@ -1,0 +1,192 @@
+{
+ "schema": "veda-design/1",
+ "generator": "VEDA Design",
+ "created": "2026-12-04",
+ "fidelity": "concept estimate",
+ "title": "Petrol hatchback",
+ "lab": "vehicle",
+ "goal": null,
+ "climate": null,
+ "design": {
+  "body": "hatch",
+  "pt": "ice",
+  "drive": "front",
+  "kwh": 30,
+  "packWhkg": 150,
+  "motorKw": 60,
+  "engKw": 66,
+  "tank": 37,
+  "mat": "hss",
+  "rail": 95,
+  "wall": 3,
+  "wb": 2.45,
+  "crush": 550,
+  "aero": 1
+ },
+ "results": {
+  "t100": 13.6,
+  "t60": 4.7,
+  "vmax": 181.2,
+  "range": 619.9,
+  "lper100": 5.97,
+  "mass": 1134.3,
+  "frameKg": 73.25,
+  "cda": 0.65,
+  "cost": 11583.2
+ },
+ "checks": [
+  {
+   "name": "0–100 km/h",
+   "status": "ok",
+   "detail": "13.6 s."
+  },
+  {
+   "name": "Top speed",
+   "status": "ok",
+   "detail": "181 km/h, limited by power and drag."
+  },
+  {
+   "name": "Range",
+   "status": "ok",
+   "detail": "620 km at 6 L/100 km."
+  },
+  {
+   "name": "Frame on a 3 g pothole",
+   "status": "ok",
+   "detail": "Rail stress 353 MPa vs 550 MPa yield (High-strength steel)."
+  },
+  {
+   "name": "Rollover resistance",
+   "status": "ok",
+   "detail": "Static stability factor 1.36 (tyres grip ~1.0 g; below that it tips before sliding)."
+  },
+  {
+   "name": "Mass",
+   "status": "ok",
+   "detail": "1134 kg kerb (frame 73 kg, powertrain 161 kg)."
+  },
+  {
+   "name": "Wheelbase fits the body",
+   "status": "ok",
+   "detail": "2.45 m (a hatchback is 2–3 m)."
+  },
+  {
+   "name": "Crumple zone fits the nose",
+   "status": "ok",
+   "detail": "550 mm (typical 600 mm for a hatchback; much longer needs a longer front end)."
+  }
+ ],
+ "stressTests": [
+  {
+   "id": "pothole",
+   "name": "Pothole slam",
+   "desc": "3 g vertical hit at full load",
+   "status": "ok",
+   "headline": "Safety factor 1.56",
+   "detail": "Frame stress 353 MPa in High-strength steel. ",
+   "stress": 0.6412404836885416
+  },
+  {
+   "id": "fatigue",
+   "name": "Rough-road fatigue",
+   "desc": "200,000 km of broken roads (1.5 g cycles)",
+   "status": "ok",
+   "headline": "176 MPa vs 275 MPa fatigue limit",
+   "detail": "Survives with margin.",
+   "stress": 0.6412404836885416
+  },
+  {
+   "id": "crash",
+   "name": "Frontal crash 50 km/h",
+   "desc": "Average deceleration through the crumple zone",
+   "status": "ok",
+   "headline": "17.9 g average",
+   "detail": "550 mm crumple zone. Within survivable limits."
+  },
+  {
+   "id": "ghat",
+   "name": "Ghat climb",
+   "desc": "8% grade at 60 km/h (scooters 40 km/h), full load, 15 min",
+   "status": "ok",
+   "headline": "Needs 20.7 kW of 52.8 kW continuous at 60 km/h",
+   "detail": "Climbs at speed.",
+   "need": 20.704560962945553,
+   "avail": 52.800000000000004
+  },
+  {
+   "id": "heat",
+   "name": "Summer heat with AC",
+   "desc": "Range with full AC in 46 °C air (Rajasthan summer), or the mission heat",
+   "status": "ok",
+   "headline": "Range 558 km in 46 °C",
+   "detail": "AC load raises fuel use about 11%.",
+   "temp": 46
+  },
+  {
+   "id": "corner",
+   "name": "Emergency swerve",
+   "desc": "Moose test at 70 km/h",
+   "status": "ok",
+   "headline": "Slides before it tips",
+   "detail": "Stability factor 1.36. "
+  }
+ ],
+ "parts": {
+  "totalUsd": 374,
+  "totalInr": 32900,
+  "verdict": "warn",
+  "real": {},
+  "items": [
+   {
+    "role": "Frame tube",
+    "id": "hss-sq-100x4",
+    "mfr": "Generic",
+    "pn": "S500MC square tube 100 × 100 × 4",
+    "name": "High-strength steel square tube 100 × 4",
+    "qty": 14.4,
+    "unit": "m",
+    "unitUsd": 26,
+    "totalUsd": 374.4,
+    "conf": "estimate",
+    "source": "Generic cold-formed high-strength steel (about 500 MPa yield)",
+    "spec": "100 × 100 × 4 mm, two rails + cross members, 10% offcut",
+    "fit": "ok",
+    "why": ""
+   }
+  ]
+ },
+ "verification": {
+  "status": "not verified",
+  "key": "vehicle-587bf323",
+  "cases": [
+   {
+    "id": "frame-3g",
+    "solver": "calculix",
+    "title": "Ladder frame on a 3 g pothole",
+    "inputs": {
+     "railMm": 95,
+     "wallMm": 3,
+     "wheelbaseM": 2.45,
+     "railGapM": 0.9,
+     "testMassKg": 1284.3,
+     "gLoad": 3,
+     "material": "hss",
+     "eGpa": 205,
+     "yieldMpa": 550,
+     "loadCase": "Whole test mass spread evenly along both rails, rails resting on the axles"
+    },
+    "concept": {
+     "stressMpa": 352.7
+    },
+    "units": {
+     "stressMpa": "MPa",
+     "deflMm": "mm"
+    },
+    "labels": {
+     "stressMpa": "Peak rail stress",
+     "deflMm": "Mid-wheelbase sag"
+    }
+   }
+  ]
+ }
+}

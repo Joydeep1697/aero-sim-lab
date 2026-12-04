@@ -1,0 +1,81 @@
+# Phase 5 high-fidelity verification, free on a GitHub runner.
+# Exports the design JSON of every design listed in tools/export_designs.js, runs
+#   PyBaMM    (cell electrochemistry and heat),
+#   CalculiX  (frame and arm stress, after a cantilever self-check),
+#   OpenFOAM  (air-cooling heat transfer around a cell, checked against a correlation),
+# then commits web/verified/*.json, which the labs show next to the concept estimate.
+# To verify your own design: export its build pack, put the *-design.json in verify/designs/ and run this workflow.
+name: Verify designs (PyBaMM, CalculiX, OpenFOAM)
+on:
+  push:
+    branches: [main]
+    paths:
+      - "verify/**"
+      - "web/shared/verify-core.js"
+      - "tools/export_designs.js"
+      - ".github/workflows/verify.yml"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Solver to run: all, pybamm, calculix or openfoam"
+        default: all
+permissions:
+  contents: write
+concurrency:
+  group: verify
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: sudo apt-get update -q && sudo apt-get install -y -q calculix-ccx
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: of
+          create-args: >-
+            openfoam=2412 python=3.11 pip
+          condarc: |
+            channels:
+              - conda-forge
+          cache-environment: true
+      - name: Install PyBaMM
+        shell: micromamba-shell {0}
+        run: pip install -q pybamm pytest numpy scipy matplotlib
+      - name: Export the designs (keys and cases from the current site code)
+        run: node tools/export_designs.js
+      - name: Run the solvers
+        shell: micromamba-shell {0}
+        env:
+          ONLY: ${{ github.event.inputs.only || 'all' }}
+        run: |
+          ln -sfn "$CONDA_PREFIX/lib/mpich-3.3" "$CONDA_PREFIX/lib/sys-mpich" || true
+          set +u; source "$CONDA_PREFIX/etc/bashrc" > /dev/null 2>&1 || true
+          export PATH="$CONDA_PREFIX/bin:$PATH:/usr/bin" FOAM_MPI=sys-mpich; hash -r
+          which ccx simpleFoam blockMesh python
+          if [ "$ONLY" = "all" ]; then python -m verify.run "verify/designs/*.json"; else python -m verify.run "verify/designs/*.json" --only "$ONLY"; fi
+      - name: Check the published results
+        shell: micromamba-shell {0}
+        run: python -m pytest -q tests/test_verify.py
+      - name: Commit results
+        if: always()
+        run: |
+          git config user.name "verify-bot"
+          git config user.email "verify-bot@users.noreply.github.com"
+          git add web/verified verify/designs || true
+          git commit -m "Verified results: PyBaMM, CalculiX, OpenFOAM" || echo "nothing to commit"
+          git push || (git pull --rebase && git push)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-work
+          path: |
+            build/verify/**/log.*
+            build/verify/**/*.inp
+            build/verify/**/*.dat
+            build/verify/**/system/*
+          if-no-files-found: ignore

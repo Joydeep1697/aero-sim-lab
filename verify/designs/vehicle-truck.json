@@ -1,0 +1,376 @@
+{
+ "schema": "veda-design/1",
+ "generator": "VEDA Design",
+ "created": "2026-12-04",
+ "fidelity": "concept estimate",
+ "title": "Electric pickup",
+ "lab": "vehicle",
+ "goal": null,
+ "climate": null,
+ "design": {
+  "body": "truck",
+  "pt": "ev",
+  "drive": "awd",
+  "kwh": 130,
+  "packWhkg": 150,
+  "motorKw": 430,
+  "engKw": 300,
+  "tank": 90,
+  "mat": "hss",
+  "rail": 150,
+  "wall": 5,
+  "wb": 3.7,
+  "crush": 800,
+  "aero": 1
+ },
+ "results": {
+  "t100": 4.55,
+  "t60": 2,
+  "vmax": 210,
+  "range": 407,
+  "whkm": 287.5,
+  "mass": 3055,
+  "frameKg": 377.77,
+  "cda": 1.05,
+  "cost": 43566.6
+ },
+ "checks": [
+  {
+   "name": "0–100 km/h",
+   "status": "ok",
+   "detail": "4.5 s."
+  },
+  {
+   "name": "Top speed",
+   "status": "ok",
+   "detail": "210 km/h, limited by gearing/electronics (power alone would allow 296)."
+  },
+  {
+   "name": "Range",
+   "status": "ok",
+   "detail": "407 km at 287 Wh/km."
+  },
+  {
+   "name": "Frame on a 3 g pothole",
+   "status": "ok",
+   "detail": "Rail stress 367 MPa vs 550 MPa yield (High-strength steel)."
+  },
+  {
+   "name": "Rollover resistance",
+   "status": "warn",
+   "detail": "Static stability factor 1.13 (tyres grip ~1.0 g; below that it tips before sliding)."
+  },
+  {
+   "name": "Mass",
+   "status": "ok",
+   "detail": "3055 kg kerb (frame 378 kg, powertrain 977 kg)."
+  },
+  {
+   "name": "Wheelbase fits the body",
+   "status": "ok",
+   "detail": "3.7 m (a pickup truck is 2.64–3.96 m)."
+  },
+  {
+   "name": "Crumple zone fits the nose",
+   "status": "ok",
+   "detail": "800 mm (typical 800 mm for a pickup truck; much longer needs a longer front end)."
+  }
+ ],
+ "stressTests": [
+  {
+   "id": "pothole",
+   "name": "Pothole slam",
+   "desc": "3 g vertical hit at full load",
+   "status": "ok",
+   "headline": "Safety factor 1.5",
+   "detail": "Frame stress 367 MPa in High-strength steel. ",
+   "stress": 0.6667893170001373
+  },
+  {
+   "id": "fatigue",
+   "name": "Rough-road fatigue",
+   "desc": "200,000 km of broken roads (1.5 g cycles)",
+   "status": "ok",
+   "headline": "183 MPa vs 275 MPa fatigue limit",
+   "detail": "Survives with margin.",
+   "stress": 0.6667893170001373
+  },
+  {
+   "id": "crash",
+   "name": "Frontal crash 50 km/h",
+   "desc": "Average deceleration through the crumple zone",
+   "status": "ok",
+   "headline": "12.3 g average",
+   "detail": "800 mm crumple zone. Within survivable limits."
+  },
+  {
+   "id": "ghat",
+   "name": "Ghat climb",
+   "desc": "8% grade at 60 km/h (scooters 40 km/h), full load, 15 min",
+   "status": "ok",
+   "headline": "Needs 57.9 kW of 236.5 kW continuous at 60 km/h",
+   "detail": "Climbs at speed.",
+   "need": 57.89511672011835,
+   "avail": 236.50000000000003
+  },
+  {
+   "id": "heat",
+   "name": "Summer heat with AC",
+   "desc": "Range with full AC in 46 °C air (Rajasthan summer), or the mission heat",
+   "status": "ok",
+   "headline": "Range 326 km in 46 °C",
+   "detail": "AC and battery cooling cost energy.",
+   "temp": 46
+  },
+  {
+   "id": "corner",
+   "name": "Emergency swerve",
+   "desc": "Moose test at 70 km/h",
+   "status": "warn",
+   "headline": "Slides before it tips",
+   "detail": "Stability factor 1.13. Lower the centre of gravity (battery in the floor helps)."
+  }
+ ],
+ "parts": {
+  "totalUsd": 42326,
+  "totalInr": 3724700,
+  "verdict": "fail",
+  "real": {
+   "cell": "INR21700-50E",
+   "s": 180,
+   "p": 46,
+   "kwh": 146.0592,
+   "vnom": 648,
+   "vfull": 756,
+   "amps": 663.5802469135803
+  },
+  "items": [
+   {
+    "role": "Battery: Cells",
+    "id": "samsung-50e",
+    "mfr": "Samsung SDI",
+    "pn": "INR21700-50E",
+    "name": "Samsung 50E 21700",
+    "qty": 8280,
+    "unit": "pcs",
+    "unitUsd": 4.5,
+    "totalUsd": 37260,
+    "conf": "datasheet",
+    "source": "Samsung SDI INR21700-50E product specification (4900 mAh min, 9.8 A max continuous)",
+    "spec": "180S46P · 648 V · 225.4 Ah · 146.06 kWh",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Cell spacers",
+    "id": "holder-21700",
+    "mfr": "Generic",
+    "pn": "21700 cell spacer (single)",
+    "name": "21700 cell spacer",
+    "qty": 16560,
+    "unit": "pcs",
+    "unitUsd": 0.05,
+    "totalUsd": 828,
+    "conf": "estimate",
+    "source": "Generic snap-together plastic spacers, two per cell",
+    "spec": "two per cell",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Cell interconnect",
+    "id": "nickel-0.2x8",
+    "mfr": "Generic",
+    "pn": "Pure nickel strip 0.2 × 8 mm",
+    "name": "Nickel strip 0.2 × 8 mm",
+    "qty": 460,
+    "unit": "m",
+    "unitUsd": 1.2,
+    "totalUsd": 552,
+    "conf": "typical",
+    "source": "Typical ampacity for short spot-welded pure nickel strip; stack strips for more current",
+    "spec": "2 layers per link for 14.4 A per cell",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: BMS",
+    "id": "orion-bms2",
+    "mfr": "Ewert Energy Systems",
+    "pn": "Orion BMS 2",
+    "name": "Orion BMS 2 (automotive)",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 1980,
+    "totalUsd": 1980,
+    "conf": "typical",
+    "source": "Orion BMS 2 product page (up to 180 cells in series); price depends on cell count",
+    "spec": "180S, 1000 A; needs an external current sensor and main contactors",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Main fuse",
+    "id": null,
+    "mfr": "—",
+    "pn": "not in library",
+    "name": "Main fuse",
+    "qty": 0,
+    "unit": "pcs",
+    "unitUsd": 0,
+    "totalUsd": 0,
+    "conf": "estimate",
+    "source": "",
+    "spec": "",
+    "fit": "fail",
+    "why": "No fuse in the library for 829 A at 756 V DC."
+   },
+   {
+    "role": "Battery: Main contactors",
+    "id": null,
+    "mfr": "—",
+    "pn": "not in library",
+    "name": "Main contactors",
+    "qty": 0,
+    "unit": "pcs",
+    "unitUsd": 0,
+    "totalUsd": 0,
+    "conf": "estimate",
+    "source": "",
+    "spec": "",
+    "fit": "fail",
+    "why": "None in the library for 664 A at 756 V."
+   },
+   {
+    "role": "Battery: Pre-charge",
+    "id": "precharge-kit",
+    "mfr": "Generic",
+    "pn": "Pre-charge relay + resistor",
+    "name": "Pre-charge circuit",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 45,
+    "totalUsd": 45,
+    "conf": "estimate",
+    "source": "Generic pre-charge relay and power resistor for capacitor inrush",
+    "spec": "limits the inrush into the controller capacitors",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Enclosure",
+    "id": null,
+    "mfr": "Custom",
+    "pn": "—",
+    "name": "Aluminium enclosure, about 370.1 L",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 617.1,
+    "totalUsd": 617.1,
+    "conf": "estimate",
+    "source": "VEDA estimate: bent and riveted aluminium sheet, IP65 seals, about 55% cell fill",
+    "spec": "",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Main leads",
+    "id": null,
+    "mfr": "—",
+    "pn": "not in library",
+    "name": "Main leads",
+    "qty": 0,
+    "unit": "pcs",
+    "unitUsd": 0,
+    "totalUsd": 0,
+    "conf": "estimate",
+    "source": "",
+    "spec": "",
+    "fit": "fail",
+    "why": "664 A needs busbars, not cable."
+   },
+   {
+    "role": "Battery: Main connector",
+    "id": null,
+    "mfr": "—",
+    "pn": "not in library",
+    "name": "Main connector",
+    "qty": 0,
+    "unit": "pcs",
+    "unitUsd": 0,
+    "totalUsd": 0,
+    "conf": "estimate",
+    "source": "",
+    "spec": "",
+    "fit": "fail",
+    "why": "None in the library for 664 A at 756 V."
+   },
+   {
+    "role": "Drive: Motor",
+    "id": null,
+    "mfr": "—",
+    "pn": "not in library",
+    "name": "Motor",
+    "qty": 0,
+    "unit": "pcs",
+    "unitUsd": 0,
+    "totalUsd": 0,
+    "conf": "estimate",
+    "source": "",
+    "spec": "",
+    "fit": "fail",
+    "why": "No 430 kW motor for 648 V in the library. Hub and mid-drive motors there go up to about 8 kW; car-sized traction motors are sold to carmakers, not as parts."
+   },
+   {
+    "role": "Frame tube",
+    "id": "hss-sq-150x6",
+    "mfr": "Generic",
+    "pn": "S500MC square tube 150 × 150 × 6",
+    "name": "High-strength steel square tube 150 × 6",
+    "qty": 18,
+    "unit": "m",
+    "unitUsd": 58,
+    "totalUsd": 1044,
+    "conf": "estimate",
+    "source": "Generic cold-formed high-strength steel (about 500 MPa yield)",
+    "spec": "150 × 150 × 6 mm, two rails + cross members, 10% offcut",
+    "fit": "ok",
+    "why": ""
+   }
+  ]
+ },
+ "verification": {
+  "status": "not verified",
+  "key": "vehicle-49358694",
+  "cases": [
+   {
+    "id": "frame-3g",
+    "solver": "calculix",
+    "title": "Ladder frame on a 3 g pothole",
+    "inputs": {
+     "railMm": 150,
+     "wallMm": 5,
+     "wheelbaseM": 3.7,
+     "railGapM": 1.02,
+     "testMassKg": 3655,
+     "gLoad": 3,
+     "material": "hss",
+     "eGpa": 205,
+     "yieldMpa": 550,
+     "loadCase": "Whole test mass spread evenly along both rails, rails resting on the axles"
+    },
+    "concept": {
+     "stressMpa": 366.7
+    },
+    "units": {
+     "stressMpa": "MPa",
+     "deflMm": "mm"
+    },
+    "labels": {
+     "stressMpa": "Peak rail stress",
+     "deflMm": "Mid-wheelbase sag"
+    }
+   }
+  ]
+ }
+}

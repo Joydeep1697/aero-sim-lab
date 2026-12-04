@@ -1,0 +1,63 @@
+{
+ "schema": "veda-verified/1",
+ "key": "battery-f5f895ce",
+ "lab": "battery",
+ "title": "Sodium-ion bus",
+ "fidelity": "concept estimate",
+ "ran": "2026-12-04 16:41 UTC",
+ "design": {
+  "target": "bus",
+  "chem": "na",
+  "format": "prism",
+  "s": 200,
+  "p": 4,
+  "cooling": "liquid",
+  "barrier": true,
+  "enclosure": "steel",
+  "ctp": false,
+  "chargeC": 1.5
+ },
+ "climate": null,
+ "solvers": {
+  "pybamm": "PyBaMM 26.10.1.1"
+ },
+ "validation": {},
+ "cases": [
+  {
+   "id": "cell-heat-peak",
+   "solver": "pybamm",
+   "title": "Cell heat: 2 min at peak power",
+   "concept": {
+    "tEndC": 39.8
+   },
+   "units": {
+    "tEndC": "\u00b0C",
+    "vMinV": "V"
+   },
+   "labels": {
+    "tEndC": "Cell temperature at the end",
+    "vMinV": "Lowest cell voltage"
+   },
+   "status": "unsupported",
+   "note": "No published PyBaMM parameter set for Sodium-ion cells yet."
+  },
+  {
+   "id": "cell-heat-charge",
+   "solver": "pybamm",
+   "title": "Cell heat: 1.5C fast charge in 45 \u00b0C air",
+   "concept": {
+    "tEndC": 47
+   },
+   "units": {
+    "tEndC": "\u00b0C",
+    "vMaxV": "V"
+   },
+   "labels": {
+    "tEndC": "Cell temperature at the end",
+    "vMaxV": "Highest cell voltage"
+   },
+   "status": "unsupported",
+   "note": "No published PyBaMM parameter set for Sodium-ion cells yet."
+  }
+ ]
+}

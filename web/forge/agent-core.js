@@ -72,9 +72,9 @@
     const has = (k) => req.constraints.some(c => c.key === k);
     let m;
 
-    // climate: a named hot place means 50 °C; a stated temperature wins
-    if ((m = s.match(/\b(dubai|abu dhabi|sharjah|uae|gulf|doha|qatar|riyadh|saudi|oman|kuwait|desert)\b/))) { req.env.hot = 50; req.env.where = m[1] === 'uae' ? 'the UAE' : m[1][0].toUpperCase() + m[1].slice(1); }
-    if ((m = s.match(/(\d{2})\s*(?:°|º|deg(?:rees?)?)\s*c?\b/) || s.match(/\b(\d{2})\s*c\b(?=\D{0,20}(?:summer|heat|hot|day|air|ambient))/))) { const T = +m[1]; if (T >= 30 && T <= 70) req.env.hot = T; }
+    // climate: one shared table (Forge.CLIMATES); a stated temperature wins over the place
+    Object.assign(req.env, F.climateOf(s));
+    if (req.env.where && !/\d{2}\s*(?:°|º|deg|c\b)/.test(s)) req.assumptions.push(`Heat tests at ${req.env.hot} °C for ${req.env.where}. ${F.CLIMATE_SOURCE}`);
     if (/sand|dust/.test(s)) req.notes.push('Sand and dust are not modelled yet: sealing (IP rating) and filters belong in the build pack.');
 
     // money: "under $800", "budget 3000 AED", "within ₹60,000"

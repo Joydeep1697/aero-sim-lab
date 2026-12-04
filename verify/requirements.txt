@@ -1,0 +1,2 @@
+# Phase 5 high-fidelity solvers (CalculiX and OpenFOAM come from apt / conda on the verify workflow)
+pybamm>=24.1

@@ -1,0 +1,362 @@
+{
+ "schema": "veda-design/1",
+ "generator": "VEDA Design",
+ "created": "2026-12-04",
+ "fidelity": "concept estimate",
+ "title": "Camera quad (Phantom class)",
+ "lab": "drone",
+ "goal": null,
+ "climate": null,
+ "design": {
+  "config": "quad",
+  "payload": 0.2,
+  "frame": 0.35,
+  "armMat": "carbon",
+  "armD": 16,
+  "armWall": 1,
+  "span": 2,
+  "propD": 9.4,
+  "propP": 5,
+  "blades": 2,
+  "kv": 920,
+  "motorW": 200,
+  "chem": "lihv",
+  "cells": 4,
+  "mah": 5870
+ },
+ "results": {
+  "enduranceMin": 31.12,
+  "tw": 3.299,
+  "mass": 1.348,
+  "maxPayload": 1.075,
+  "vmax": 113,
+  "rangeKm": 17.57,
+  "hoverW": 146.2,
+  "wh": 89.2,
+  "vnom": 15.2,
+  "rpmHover": 4902.7,
+  "fm": 0.679,
+  "cost": 609.4
+ },
+ "checks": [
+  {
+   "name": "Thrust to weight",
+   "status": "ok",
+   "detail": "3.3 : 1 (4.45 kg thrust for 1.35 kg). Multirotors need about 2 for control and gusts. Max rpm is limited by motor power."
+  },
+  {
+   "name": "Hover time",
+   "status": "ok",
+   "detail": "31.1 min using 85% of 89 Wh at 146 W hover power."
+  },
+  {
+   "name": "Prop tip speed",
+   "status": "ok",
+   "detail": "Mach 0.33 at full throttle (8904 rpm). "
+  },
+  {
+   "name": "Motor heat in hover",
+   "status": "ok",
+   "detail": "Windings settle near 35 °C hovering in 25 °C air (35 W of the 200 W rating). "
+  },
+  {
+   "name": "Battery current",
+   "status": "ok",
+   "detail": "55 A at full throttle = 9.4C; LiHV pouch (4.35 V) handles about 15C continuous, 30C burst."
+  },
+  {
+   "name": "Prop clearance",
+   "status": "warn",
+   "detail": "9 mm between neighbouring prop tips."
+  },
+  {
+   "name": "Arm tube",
+   "status": "ok",
+   "detail": "Safety factor 71.93 in a 2 g manoeuvre."
+  },
+  {
+   "name": "Arm stiffness",
+   "status": "ok",
+   "detail": "Arm tip bends 0% of its length in hover (Carbon fibre tube, 16 × 1 mm). "
+  },
+  {
+   "name": "Voltage class",
+   "status": "ok",
+   "detail": "15.2 V nominal (4S): touch-safe low voltage."
+  }
+ ],
+ "stressTests": [
+  {
+   "id": "heat",
+   "name": "Dubai heat",
+   "desc": "Full flight in 50 °C air (11% thinner than standard), or the mission heat if hotter",
+   "status": "ok",
+   "headline": "In 50 °C air: pack 52 °C, motors 62 °C, thrust/weight 3.17",
+   "temp": 52.36802462137042,
+   "motorTemp": 61.731814241762876,
+   "detail": "Hover power rises to 155 W. The pack stays inside its limit."
+  },
+  {
+   "id": "gust",
+   "name": "15 m/s gust",
+   "desc": "Side gust of 54 km/h while hovering",
+   "status": "ok",
+   "headline": "Gust force 5 N, tilt 19°, thrust margin 2.7×",
+   "gust": 4.676684407672313,
+   "tilt": 19.481718260701236,
+   "detail": "Holds position."
+  },
+  {
+   "id": "motorfail",
+   "name": "One motor fails",
+   "desc": "A motor stops in hover",
+   "status": "fail",
+   "headline": "Spins and falls",
+   "failIdx": 0,
+   "detail": "A quad has no spare motor: losing one leaves no way to balance roll, pitch and yaw at once. Use a hexa or octo (or a parachute) over people."
+  },
+  {
+   "id": "arm",
+   "name": "Arm bending at 3 g",
+   "desc": "Hard manoeuvre or rough landing: 3 × weight through the arms",
+   "status": "ok",
+   "headline": "Safety factor 47.95",
+   "stress": 0.020854012682653342,
+   "detail": "Peak bending stress 10 MPa in carbon fibre tube that holds about 500 MPa. Strong enough."
+  },
+  {
+   "id": "sag",
+   "name": "Battery sag at the end",
+   "desc": "Full throttle with 15% charge left",
+   "status": "ok",
+   "headline": "Thrust/weight drops to 3.3; cells at 3.57 V in hover",
+   "detail": "Pack 14.4 V resting at 15%.  Enough thrust left to land safely."
+  }
+ ],
+ "parts": {
+  "totalUsd": 730,
+  "totalInr": 64200,
+  "verdict": "warn",
+  "real": {
+   "motor": "X2212 KV980",
+   "prop": "9450 self-tightening",
+   "s": 4,
+   "p": null,
+   "pack": {
+    "pn": "Phantom 4 Intelligent Flight Battery",
+    "n": 1,
+    "g": 468
+   }
+  },
+  "items": [
+   {
+    "role": "Motors",
+    "id": "sunnysky-x2212-980",
+    "mfr": "SunnySky",
+    "pn": "X2212 KV980",
+    "name": "SunnySky X2212 980 Kv",
+    "qty": 4,
+    "unit": "pcs",
+    "unitUsd": 18,
+    "totalUsd": 72,
+    "conf": "typical",
+    "source": "SunnySky X2212 listing (2-4S, about 20 A max)",
+    "spec": "980 Kv, about 220 W max, 57 g, 2-4S",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Propellers",
+    "id": "dji-9450",
+    "mfr": "DJI (or compatible)",
+    "pn": "9450 self-tightening",
+    "name": "9.4 × 5.0 prop",
+    "qty": 3,
+    "unit": "pairs",
+    "unitUsd": 4,
+    "totalUsd": 12,
+    "conf": "typical",
+    "source": "9450 prop listing (Phantom class)",
+    "spec": "9.4 × 5 in, 2 blades; one spare pair",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "ESCs",
+    "id": "tmotor-f55a-4in1",
+    "mfr": "T-Motor",
+    "pn": "F55A Pro II 4-in-1",
+    "name": "T-Motor F55A 4-in-1",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 80,
+    "totalUsd": 80,
+    "conf": "typical",
+    "source": "T-Motor F55A Pro II listing (3-6S, four ESCs on one board)",
+    "spec": "55 A per motor vs 15 A, 3-6S",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Flight controller",
+    "id": "holybro-pixhawk6c",
+    "mfr": "Holybro",
+    "pn": "Pixhawk 6C + PM02",
+    "name": "Pixhawk 6C flight controller",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 210,
+    "totalUsd": 210,
+    "conf": "typical",
+    "source": "Holybro Pixhawk 6C listing (runs PX4 or ArduPilot)",
+    "spec": "",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "GPS",
+    "id": "holybro-m10-gps",
+    "mfr": "Holybro",
+    "pn": "M10 GPS",
+    "name": "Holybro M10 GPS",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 45,
+    "totalUsd": 45,
+    "conf": "typical",
+    "source": "Holybro M10 GPS listing",
+    "spec": "",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Radio receiver",
+    "id": "elrs-rx",
+    "mfr": "Generic",
+    "pn": "ExpressLRS 2.4 GHz receiver",
+    "name": "ELRS receiver",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 18,
+    "totalUsd": 18,
+    "conf": "typical",
+    "source": "Generic ExpressLRS receiver",
+    "spec": "",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Balance charger",
+    "id": null,
+    "mfr": "Custom",
+    "pn": "—",
+    "name": "Hobby balance charger, 4S",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 60,
+    "totalUsd": 60,
+    "conf": "estimate",
+    "source": "VEDA estimate: charges and balances each cell through the balance lead",
+    "spec": "",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Flight battery",
+    "id": "dji-p4-battery",
+    "mfr": "DJI",
+    "pn": "Phantom 4 Intelligent Flight Battery",
+    "name": "DJI Phantom 4 battery 5870 mAh",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 160,
+    "totalUsd": 160,
+    "conf": "datasheet",
+    "source": "DJI Phantom 4 specifications (15.2 V, 5870 mAh, 468 g); only fits DJI airframes",
+    "spec": "4S 5870 mAh, 59 A continuous",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Arm tubes",
+    "id": "cf-round-16x14",
+    "mfr": "Generic",
+    "pn": "Carbon tube 16 × 14 mm",
+    "name": "Carbon fibre tube 16 × 14",
+    "qty": 0.79,
+    "unit": "m",
+    "unitUsd": 9,
+    "totalUsd": 7.11,
+    "conf": "estimate",
+    "source": "Generic roll-wrapped carbon tube",
+    "spec": "4 arms × 179 mm, 10% offcut",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Centre plates and mounts",
+    "id": null,
+    "mfr": "Custom",
+    "pn": "—",
+    "name": "Carbon centre plates, motor mounts, landing gear",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 48,
+    "totalUsd": 48,
+    "conf": "estimate",
+    "source": "VEDA estimate: CNC-cut carbon plate",
+    "spec": "",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Power wiring",
+    "id": null,
+    "mfr": "Custom",
+    "pn": "—",
+    "name": "Power distribution, wire, connectors, heat-shrink",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 18,
+    "totalUsd": 18,
+    "conf": "estimate",
+    "source": "VEDA estimate",
+    "spec": "",
+    "fit": "ok",
+    "why": ""
+   }
+  ]
+ },
+ "verification": {
+  "status": "not verified",
+  "key": "drone-d52a6c7e",
+  "cases": [
+   {
+    "id": "arm-3g",
+    "solver": "calculix",
+    "title": "Arm bending at 3 g",
+    "inputs": {
+     "lengthM": 0.175,
+     "odMm": 16,
+     "wallMm": 1,
+     "tipLoadN": 9.915,
+     "material": "carbon",
+     "eGpa": 70,
+     "strengthMpa": 500
+    },
+    "concept": {
+     "stressMpa": 10.43,
+     "tipMm": 0.19
+    },
+    "units": {
+     "stressMpa": "MPa",
+     "tipMm": "mm"
+    },
+    "labels": {
+     "stressMpa": "Peak arm stress",
+     "tipMm": "Tip deflection"
+    }
+   }
+  ]
+ }
+}

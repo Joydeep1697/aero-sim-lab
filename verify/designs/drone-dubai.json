@@ -1,0 +1,422 @@
+{
+ "schema": "veda-design/1",
+ "generator": "VEDA Design",
+ "created": "2026-12-04",
+ "fidelity": "concept estimate",
+ "title": "Dubai delivery octo",
+ "lab": "drone",
+ "goal": null,
+ "climate": null,
+ "design": {
+  "config": "octo",
+  "payload": 5,
+  "frame": 1.6,
+  "armMat": "carbon",
+  "armD": 30,
+  "armWall": 2,
+  "span": 2,
+  "propD": 24,
+  "propP": 8,
+  "blades": 2,
+  "kv": 150,
+  "motorW": 3000,
+  "chem": "liion",
+  "cells": 12,
+  "mah": 28000
+ },
+ "results": {
+  "enduranceMin": 20.32,
+  "tw": 2.145,
+  "mass": 24.481,
+  "maxPayload": 6.775,
+  "vmax": 110.6,
+  "rangeKm": 11.99,
+  "hoverW": 3078,
+  "wh": 1226.4,
+  "vnom": 43.8,
+  "rpmHover": 2900.9,
+  "fm": 0.669,
+  "cost": 4735.5
+ },
+ "checks": [
+  {
+   "name": "Thrust to weight",
+   "status": "ok",
+   "detail": "2.15 : 1 (52.51 kg thrust for 24.48 kg). Multirotors need about 2 for control and gusts. Max rpm is limited by battery voltage × Kv."
+  },
+  {
+   "name": "Hover time",
+   "status": "ok",
+   "detail": "20.3 min using 85% of 1226 Wh at 3078 W hover power."
+  },
+  {
+   "name": "Prop tip speed",
+   "status": "ok",
+   "detail": "Mach 0.4 at full throttle (4249 rpm). "
+  },
+  {
+   "name": "Motor heat in hover",
+   "status": "ok",
+   "detail": "Windings settle near 30 °C hovering in 25 °C air (383 W of the 3000 W rating). "
+  },
+  {
+   "name": "Battery current",
+   "status": "ok",
+   "detail": "220 A at full throttle = 7.8C; Li-ion 21700 (NMC) handles about 8C continuous, 12C burst."
+  },
+  {
+   "name": "Prop clearance",
+   "status": "warn",
+   "detail": "3 mm between neighbouring prop tips."
+  },
+  {
+   "name": "Arm tube",
+   "status": "ok",
+   "detail": "Safety factor 12.03 in a 2 g manoeuvre."
+  },
+  {
+   "name": "Arm stiffness",
+   "status": "ok",
+   "detail": "Arm tip bends 0.5% of its length in hover (Carbon fibre tube, 30 × 2 mm). "
+  },
+  {
+   "name": "Voltage class",
+   "status": "ok",
+   "detail": "43.8 V nominal (12S): touch-safe low voltage."
+  }
+ ],
+ "stressTests": [
+  {
+   "id": "heat",
+   "name": "Dubai heat",
+   "desc": "Full flight in 50 °C air (11% thinner than standard), or the mission heat if hotter",
+   "status": "fail",
+   "headline": "In 50 °C air: pack 68 °C, motors 56 °C, thrust/weight 1.91",
+   "temp": 68.42662225413554,
+   "motorTemp": 56.18112358202418,
+   "detail": "Hover power rises to 3259 W. The pack passes its 60 °C limit: shade it, add airflow or land earlier."
+  },
+  {
+   "id": "gust",
+   "name": "15 m/s gust",
+   "desc": "Side gust of 54 km/h while hovering",
+   "status": "ok",
+   "headline": "Gust force 89 N, tilt 20°, thrust margin 1.75×",
+   "gust": 88.65427263494041,
+   "tilt": 20.261387296090785,
+   "detail": "Holds position."
+  },
+  {
+   "id": "motorfail",
+   "name": "One motor fails",
+   "desc": "A motor stops in hover",
+   "status": "ok",
+   "headline": "Survives: 1.61× the weight still available",
+   "failIdx": 0,
+   "detail": "6 motors' worth of thrust remain usable (the opposite motor slows down to keep balance). It can fly home."
+  },
+  {
+   "id": "arm",
+   "name": "Arm bending at 3 g",
+   "desc": "Hard manoeuvre or rough landing: 3 × weight through the arms",
+   "status": "ok",
+   "headline": "Safety factor 8.02",
+   "stress": 0.12472994181236133,
+   "detail": "Peak bending stress 62 MPa in carbon fibre tube that holds about 500 MPa. Strong enough."
+  },
+  {
+   "id": "sag",
+   "name": "Battery sag at the end",
+   "desc": "Full throttle with 15% charge left",
+   "status": "warn",
+   "headline": "Thrust/weight drops to 1.55; cells at 3.21 V in hover",
+   "detail": "Pack 40.2 V resting at 15%.  Enough thrust left to land safely."
+  }
+ ],
+ "parts": {
+  "totalUsd": 8895,
+  "totalInr": 782800,
+  "verdict": "warn",
+  "real": {
+   "motor": "U13 II KV130",
+   "prop": "24x7.2 carbon",
+   "s": 12,
+   "p": 7,
+   "pack": null
+  },
+  "items": [
+   {
+    "role": "Motors",
+    "id": "tmotor-u13ii-130",
+    "mfr": "T-Motor",
+    "pn": "U13 II KV130",
+    "name": "T-Motor U13 II 130 Kv",
+    "qty": 8,
+    "unit": "pcs",
+    "unitUsd": 600,
+    "totalUsd": 4800,
+    "conf": "typical",
+    "source": "T-Motor U13 II listing (12-14S heavy-lift)",
+    "spec": "130 Kv, about 6000 W max, 1100 g, 12-14S",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Propellers",
+    "id": "tmotor-24x72",
+    "mfr": "T-Motor",
+    "pn": "24x7.2 carbon",
+    "name": "T-Motor 24 × 7.2 carbon",
+    "qty": 5,
+    "unit": "pairs",
+    "unitUsd": 130,
+    "totalUsd": 650,
+    "conf": "typical",
+    "source": "T-Motor carbon prop listing",
+    "spec": "24 × 7.2 in, 2 blades; one spare pair",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "ESCs",
+    "id": "tmotor-flame-180a-hv",
+    "mfr": "T-Motor",
+    "pn": "Flame 180A HV",
+    "name": "T-Motor Flame 180 A HV",
+    "qty": 8,
+    "unit": "pcs",
+    "unitUsd": 260,
+    "totalUsd": 2080,
+    "conf": "typical",
+    "source": "T-Motor Flame 180A HV listing (12-14S)",
+    "spec": "180 A per motor vs 144 A, 12-14S",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Flight controller",
+    "id": "holybro-pixhawk6c",
+    "mfr": "Holybro",
+    "pn": "Pixhawk 6C + PM02",
+    "name": "Pixhawk 6C flight controller",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 210,
+    "totalUsd": 210,
+    "conf": "typical",
+    "source": "Holybro Pixhawk 6C listing (runs PX4 or ArduPilot)",
+    "spec": "",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "GPS",
+    "id": "holybro-m10-gps",
+    "mfr": "Holybro",
+    "pn": "M10 GPS",
+    "name": "Holybro M10 GPS",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 45,
+    "totalUsd": 45,
+    "conf": "typical",
+    "source": "Holybro M10 GPS listing",
+    "spec": "",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Radio receiver",
+    "id": "elrs-rx",
+    "mfr": "Generic",
+    "pn": "ExpressLRS 2.4 GHz receiver",
+    "name": "ELRS receiver",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 18,
+    "totalUsd": 18,
+    "conf": "typical",
+    "source": "Generic ExpressLRS receiver",
+    "spec": "",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Balance charger",
+    "id": null,
+    "mfr": "Custom",
+    "pn": "—",
+    "name": "Hobby balance charger, 12S",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 250,
+    "totalUsd": 250,
+    "conf": "estimate",
+    "source": "VEDA estimate: charges and balances each cell through the balance lead",
+    "spec": "",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Cells",
+    "id": "samsung-40t",
+    "mfr": "Samsung SDI",
+    "pn": "INR21700-40T",
+    "name": "Samsung 40T 21700",
+    "qty": 84,
+    "unit": "pcs",
+    "unitUsd": 5.2,
+    "totalUsd": 436.8,
+    "conf": "datasheet",
+    "source": "Samsung SDI INR21700-40T product specification (4000 mAh, 35 A continuous)",
+    "spec": "12S7P · 43.2 V · 28 Ah · 1.21 kWh",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Cell spacers",
+    "id": "holder-21700",
+    "mfr": "Generic",
+    "pn": "21700 cell spacer (single)",
+    "name": "21700 cell spacer",
+    "qty": 168,
+    "unit": "pcs",
+    "unitUsd": 0.05,
+    "totalUsd": 8.4,
+    "conf": "estimate",
+    "source": "Generic snap-together plastic spacers, two per cell",
+    "spec": "two per cell",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Cell interconnect",
+    "id": "nickel-0.2x8",
+    "mfr": "Generic",
+    "pn": "Pure nickel strip 0.2 × 8 mm",
+    "name": "Nickel strip 0.2 × 8 mm",
+    "qty": 10.1,
+    "unit": "m",
+    "unitUsd": 1.2,
+    "totalUsd": 12.12,
+    "conf": "typical",
+    "source": "Typical ampacity for short spot-welded pure nickel strip; stack strips for more current",
+    "spec": "4 layers per link for 31.8 A per cell",
+    "fit": "warn",
+    "why": "Many stacked layers: consider copper busbars."
+   },
+   {
+    "role": "Battery: Main leads",
+    "id": "wire-2/0",
+    "mfr": "Generic",
+    "pn": "Welding cable 2/0 AWG",
+    "name": "2/0 AWG cable",
+    "qty": 1,
+    "unit": "m",
+    "unitUsd": 16,
+    "totalUsd": 16,
+    "conf": "estimate",
+    "source": "Conservative ampacity for short runs in free air; derate in heat",
+    "spec": "300 A rating vs 223 A",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Battery: Main connector",
+    "id": "anderson-sb350",
+    "mfr": "Anderson Power Products",
+    "pn": "SB350",
+    "name": "Anderson SB350 pair",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 45,
+    "totalUsd": 45,
+    "conf": "datasheet",
+    "source": "Anderson Power SB350 datasheet (350 A, 600 V)",
+    "spec": "350 A, 600 V",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Arm tubes",
+    "id": "cf-round-30x26",
+    "mfr": "Generic",
+    "pn": "Carbon tube 30 × 26 mm",
+    "name": "Carbon fibre tube 30 × 26",
+    "qty": 6.25,
+    "unit": "m",
+    "unitUsd": 24,
+    "totalUsd": 150,
+    "conf": "estimate",
+    "source": "Generic roll-wrapped carbon tube",
+    "spec": "8 arms × 710 mm, 10% offcut",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Centre plates and mounts",
+    "id": null,
+    "mfr": "Custom",
+    "pn": "—",
+    "name": "Carbon centre plates, motor mounts, landing gear",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 148,
+    "totalUsd": 148,
+    "conf": "estimate",
+    "source": "VEDA estimate: CNC-cut carbon plate",
+    "spec": "",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Power wiring",
+    "id": null,
+    "mfr": "Custom",
+    "pn": "—",
+    "name": "Power distribution, wire, connectors, heat-shrink",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 26,
+    "totalUsd": 26,
+    "conf": "estimate",
+    "source": "VEDA estimate",
+    "spec": "",
+    "fit": "ok",
+    "why": ""
+   }
+  ]
+ },
+ "verification": {
+  "status": "not verified",
+  "key": "drone-3e2d8a6c",
+  "cases": [
+   {
+    "id": "arm-3g",
+    "solver": "calculix",
+    "title": "Arm bending at 3 g",
+    "inputs": {
+     "lengthM": 0.8,
+     "odMm": 30,
+     "wallMm": 2,
+     "tipLoadN": 90.06,
+     "material": "carbon",
+     "eGpa": 70,
+     "strengthMpa": 500
+    },
+    "concept": {
+     "stressMpa": 62.36,
+     "tipMm": 12.671
+    },
+    "units": {
+     "stressMpa": "MPa",
+     "tipMm": "mm"
+    },
+    "labels": {
+     "stressMpa": "Peak arm stress",
+     "tipMm": "Tip deflection"
+    }
+   }
+  ]
+ }
+}

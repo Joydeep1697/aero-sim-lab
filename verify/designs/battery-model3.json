@@ -1,0 +1,379 @@
+{
+ "schema": "veda-design/1",
+ "generator": "VEDA Design",
+ "created": "2026-12-04",
+ "fidelity": "concept estimate",
+ "title": "Long-range EV car",
+ "lab": "battery",
+ "goal": null,
+ "climate": null,
+ "design": {
+  "target": "car",
+  "chem": "nca",
+  "format": "c21700",
+  "s": 96,
+  "p": 46,
+  "cooling": "liquid",
+  "barrier": false,
+  "enclosure": "aluminium",
+  "ctp": false,
+  "chargeC": 1.5
+ },
+ "results": {
+  "kwh": 80.37,
+  "range": 458.1,
+  "vnom": 345.6,
+  "peakKw": 241.1,
+  "packKg": 468.4,
+  "whkg": 171.6,
+  "volL": 190.5,
+  "chargeMin": 32.2,
+  "cycles": 850,
+  "lifeKm": 350458.6,
+  "cost": 12426.5
+ },
+ "checks": [
+  {
+   "name": "Voltage class",
+   "status": "ok",
+   "detail": "346 V nominal: high-voltage pack, needs HV safety and isolation monitoring."
+  },
+  {
+   "name": "Power for the vehicle",
+   "status": "ok",
+   "detail": "241 kW peak vs about 150 kW a car needs."
+  },
+  {
+   "name": "Range",
+   "status": "ok",
+   "detail": "About 458 km on a car at 150 Wh/km."
+  },
+  {
+   "name": "Fast-charge heat",
+   "status": "ok",
+   "detail": "Cells reach about 26 °C charging 10→80% in 32 min at 25 °C."
+  },
+  {
+   "name": "Cell count",
+   "status": "ok",
+   "detail": "4,416 cells (96s46p). Manageable assembly."
+  },
+  {
+   "name": "Charge rate vs chemistry",
+   "status": "ok",
+   "detail": "1.5C requested; NCA handles about 2C."
+  }
+ ],
+ "stressTests": [
+  {
+   "id": "desert",
+   "name": "Desert fast charge",
+   "desc": "45 °C air (or the mission heat), fastest allowed charge 10→80%",
+   "status": "ok",
+   "headline": "Peak cell temperature 46 °C in 45 °C air",
+   "detail": "Stays in the safe window.",
+   "temp": 46.32182312490749
+  },
+  {
+   "id": "cold",
+   "name": "Himalayan cold start",
+   "desc": "−20 °C, full power demand",
+   "status": "warn",
+   "headline": "75% capacity, 113 kW peak",
+   "detail": "Range drops to about 344 km. Not enough power until the pack warms; add a heater.",
+   "temp": -20
+  },
+  {
+   "id": "climb",
+   "name": "Ghat hill climb",
+   "desc": "Peak power for 2 minutes at 35 °C (or the mission heat)",
+   "status": "ok",
+   "headline": "Cells reach 38 °C after 2 min",
+   "detail": "Holds full power.",
+   "temp": 38.404715440311215
+  },
+  {
+   "id": "crash",
+   "name": "Crash pulse 30 g",
+   "desc": "Pack mounts and enclosure under a 30 g deceleration",
+   "status": "ok",
+   "headline": "Safety factor 1.73",
+   "detail": "138 kN load vs 238 kN enclosure capacity (Aluminium)."
+  },
+  {
+   "id": "runaway",
+   "name": "Single-cell thermal runaway",
+   "desc": "One cell fails; does the fire spread?",
+   "status": "warn",
+   "headline": "Contained; neighbours reach 119 °C",
+   "detail": "Runaway starts near 150 °C for NCA. Close to the limit.",
+   "temp": 118.60000000000001,
+   "runaway": false
+  }
+ ],
+ "parts": {
+  "totalUsd": 23261,
+  "totalInr": 2047000,
+  "verdict": "warn",
+  "real": {
+   "cell": "INR21700-50E",
+   "s": 96,
+   "p": 46,
+   "kwh": 77.89824,
+   "cellsKg": 304.704,
+   "vnom": 345.6,
+   "vfull": 403.20000000000005,
+   "ah": 225.4,
+   "amps": 434.02777777777777
+  },
+  "items": [
+   {
+    "role": "Cells",
+    "id": "samsung-50e",
+    "mfr": "Samsung SDI",
+    "pn": "INR21700-50E",
+    "name": "Samsung 50E 21700",
+    "qty": 4416,
+    "unit": "pcs",
+    "unitUsd": 4.5,
+    "totalUsd": 19872,
+    "conf": "datasheet",
+    "source": "Samsung SDI INR21700-50E product specification (4900 mAh min, 9.8 A max continuous)",
+    "spec": "96S46P · 345.6 V · 225.4 Ah · 77.9 kWh",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Cell spacers",
+    "id": "holder-21700",
+    "mfr": "Generic",
+    "pn": "21700 cell spacer (single)",
+    "name": "21700 cell spacer",
+    "qty": 8832,
+    "unit": "pcs",
+    "unitUsd": 0.05,
+    "totalUsd": 441.6,
+    "conf": "estimate",
+    "source": "Generic snap-together plastic spacers, two per cell",
+    "spec": "two per cell",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Cell interconnect",
+    "id": "nickel-0.2x8",
+    "mfr": "Generic",
+    "pn": "Pure nickel strip 0.2 × 8 mm",
+    "name": "Nickel strip 0.2 × 8 mm",
+    "qty": 246.5,
+    "unit": "m",
+    "unitUsd": 1.2,
+    "totalUsd": 295.8,
+    "conf": "typical",
+    "source": "Typical ampacity for short spot-welded pure nickel strip; stack strips for more current",
+    "spec": "2 layers per link for 9.4 A per cell",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "BMS",
+    "id": "orion-bms2",
+    "mfr": "Ewert Energy Systems",
+    "pn": "Orion BMS 2",
+    "name": "Orion BMS 2 (automotive)",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 1476,
+    "totalUsd": 1476,
+    "conf": "typical",
+    "source": "Orion BMS 2 product page (up to 180 cells in series); price depends on cell count",
+    "spec": "96S, 1000 A; needs an external current sensor and main contactors",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Main fuse",
+    "id": "fuse-dc-1000v",
+    "mfr": "Generic (EV fuse)",
+    "pn": "EV fuse 630 A, 1000 V DC",
+    "name": "High-voltage EV fuse",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 70,
+    "totalUsd": 70,
+    "conf": "estimate",
+    "source": "Generic: high-voltage DC fuse class used in EV packs",
+    "spec": "630 A, rated ≥ 403 V DC",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Main contactors",
+    "id": "te-ev200",
+    "mfr": "TE Connectivity",
+    "pn": "EV200AAANA",
+    "name": "Kilovac EV200 main contactor",
+    "qty": 2,
+    "unit": "pcs",
+    "unitUsd": 150,
+    "totalUsd": 300,
+    "conf": "datasheet",
+    "source": "TE Kilovac EV200 datasheet (12-900 V DC, 500 A continuous)",
+    "spec": "one on each pole",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Pre-charge",
+    "id": "precharge-kit",
+    "mfr": "Generic",
+    "pn": "Pre-charge relay + resistor",
+    "name": "Pre-charge circuit",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 45,
+    "totalUsd": 45,
+    "conf": "estimate",
+    "source": "Generic pre-charge relay and power resistor for capacitor inrush",
+    "spec": "limits the inrush into the controller capacitors",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Enclosure",
+    "id": null,
+    "mfr": "Custom",
+    "pn": "—",
+    "name": "Aluminium enclosure, about 197.4 L",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 340.79,
+    "totalUsd": 340.79,
+    "conf": "estimate",
+    "source": "VEDA estimate: bent and riveted aluminium sheet, IP65 seals, about 55% cell fill",
+    "spec": "",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Main leads",
+    "id": "hv-cable-95mm2",
+    "mfr": "Generic",
+    "pn": "Shielded HV cable 95 mm², orange",
+    "name": "95 mm² HV cable",
+    "qty": 4,
+    "unit": "m",
+    "unitUsd": 50,
+    "totalUsd": 200,
+    "conf": "estimate",
+    "source": "Generic shielded orange high-voltage cable",
+    "spec": "550 A rating vs 434 A",
+    "fit": "ok",
+    "why": ""
+   },
+   {
+    "role": "Main connector",
+    "id": "hv-conn-500",
+    "mfr": "Generic",
+    "pn": "HV EV connector 500 A, 1000 V",
+    "name": "High-voltage EV connector 500 A",
+    "qty": 1,
+    "unit": "pcs",
+    "unitUsd": 220,
+    "totalUsd": 220,
+    "conf": "estimate",
+    "source": "Generic touch-safe high-voltage EV connector with interlock (HVIL)",
+    "spec": "500 A, 1000 V",
+    "fit": "ok",
+    "why": ""
+   }
+  ]
+ },
+ "verification": {
+  "status": "not verified",
+  "key": "battery-9694c8ff",
+  "cases": [
+   {
+    "id": "cell-heat-peak",
+    "solver": "pybamm",
+    "title": "Cell heat: 2 min at peak power",
+    "inputs": {
+     "chem": "nca",
+     "chemName": "NCA",
+     "format": "c21700",
+     "cellAh": 5.0556,
+     "cellR": 0.013846,
+     "cellKg": 0.07,
+     "areaM2": 0.004016,
+     "hW": 150,
+     "vMax": 4.2,
+     "vNom": 3.6,
+     "paramSet": "Chen2020",
+     "geom": {
+      "dMm": 21,
+      "hMm": 70
+     },
+     "mode": "discharge",
+     "cellA": 15.167,
+     "seconds": 120,
+     "ambientC": 35,
+     "startSoc": 1
+    },
+    "concept": {
+     "tEndC": 38.4
+    },
+    "units": {
+     "tEndC": "°C",
+     "tMaxC": "°C",
+     "vMinV": "V"
+    },
+    "labels": {
+     "tEndC": "Cell temperature at the end",
+     "tMaxC": "Hottest moment",
+     "vMinV": "Lowest cell voltage"
+    }
+   },
+   {
+    "id": "cell-heat-charge",
+    "solver": "pybamm",
+    "title": "Cell heat: 1.5C fast charge in 45 °C air",
+    "inputs": {
+     "chem": "nca",
+     "chemName": "NCA",
+     "format": "c21700",
+     "cellAh": 5.0556,
+     "cellR": 0.013846,
+     "cellKg": 0.07,
+     "areaM2": 0.004016,
+     "hW": 150,
+     "vMax": 4.2,
+     "vNom": 3.6,
+     "paramSet": "Chen2020",
+     "geom": {
+      "dMm": 21,
+      "hMm": 70
+     },
+     "mode": "charge",
+     "cellA": 7.583,
+     "seconds": 1932,
+     "ambientC": 45,
+     "startSoc": 0.1,
+     "endSoc": 0.8
+    },
+    "concept": {
+     "tEndC": 46.3
+    },
+    "units": {
+     "tEndC": "°C",
+     "tMaxC": "°C",
+     "vMaxV": "V"
+    },
+    "labels": {
+     "tEndC": "Cell temperature at the end",
+     "tMaxC": "Hottest moment",
+     "vMaxV": "Highest cell voltage"
+    }
+   }
+  ]
+ }
+}
