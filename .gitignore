@@ -5,3 +5,6 @@ runs/*/*/constant/polyMesh/
 runs/*/*/[1-9]*/
 work/
 build/
+
+# Wrangler build cache
+.wrangler/
