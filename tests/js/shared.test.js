@@ -205,3 +205,27 @@ test('relay URL: ?relay= overrides and is remembered', () => {
   assert.equal(Relay.resolveUrl({ search: '' }, s), 'https://my.relay');
   assert.equal(Relay.resolveUrl({ search: '' }, badStore), Relay.DEFAULT_URL);
 });
+
+// From the live test (Dec 2026): questions changed the design, and full tool lists on every step hit the per-minute token limit.
+test('relay: questions are told apart from change requests', () => {
+  const Rl = require('../../web/shared/relay-client.js');
+  for (const q of ['Why is this pack heavy, and what would you change? Give me the numbers.', 'How heavy is this pack and why?', 'What is the pack mass right now? Do not change anything.', 'Is it safe in Dubai?', 'How sure are you about the range?'])
+    assert.strictEqual(Rl.isQuestion(q), true, q);
+  for (const q of ['make it LFP', 'Can you reduce the weight?', 'increase cells in parallel to 6', 'design a scooter battery with 150 km range'])
+    assert.strictEqual(Rl.isQuestion(q), false, q);
+});
+test('relay: after the first step each tool goes out with its short description, parameters kept', async () => {
+  const Rl = require('../../web/shared/relay-client.js'), sent = [];
+  const replies = [{ tool_calls: [{ id: 'a', type: 'function', function: { name: 'get_state', arguments: '{}' } }] }, { content: 'Done.' }];
+  const fetch = async (u, init) => { sent.push(JSON.parse(init.body)); return { ok: true, status: 200, json: async () => ({ choices: [{ message: replies[sent.length - 1] }] }) }; };
+  const long = 'Current lab, design and results. ' + 'Very long detail. '.repeat(200);
+  const tools = [{ name: 'get_state', description: long, parameters: { type: 'object', properties: { x: { type: 'string' } } }, run: () => ({ ok: 1 }) },
+    { name: 'set_params', description: long, short: () => 'Change keys: s, p.', parameters: { type: 'object', properties: {} }, run: () => ({}) }];
+  await Rl.create({ url: 'x', fetch }).ask('hi', { system: 's', tools });
+  assert.strictEqual(sent.length, 2);
+  assert.strictEqual(sent[0].tools[0].function.description, long);
+  assert.strictEqual(sent[1].tools[0].function.description, 'Current lab, design and results.');
+  assert.strictEqual(sent[1].tools[1].function.description, 'Change keys: s, p.');
+  assert.deepStrictEqual(sent[1].tools[0].function.parameters, tools[0].parameters);
+  assert.ok(JSON.stringify(sent[1].tools).length < JSON.stringify(sent[0].tools).length / 10);
+});

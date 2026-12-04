@@ -281,7 +281,7 @@
   const labsHere = LAB_IDS.map(id => Labs.get(id));
   const TOOLS = [
     { name: 'switch_lab', description: 'Open a lab: battery, engine (combustion engines and electric motors), vehicle (cars, bikes, scooters, trucks), drone (quad, hexa and octo multirotors, VTOL quad-planes) or aircraft (opens the aircraft studio page).', parameters: { type: 'object', properties: { lab: { type: 'string', enum: [...LAB_IDS, 'aircraft'] } }, required: ['lab'] }, run: ({ lab }) => { if (lab === 'aircraft') { setTimeout(() => Shell.go('aircraft', PAGE), 1200); return { note: 'Opening the aircraft studio.' }; } switchLab(lab); return summary(); } },
-    { name: 'set_params', description: 'Change design parameters in the current lab. Use these exact keys. ' + labsHere.map(p => `${p.id}: ${Labs.paramSpec(p)}`).join('. '), parameters: { type: 'object', properties: { params: { type: 'object', description: 'key: value pairs, keys exactly as listed' } }, required: ['params'] }, run: ({ params }) => { const r = setParams(S.lab, params); return Object.assign(summary(), r.ignored.length ? { ignored: r.ignored, note: 'Those keys or values are not valid in this lab.' } : {}); } },
+    { name: 'set_params', description: 'Change design parameters in the current lab. Use these exact keys. ' + labsHere.map(p => `${p.id}: ${Labs.paramSpec(p)}`).join('. '), short: () => 'Change design parameters in the current lab (' + S.lab + '). Keys: ' + Labs.paramSpec(L()), parameters: { type: 'object', properties: { params: { type: 'object', description: 'key: value pairs, keys exactly as listed' } }, required: ['params'] }, run: ({ params }) => { const r = setParams(S.lab, params); return Object.assign(summary(), r.ignored.length ? { ignored: r.ignored, note: 'Those keys or values are not valid in this lab.' } : {}); } },
     { name: 'load_preset', description: 'Load a starting design. Presets per lab: ' + JSON.stringify(Object.fromEntries(labsHere.map(p => [p.id, Object.keys(p.presets)]))), parameters: { type: 'object', properties: { lab: { type: 'string', enum: LAB_IDS }, preset: { type: 'string' } }, required: ['preset'] }, run: ({ lab, preset }) => { if (lab && lab !== S.lab) switchLab(lab); if (L().presets[preset]) loadPreset(preset); return summary(); } },
     { name: 'stress_test', description: 'Run every stress test on the current design. Give place for a climate (heat, cold, altitude, sand, wind, monsoon) or ambientC for a temperature; heat tests then run at the hotter of their own case and the mission. Leave it out for the standard conditions.', parameters: { type: 'object', properties: { ambientC: { type: 'number', description: 'mission air temperature in °C, 30 to 70' }, place: { type: 'string', description: 'a place from the climate library (' + Object.values(F.PLACES).map(p => p.where).join(', ') + '): sets its heat, cold, altitude, sand, wind and rain tests' } } }, run: ({ ambientC, place } = {}) => { const env = place ? climateOf(place) : pickedEnv(); if (ambientC >= 30 && ambientC <= 70) env.hot = +ambientC; return { verdict: stress(env), ...summary() }; } },
     { name: 'fleet_costs', description: 'Delivery fleet running costs for the current electric vehicle design against the same vehicle on petrol: yearly electricity and petrol bills, energy saving, battery swaps per day, and range on a windy day in the picked climate. region: ' + Object.keys(F.PRICES).join(' or ') + ' (sets currency and prices). Optional inputs override (riders, kmDay, days, kwh price, fuel price per litre, lper100). Energy cost only: no purchase price, battery wear or maintenance.', parameters: { type: 'object', properties: { region: { type: 'string' }, riders: { type: 'number' }, kmDay: { type: 'number' }, days: { type: 'number' }, kwh: { type: 'number' }, fuel: { type: 'number' }, lper100: { type: 'number' } } },
@@ -478,7 +478,19 @@
   /* ---------------- VEDA console (shared shell) + online reasoning through the relay ---------------- */
   /* the number check under an online reply (web/shared/factcheck-core.js) */
   const checkMark = (r) => r && r.ok && r.checked ? `✓ ${r.checked} number${r.checked === 1 ? '' : 's'} checked against VEDA's results${r.repaired ? ' after one self-correction' : ''}` : '';
-  const SYSTEM = 'You are VEDA, the engineering design assistant inside VEDA Design, a platform of labs for batteries, combustion engines, electric motors, vehicles (cars, bikes, scooters, trucks), drones (multirotors and VTOL quad-planes) and aircraft. The user is an aeronautical engineer who designs by typing to you. There are no tabs: you decide which lab a request belongs to and open it with switch_lab before changing anything. Use the tools to change designs, run stress tests, explore combinations and optimize; never invent numbers, read them from tool results, and use parameter keys exactly as the tools list them. When asked to design something to targets (a mission in one sentence), call design_to_mission with the sentence of the user, then explain its report in plain words: what it chose and why, what failed in the stress tests and how it fixed it, what it rejected, and what is still open or tight. For small targeted changes use set_params or optimize. Never hide or soften a failing check. Be concise and concrete: 2 to 5 short sentences, plain text. Results are concept estimates from simplified physics; say so if the user is about to rely on them for real hardware, and warn that high-voltage packs and engines can cause fire, burns and electrocution.';
+  /* questions read; they do not change anything */
+  const READ_ONLY = ['get_state', 'stress_test', 'model_basis', 'uncertainty', 'standards', 'verification'];
+  const isQuestion = Relay.isQuestion;
+  const snapshot = () => JSON.stringify({ lab: S.lab, d: S.d, preset: S.preset });
+  function restore(snap) {
+    if (snapshot() === snap) return false;
+    const o = JSON.parse(snap);
+    S.d = o.d; S.preset = o.preset; S.tests = null;
+    for (const lab of LAB_IDS) Project.saveLab(lab, S.d[lab], S.preset[lab]);
+    switchLab(o.lab);
+    return true;
+  }
+  const SYSTEM = 'You are VEDA, the engineering design assistant inside VEDA Design, a platform of labs for batteries, combustion engines, electric motors, vehicles (cars, bikes, scooters, trucks), drones (multirotors and VTOL quad-planes) and aircraft. The user is an aeronautical engineer who designs by typing to you. There are no tabs: you decide which lab a request belongs to and open it with switch_lab before changing anything. Use the tools to change designs, run stress tests, explore combinations and optimize; never invent numbers, read them from tool results, and use parameter keys exactly as the tools list them. When asked to design something to targets (a mission in one sentence), call design_to_mission with the sentence of the user, then explain its report in plain words: what it chose and why, what failed in the stress tests and how it fixed it, what it rejected, and what is still open or tight. For small targeted changes use set_params or optimize. Change the design only when the user asks for a change; for a question (why, how much, what would you change), read the results and answer, and suggest changes without applying them. Never hide or soften a failing check. Be concise and concrete: 2 to 5 short sentences, plain text. Results are concept estimates from simplified physics; say so if the user is about to rely on them for real hardware, and warn that high-voltage packs and engines can cause fire, burns and electrocution.';
   const relay = Relay.create({ url: Relay.resolveUrl(location, (() => { try { return localStorage; } catch (e) { return null; } })()) });
   const con = Shell.console({
     log: $('log'), input: $('q'), sendBtn: $('send'), mic: $('mic'), speakBtn: $('spk'), status: $('jstatus'),
@@ -498,9 +510,16 @@
         catch (e) { p.remove(); con.status('VEDA online reasoning is busy; here is the agent report.'); return report; }
       }
       if (relay.online && !quick) {
-        const p = con.pending('thinking…'), before = AG.result;
-        try { let chk = null; const text = await relay.ask(q, { system: SYSTEM, state: summary, tools: TOOLS, onProgress: p.update, onThinking: con.thinking, onCheck: (r) => { chk = r; } }); p.done(text); p.mark(checkMark(chk)); return; }
-        catch (e) { p.remove(); con.status('VEDA online reasoning is busy; answering offline.'); if (AG.result && AG.result !== before) return AG.result.text; }   // the agent already ran this turn: give its own report
+        const p = con.pending('thinking…'), before = AG.result, snap = snapshot();
+        // a question gets only the tools that read results, so it can never change the design (and each request is much smaller)
+        const tools = isQuestion(q) ? TOOLS.filter(t => READ_ONLY.includes(t.name)) : TOOLS;
+        try { let chk = null; const text = await relay.ask(q, { system: SYSTEM, state: summary, tools, onProgress: p.update, onThinking: con.thinking, onCheck: (r) => { chk = r; } }); p.done(text); p.mark(checkMark(chk)); return; }
+        catch (e) {
+          p.remove();
+          if (AG.result && AG.result !== before) { con.status('VEDA online reasoning is busy; here is the agent report.'); return AG.result.text; }   // the agent already ran this turn: give its own report
+          const undone = restore(snap);   // a half-finished online turn must not leave a changed design behind without an answer
+          con.status('VEDA online reasoning is busy; answering offline.' + (undone ? ' The design is back as it was.' : ''));
+        }
       }
       return parser.parse(q) || HELP;
     },
@@ -592,7 +611,7 @@
   $('exX').onchange = $('exY').onchange = () => runExplorer();
   $('btnCombine').onclick = () => con.say(combine(S.lab === 'drone' ? 'drone' : 'vehicle'));
   $('btnSend').onclick = () => con.say(combine());
-  window.VEDAForge = { S, switchLab, setParam, setParams, stress, combine, parser, optimizeNow, runExplorer, TOOLS, summary, runAgent, AG, HW };
+  window.VEDAForge = { S, switchLab, setParam, setParams, stress, combine, parser, optimizeNow, runExplorer, TOOLS, summary, runAgent, AG, HW, isQuestion, READ_ONLY };
 
   resize(); switchLab(S.lab); requestAnimationFrame(frameLoop);
   if (!Shell.hasPending()) con.say('VEDA ready. Tell me what to build and I bring up the right parts: “design an electric scooter with 120 km range under $1500”, “design a delivery drone that carries 5 kg for 25 minutes”, “bore to 90”, or “make the wing span 40 m”. Give me a whole mission in one sentence and I design it by myself, step by step; or tap “Design for me”.');

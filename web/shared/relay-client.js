@@ -18,8 +18,25 @@
     return String(u || DEFAULT_URL).replace(/\/+$/, '');
   }
 
-  const toWire = (tools) => tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters || t.inputSchema || { type: 'object', properties: {} } } }));
+  /* compact: after the first step of a turn the model has already read the full tool descriptions, so later steps send each tool's
+     short description (t.short, a string or function, else its first sentence) to stay under the relay's per-minute token limit */
+  const shortOf = (t) => {
+    const s = typeof t.short === 'function' ? t.short() : t.short;
+    if (s) return String(s);
+    const d = String(t.description || ''), m = d.match(/^.*?[.!?](?=\s|$)/);
+    return (m ? m[0] : d).slice(0, 160);
+  };
+  const toWire = (tools, compact) => tools.map(t => ({ type: 'function', function: { name: t.name, description: compact ? shortOf(t) : t.description, parameters: t.parameters || t.inputSchema || { type: 'object', properties: {} } } }));
   const clean = (s) => String(s || '').replace(/<\/?think>/g, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '').trim();
+
+  /* a question (why, how much, what would you change) as opposed to a request to change something: callers give questions only read-only tools */
+  const isQuestion = (q) => {
+    const t = String(q).toLowerCase().replace(/\b(?:what|how) (?:would|could|should) (?:you|i|we) (?:change|do|improve|fix)\b/g, ' ')
+      .replace(/\b(?:do not|don't|dont|without|no need to) (?:change|changing|touch|touching|modify|modifying)\b/g, ' ');
+    const asks = /\?\s*$/.test(t) || /^(?:what|why|how|is|are|does|do|can|could|which|when|where|explain|tell me|show me|compare)\b/.test(t.trim());
+    const change = /\b(?:change|make|set|switch|use|add|remove|increase|decrease|reduce|raise|lower|fix|improve|optimi[sz]e|design|build|load|apply|put|try|swap|replace|double|halve)\b/.test(t);
+    return asks && !change;
+  };
 
   /* Split a model message into visible text and its reasoning (several services put it in different places). */
   function splitMessage(m) {
@@ -44,12 +61,12 @@
       return online;
     }
 
-    async function call(messages, tools, onProgress) {
+    async function call(messages, tools, onProgress, compact) {
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const tm = ctl ? setTimeout(() => ctl.abort(), o.timeoutMs) : null;
       try {
         for (let attempt = 0; ; attempt++) {
-          const r = await o.fetch(o.url + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages, tools: toWire(tools), max_tokens: o.maxTokens }), signal: ctl ? ctl.signal : undefined });
+          const r = await o.fetch(o.url + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages, tools: toWire(tools, compact), max_tokens: o.maxTokens }), signal: ctl ? ctl.signal : undefined });
           const j = await r.json().catch(() => ({}));
           if (r.ok) return j;
           if (r.status === 429 && attempt < 3) {   // per-minute limit: wait as told, then retry
@@ -77,7 +94,7 @@
       const turn = [{ role: 'system', content: ui.system + ' Reply in plain text, no markdown.\n\nCurrent state: ' + JSON.stringify(state0) }, ...history];
       let repaired = false;
       for (let round = 0; round < o.maxRounds; round++) {
-        const j = await call(turn, tools, ui.onProgress);
+        const j = await call(turn, tools, ui.onProgress, round > 0);
         const msg = (j.choices && j.choices[0] && j.choices[0].message) || {};
         const { text, reasoning, calls } = splitMessage(msg);
         if (reasoning && ui.onThinking) ui.onThinking(reasoning);
@@ -119,6 +136,6 @@
     return { health, ask, get online() { return online; }, set online(v) { online = !!v; }, url: o.url, history };
   }
 
-  VEDA.Relay = { DEFAULT_URL, resolveUrl, create, splitMessage, toWire };
+  VEDA.Relay = { DEFAULT_URL, resolveUrl, create, splitMessage, toWire, shortOf, isQuestion };
   if (typeof module !== 'undefined' && module.exports) module.exports = VEDA.Relay;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
