@@ -104,7 +104,12 @@
   const CONFIG = {
     quad: { name: 'Quadcopter', n: 4 }, hexa: { name: 'Hexacopter', n: 6 }, octo: { name: 'Octocopter', n: 8 },
     vtol: { name: 'VTOL quad-plane', n: 4 },
+    saucer: { name: 'Disc VTOL (saucer, 8 ducted fans)', n: 8, duct: true },
   };
+  /* Disc VTOL ("UFO-style"): an octocopter whose 8 fans sit in ducts inside a flat composite disc. Plain physics, no exotic lift:
+     a duct adds thrust for the same power (momentum theory gives up to 1.26x for an ideal duct; 1.2x after lip and tip losses),
+     but it weighs more and pitches the craft up in sideways airflow. Values are engineering estimates (SOURCES.DUCT). */
+  const DUCT_GAIN = 1.2, DUCT_DEPTH = 0.35, DUCT_KGM2 = 1.2, SHELL_KGM2 = 1.0, DISC_CD = 0.4;
   /* Motor winding temperature in steady hover: copper loss grows with current squared; 80 K rise at half the rated power, worse in thin air. */
   const motorTemp = (ambient, elW, ratedW, rho) => ambient + 80 * (elW / (0.5 * ratedW)) ** 2 * Math.sqrt(RHO0 / rho);
   const AR = 9, E_OSW = 0.8, CD0_WING = 0.02, CL_MAX = 1.3;
@@ -129,7 +134,12 @@
     const armKg = arm.rho * Math.PI / 4 * (Do * Do - Di * Di) * armL * n;
     const bodyKg = Math.max(0.05, BODY_K * d.frame ** BODY_EXP);
     const S = vtol ? d.span * d.span / AR : 0, wingKg = vtol ? S * (1.0 + 0.12 * d.span) : 0;
-    const partsKg = (motorKg + escKg + propKg) * nMot + armKg + bodyKg + wingKg;
+    // disc VTOL: a duct ring round each fan, and a disc skin (top and bottom, with the fan holes cut out) round the whole frame
+    const duct = !!cfg.duct, gain = duct ? DUCT_GAIN : 1;
+    const ductKg = duct ? n * Math.PI * 2 * R * (DUCT_DEPTH * 2 * R) * DUCT_KGM2 : 0;
+    const discD = duct ? d.frame + 2 * R * 1.25 : 0, discT = duct ? DUCT_DEPTH * 2 * R * 1.3 : 0;
+    const shellKg = duct ? Math.max(0, 2 * (Math.PI * discD * discD / 4 - n * A)) * SHELL_KGM2 + Math.PI * discD * discT * SHELL_KGM2 : 0;
+    const partsKg = (motorKg + escKg + propKg) * nMot + armKg + bodyKg + wingKg + ductKg + shellKg;
     const emptyKg = partsKg * 1.04 + packKg;   // +4 % wiring and fasteners
     const mass = emptyKg + d.payload, W = mass * G;
 
@@ -140,8 +150,9 @@
       const vLoad = Math.max(0.5 * vOC, vOC - iEst * Rpack);
       const wV = d.kv * vLoad * 0.9 * 2 * Math.PI / 60;
       const wP = Math.cbrt(Pshaft / (co.CP * rho * A * R ** 3));
-      const wMax = Math.min(wV, wP), T1 = co.CT * rho * A * (wMax * R) ** 2, Pmax1 = co.CP * rho * A * (wMax * R) ** 3;
-      const Th1 = Wt / n, wH = Math.sqrt(Th1 / (co.CT * rho * A * R * R)), Ph1 = co.CP * rho * A * (wH * R) ** 3;
+      const wMax = Math.min(wV, wP), T1 = co.CT * rho * A * (wMax * R) ** 2 * gain, Pmax1 = co.CP * rho * A * (wMax * R) ** 3;
+      // a ducted fan carries part of its thrust on the duct lip, so the fan itself only makes Th1 / gain
+      const Th1 = Wt / n, wH = Math.sqrt(Th1 / gain / (co.CT * rho * A * R * R)), Ph1 = co.CP * rho * A * (wH * R) ** 3;
       const avionics = 5 + 0.5 * Wt / G;
       const pHover = n * Ph1 * uPow / (ETA_M * ETA_ESC) + avionics;
       return { wMax, wH, T1, Tmax: n * T1, Pmax1, Th1, Ph1, pHover, canHover: wH <= wMax, limitedBy: wV < wP ? 'voltage' : 'power', vLoad };
@@ -149,7 +160,7 @@
     const P0 = perf(RHO0, vnom, W);
     const usableWh = wh * USABLE;
     const hoverMin = P0.canHover ? usableWh / P0.pHover * 60 : 0;
-    const fm = P0.Ph1 > 0 ? (P0.Th1 ** 1.5 / Math.sqrt(2 * RHO0 * A)) / P0.Ph1 : 0;
+    const fm = P0.Ph1 > 0 ? ((P0.Th1 / gain) ** 1.5 / Math.sqrt(2 * RHO0 * A)) / P0.Ph1 : 0;   // of the fan alone (ducts excluded)
     const iHover = P0.pHover / vnom, iMax = (n * P0.Pmax1 / (ETA_M * ETA_ESC)) / vnom;
     const twr = P0.Tmax / W;
     const twNeed = vtol ? 1.6 : 2;
@@ -165,14 +176,17 @@
     const spacing = vtol ? d.frame / Math.SQRT2 : d.frame * Math.sin(Math.PI / n);
     const chord = vtol ? d.span / AR : 0;
     const wingClear = vtol ? Math.min(s45(d.frame) - R - chord / 2, d.span / 2 - s45(d.frame)) : Infinity;   // lift props must clear the wing, booms must sit under it
-    const clear = Math.min(spacing - 2 * R, wingClear);
+    const clear = Math.min(spacing - 2 * R * (duct ? 1.1 : 1), wingClear);   // ducts need a wall between neighbouring fans
 
     // forward flight
     let vmax, vCruise, rangeKm, enduranceMin = hoverMin, ld = null, vStall = null, pCruise, pusherOk = true;
-    const CdA = 0.022 * (d.frame / 0.35) ** 2 + 0.012 * Math.pow(d.payload, 2 / 3);
+    const CdA = duct ? DISC_CD * discD * discT + 0.012 * Math.pow(d.payload, 2 / 3) : 0.022 * (d.frame / 0.35) ** 2 + 0.012 * Math.pow(d.payload, 2 / 3);   // a disc flies edge-on
     if (!vtol) {
-      const Tav = 0.85 * P0.Tmax, horiz = Tav > W ? Math.min(Math.sqrt(Tav * Tav - W * W), W * Math.tan(50 * Math.PI / 180)) : 0;
-      vmax = Math.sqrt(2 * horiz / (RHO0 * CdA));
+      const tiltMax = duct ? 30 : 50;   // a disc tilts less: its ducts pitch it up in forward flight
+      const Tav = 0.85 * P0.Tmax, horiz = Tav > W ? Math.min(Math.sqrt(Tav * Tav - W * W), W * Math.tan(tiltMax * Math.PI / 180)) : 0;
+      // ducted fans also swallow the oncoming air and stop it: ram drag = mass flow x speed, mass flow = rho A v_induced per fan
+      const kRam = duct ? n * RHO0 * A * Math.sqrt(P0.Th1 / gain / (2 * RHO0 * A)) : 0;
+      vmax = duct ? (-kRam + Math.sqrt(kRam * kRam + 2 * RHO0 * CdA * horiz)) / (RHO0 * CdA) : Math.sqrt(2 * horiz / (RHO0 * CdA));
       vCruise = Math.min(0.55 * vmax, 15);
       pCruise = P0.pHover * 0.9 + 0.5 * RHO0 * vCruise ** 3 * CdA / (ETA_PUSH * ETA_M * ETA_ESC);
       rangeKm = P0.canHover && vCruise > 0 ? vCruise * 3.6 * usableWh / pCruise : 0;
@@ -192,10 +206,10 @@
       for (let V = vStall; V < 150; V += 0.5) { const q = 0.5 * RHO0 * V * V, D = q * S * CD0_VTOL + k * W * W / (q * S); if (D * V <= ETA_PUSH * pShaftMax) vmax = V; else break; }
     }
     const cost = nMot * (0.08 * d.motorW + 15 + 0.04 * d.motorW + 10 + (2 + 0.25 * d.propD ** 1.5) * B / 2)
-      + wh * cell.usd + armKg * arm.usd + 150 + 120 + 250 * d.frame ** 2 + S * 300;
+      + wh * cell.usd + armKg * arm.usd + 150 + 120 + 250 * d.frame ** 2 + S * 300 + (duct ? n * (30 + 60 * (2 * R) ** 2) + 180 * discD * discD : 0);
 
     const res = {
-      kind: d.config, cfg, cell, arm, n, nMot, mass, emptyKg, packKg, bodyKg, armKg, wingKg, motorKg, W,
+      kind: d.config, cfg, cell, arm, n, nMot, mass, emptyKg, packKg, bodyKg, armKg, wingKg, motorKg, W, duct, gain, ductKg, shellKg, discD, discT,
       wh, vnom, Ah, Rpack, usableWh, hoverMin, enduranceMin, hoverW: P0.pHover, tw: twr, maxPayload, fm,
       rpmHover: P0.wH * 60 / (2 * Math.PI), rpmMax: P0.wMax * 60 / (2 * Math.PI), tipMach: P0.wMax * R / SOUND,
       thrustKg: P0.Tmax / G, diskLoad: P0.Th1 / A, cHover: iHover / Ah, cMax: iMax / Ah, iHover, iMax,
@@ -221,6 +235,10 @@
     if (vtol) {
       res.checks.push({ name: 'Cruise motor', status: pusherOk ? 'ok' : 'fail', detail: pusherOk ? `Pusher needs ${r(W * vCruise / ld / ETA_PUSH, 0)} W of its ${r(d.motorW * ETA_M, 0)} W to cruise at ${r(vCruise * 3.6, 0)} km/h (L/D ${r(ld, 1)}).` : `Pusher cannot hold cruise: needs ${r(W * vCruise / ld / ETA_PUSH, 0)} W, has ${r(d.motorW * ETA_M, 0)} W. Bigger wing or stronger motor.` });
       res.checks.push({ name: 'Stall speed', status: status(vStall, 15, 22), detail: `Stalls at ${r(vStall * 3.6, 0)} km/h (wing ${r(S, 2)} m², ${r(d.span, 1)} m span). ${vStall >= 15 ? 'Fast, risky transitions from hover to wing flight; small drones stall near 12–15 m/s. Use a bigger wing.' : ''}` });
+    }
+    if (duct) {
+      res.checks.push({ name: 'Ducted fans', status: 'ok', detail: `The ducts add about ${Math.round((DUCT_GAIN - 1) * 100)}% thrust for the same power (concept estimate) and shield people from the blades, but ducts and disc skin add ${r(ductKg + shellKg, 1)} kg. Disc ${r(discD, 2)} m across, ${r(discT * 100, 0)} cm thick.` });
+      res.checks.push({ name: 'Disc in sideways air', status: 'warn', detail: 'Ducted fans pitch the craft up when air flows across them (momentum drag), and a flat disc has little natural stability. The 1959 Avrocar saucer never flew stably above ground effect. This design relies on a fast flight controller tilting the fans: prove it with a tethered flight test before free flight.' });
     }
     if (cell.note) res.checks.push({ name: 'Technology readiness', status: 'warn', detail: cell.note });
     return res;
@@ -320,6 +338,7 @@
       const base = Object.assign({}, p.d, { payload: mission.payload != null ? mission.payload : p.d.payload });
       if (mission.config) base.config = mission.config;
       else if (base.config === 'vtol' && !mission.allowVtol) continue;
+      else if (base.config === 'saucer') continue;   // the disc only when asked for (mission.config)
       if (mission.span) base.span = mission.span;
       const o = F.optimize('drone', base, objective, constraints, nPer, seed + 101 * i++, keep);
       tried += o.tried; passing += o.passing;
@@ -373,6 +392,7 @@
       fpv: { name: '5-inch FPV racer', d: { config: 'quad', payload: 0.12, frame: 0.22, armMat: 'carbon', armD: 12, armWall: 2, span: 2, propD: 5.1, propP: 4.3, blades: 3, kv: 1950, motorW: 750, chem: 'lipo', cells: 6, mah: 1300 } },
       dubai: { name: 'Dubai delivery octo', d: { config: 'octo', payload: 5, frame: 1.6, armMat: 'carbon', armD: 30, armWall: 2, span: 2, propD: 24, propP: 8, blades: 2, kv: 150, motorW: 3000, chem: 'liion', cells: 12, mah: 28000 } },
       mapper: { name: 'VTOL mapping quad-plane', d: { config: 'vtol', payload: 1, frame: 1.1, armMat: 'carbon', armD: 20, armWall: 1.5, span: 2.6, propD: 15, propP: 5, blades: 2, kv: 500, motorW: 1600, chem: 'liion', cells: 6, mah: 20000 } },
+      ufo: { name: 'UFO-style disc VTOL (concept)', d: { config: 'saucer', payload: 3, frame: 1.4, armMat: 'carbon', armD: 28, armWall: 2, span: 2, propD: 16, propP: 6, blades: 3, kv: 200, motorW: 2500, chem: 'lihv', cells: 12, mah: 30000 } },
       taxi: { name: 'Passenger multicopter (concept)', d: { config: 'octo', payload: 100, frame: 5.6, armMat: 'carbon', armD: 160, armWall: 4, span: 2, propD: 62, propP: 20, blades: 2, kv: 12, motorW: 26000, chem: 'liion', cells: 110, mah: 110000 } },
     },
     hero: ['enduranceMin', 'min flight'],
@@ -385,6 +405,7 @@
   F.LABS.drone = LAB;
   F.SOURCES.CELLS = { conf: 'typical', basis: 'LiPo and LiHV pouch packs: energy, C-ratings and resistance from hobby-pack datasheets; Li-ion and LFP drone packs derived from the battery lab cells.' };
   F.SOURCES.ARM = { conf: 'typical', basis: 'Tube strength and stiffness from material data (6061-T6, pultruded carbon and glass fibre, printed nylon); thinnest walls from suppliers.' };
+  F.SOURCES.DUCT = { conf: 'estimate', basis: 'Duct thrust gain 1.2x at equal power: momentum theory gives 1.26x for an ideal duct with no wake contraction; real ducted fans lose some to lip and tip gaps. Duct and disc skin areal masses (1.2 and 1.0 kg/m²) for thin carbon and foam-core composite are engineering estimates; weigh real parts before building.' };
   F.SOURCES.POLAR = { conf: 'typical', basis: 'Blade aerofoil polar from aerolab/rotor.py; small props calibrated to the UIUC propeller database (10×4.7: CT 0.11, CP 0.044).' };
   F.ASSUMPTIONS.drone = [
     ['Motor efficiency', ETA_M, '', 'Small brushless motors at hover load.'],

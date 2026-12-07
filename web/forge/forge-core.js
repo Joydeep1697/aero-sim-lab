@@ -634,7 +634,7 @@
       fullsDay: p.kmDay / ev.range, fullsWindy: windy ? p.kmDay / windy.range : null, mwhYear: kwhDay * n / 1000, litresYear: litresDay * n };
   }
 
-  const LAB_TABLES = { battery: ['CHEM', 'FORMAT', 'COOL', 'ENCL', 'TARGET', 'CLIMATES', 'DUST'], engine: ['FUEL', 'BLOCK', 'COOLM', 'MAG', 'MOTOR'], vehicle: ['BODY', 'MAT', 'CLIMATES', 'SHAMAL', 'PRICES'], drone: ['CELLS', 'ARM', 'POLAR', 'SHAMAL'] };
+  const LAB_TABLES = { battery: ['CHEM', 'FORMAT', 'COOL', 'ENCL', 'TARGET', 'CLIMATES', 'DUST'], engine: ['FUEL', 'BLOCK', 'COOLM', 'MAG', 'MOTOR'], vehicle: ['BODY', 'MAT', 'CLIMATES', 'SHAMAL', 'PRICES'], drone: ['CELLS', 'ARM', 'POLAR', 'DUCT', 'SHAMAL'] };
   /* what a lab's numbers rest on: { assumptions: [{label, value, unit, why}], sources: [{table, conf, basis}] } */
   function basis(lab) {
     return {

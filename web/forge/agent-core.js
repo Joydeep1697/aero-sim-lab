@@ -50,7 +50,7 @@
 
   /* ================================================================ 1. PLAN: sentence -> mission */
   const LAB_FALLBACK = {
-    drone: /drone|multi-?rotor|quad-?copter|hexa-?copter|octo-?copter|\bhexa\b|\bocto\b|quad-?plane|\bvtol\b|\bfpv\b|air taxi/,
+    drone: /drone|multi-?rotor|quad-?copter|hexa-?copter|octo-?copter|\bhexa\b|\bocto\b|quad-?plane|\bvtol\b|\bfpv\b|air taxi|\bufo\b|saucer|flying dis[ck]/,
     battery: /battery|\bpack\b|\bcells?\b/, engine: /\bengine|\bmotor\b|cylinder|piston/,
     vehicle: /vehicle|\bcar\b|bike|motorcycle|scooter|truck|chassis|sedan|suv|hatch|pickup|supercar|hypercar/,
   };
@@ -59,7 +59,7 @@
     for (const id of ['drone', 'battery', 'engine', 'vehicle']) if ((A[id] || LAB_FALLBACK[id]).test(s)) return id;
     return null;
   }
-  const CFG_NAMES = { quad: 'quadcopter', hexa: 'hexacopter', octo: 'octocopter', vtol: 'VTOL quad-plane' };
+  const CFG_NAMES = { quad: 'quadcopter', hexa: 'hexacopter', octo: 'octocopter', vtol: 'VTOL quad-plane', saucer: 'disc VTOL (saucer)' };
   const CURRENCY = { aed: 1 / 3.67, dirham: 1 / 3.67, dirhams: 1 / 3.67, inr: 1 / 83, rupees: 1 / 83, '₹': 1 / 83 };
 
   /* opts: { lab (the page's guess), current (the lab's current design: fills mission choices the sentence leaves open) } */
@@ -131,7 +131,7 @@
       }
     }
     if (lab === 'drone') {
-      const cfg = /vtol|quad-?plane|fixed.?wing/.test(s) ? 'vtol' : /octo/.test(s) ? 'octo' : /hexa/.test(s) ? 'hexa' : /\bquad/.test(s) ? 'quad' : null;
+      const cfg = /\bufo\b|saucer|flying dis[ck]|\bdis[ck] (?:drone|vtol|craft|aircraft)/.test(s) ? 'saucer' : /vtol|quad-?plane|fixed.?wing/.test(s) ? 'vtol' : /octo/.test(s) ? 'octo' : /hexa/.test(s) ? 'hexa' : /\bquad/.test(s) ? 'quad' : null;
       if (cfg) req.fixed.config = cfg;
       if ((m = s.match(/(?:carr(?:y|ies|ying)|payload(?: of)?|lift(?:s|ing)?|deliver(?:s|ing)?|with)\D{0,14}?(\d+(?:\.\d+)?)\s*kg/) || s.match(/(\d+(?:\.\d+)?)\s*kg\s*(?:payload|parcel|package|camera|load|cargo)/))) req.fixed.payload = Math.min(500, +m[1]);
       else if (/passenger|person|people|air taxi/.test(s)) req.fixed.payload = 100;
@@ -292,16 +292,16 @@
           { label: 'Bigger battery (less current per cell)', tries: only((d, R, t) => t.temp >= R.cell.tmax - 5, scale('mah', [1.25, 1.5, 2])) },
           { label: 'Bigger props on a bigger frame', tries: (d) => [1.1, 1.2].map(f => ({ propD: d.propD * f, frame: d.frame * f })) },
           { label: 'Bigger motors', tries: scale('motorW', [1.25, 1.5]) }] },
-      wind: { cause: (d, R, t) => `Its top airspeed is ${fmt(R.vmax, 0)} km/h; into a ${fmt((t.wind || 13) * 3.6, 0)} km/h wind it barely moves over the ground, and the trip home eats the battery.`,
+      wind: { cause: (d, R, t) => `${R.duct ? `A disc tilts only about 30° and its ducted fans swallow and stop the oncoming air (ram drag), so its top airspeed is just ${fmt(R.vmax, 0)} km/h` : `Its top airspeed is ${fmt(R.vmax, 0)} km/h`}; into a ${fmt((t.wind || 13) * 3.6, 0)} km/h wind it barely moves over the ground, and the trip home eats the battery.`,
         rules: [{ label: 'Bigger motors', tries: scale('motorW', [1.25, 1.5, 2]) }, { label: 'Bigger motors and battery', tries: (d) => [1.25, 1.5].map(f => ({ motorW: Math.round(d.motorW * f), mah: Math.round(d.mah * 1.2 / 100) * 100 })) }],
-        stuck: 'Wait out the storm, or fly shorter routes on windy days.' },
+        stuck: (d) => d && d.config === 'saucer' ? 'A disc VTOL is a slow craft: its ducts add drag in forward flight, and more power only makes it heavier. Fly it on calm days, or pick an octocopter or a VTOL quad-plane for Shamal routes.' : 'Wait out the storm, or fly shorter routes on windy days.' },
       altitude: { cause: (d, R, t) => `Thin air at altitude gives each prop less thrust for the same power.`,
         rules: [{ label: 'Bigger props on a bigger frame', tries: (d) => [1.1, 1.2].map(f => ({ propD: d.propD * f, frame: d.frame * f })) }, { label: 'Bigger motors', tries: scale('motorW', [1.25, 1.5]) }] },
       gust: { cause: (d, R, t) => `A ${fmt(t.gustMs || 15, 0)} m/s gust pushes sideways with ${fmt(t.gust, 0)} N and tilts it ${fmt(t.tilt, 0)}°; there is ${t.status === 'fail' ? 'not enough' : 'only a little'} spare thrust to lean into it and hold position.`,
         rules: [{ label: 'Bigger motors', tries: scale('motorW', [1.25, 1.5]) }, { label: 'Bigger props on a bigger frame', tries: (d) => [1.1, 1.2].map(f => ({ propD: d.propD * f, frame: d.frame * f })) }] },
       motorfail: { cause: (d, R, t) => d.config === 'quad' ? 'A quad has no spare motor: losing one leaves no way to balance roll, pitch and yaw at once.' : d.config === 'vtol' ? 'With 4 lift rotors, a motor failure during take-off or landing cannot be survived.' : t.status === 'fail' ? 'After one motor stops (and the opposite one slows to keep balance), the rest cannot hold the weight.' : 'After one motor stops (and the opposite one slows to keep balance), the rest barely hold the weight: little reserve to fly home.',
         rules: [{ label: 'More rotors', tries: (d, R, t, ctx) => ctx.req.fixed.config ? [] : d.config === 'quad' ? [{ config: 'hexa' }, { config: 'octo' }] : d.config === 'hexa' ? [{ config: 'octo' }] : [] },
-          { label: 'Bigger motors', tries: only(d => d.config === 'hexa' || d.config === 'octo', scale('motorW', [1.25, 1.5])) }],
+          { label: 'Bigger motors', tries: only(d => d.config === 'hexa' || d.config === 'octo' || d.config === 'saucer', scale('motorW', [1.25, 1.5])) }],
         stuck: 'You asked for this layout. A hexacopter or octocopter can survive a motor failure, or fit a parachute.' },
       arm: { cause: (d, R) => `A 3 g load bends each ${d.armD} mm × ${d.armWall} mm ${R.arm.name} arm to ${fmt(R.armStress(3) / 1e6, 0)} MPa; it holds about ${fmt(R.armStrength / 1e6, 0)} MPa${R.buckles ? ' before its thin wall buckles' : ''}.`,
         rules: [{ label: 'Thicker arm walls', tries: scale('armWall', [1.3, 1.6, 2]) }, { label: 'Wider arm tubes', tries: scale('armD', [1.2, 1.4]) }, { label: 'Carbon arms', tries: (d) => d.armMat === 'carbon' ? [] : [{ armMat: 'carbon' }] }] },
@@ -354,7 +354,7 @@
     }
     for (const t of cur.tests.filter(t => t.status !== 'ok')) {
       const spec = (FIXES[lab] || {})[t.id];
-      log.push({ kind: 'stuck', test: t.name, status: t.status, headline: t.headline, why: (spec && spec.stuck) || (t.status === 'warn' ? 'Left as a warning: every fix cost too much or broke a target.' : 'No change I tried fixed it without breaking a target.') });
+      log.push({ kind: 'stuck', test: t.name, status: t.status, headline: t.headline, why: (spec && (typeof spec.stuck === 'function' ? spec.stuck(cur.d) : spec.stuck)) || (t.status === 'warn' ? 'Left as a warning: every fix cost too much or broke a target.' : 'No change I tried fixed it without breaking a target.') });
     }
     return { final: cur, log };
   }
@@ -365,6 +365,7 @@
     for (const [k, p] of Object.entries(L(req.lab).presets)) {
       if (req.lab === 'engine' && p.d.type !== req.fixed.type) continue;
       if (req.lab === 'drone' && !req.fixed.config && p.d.config === 'vtol' && !req.allowVtol) continue;
+      if (req.lab === 'drone' && p.d.config === 'saucer' && req.fixed.config !== 'saucer') continue;   // the disc only when asked for
       out.push({ key: k, name: p.name, d: Object.assign({}, p.d, req.fixed) });
     }
     return out;
@@ -552,7 +553,7 @@
   /* does this sentence ask for a design to a mission? (the console sends these to the agent) */
   function isMission(text) {
     const s = String(text).toLowerCase();
-    return /(?:design|build|make|create|develop|engineer|i need|i want|give me|find me)\b.*?(battery|pack|engine|\bmotor\b|\bcar\b|bike|scooter|vehicle|truck|suv|sedan|drone|copter|multirotor|vtol|quad-?plane|air taxi)/.test(s)
+    return /(?:design|build|make|create|develop|engineer|i need|i want|give me|find me)\b.*?(battery|pack|engine|\bmotor\b|\bcar\b|bike|scooter|vehicle|truck|suv|sedan|drone|copter|multirotor|vtol|quad-?plane|air taxi|\bufo\b|saucer)/.test(s)
       && /\d|range|under|budget|cheap|light|power|fast|quick|far|passenger|dubai|desert|summer|heat|durable|efficien/.test(s);
   }
 

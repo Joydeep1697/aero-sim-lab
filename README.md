@@ -32,6 +32,8 @@ VEDA then works by itself, and you watch every step on a timeline:
 
 The same parts are shared across machines: the drone and the scooter use the same battery and motor models.
 
+Bold ideas are welcome, and the physics decides what passes. Ask for *"a UFO-style flying saucer that carries 2 kg across Dubai in 50 °C summers"* and VEDA designs a disc VTOL (eight ducted fans inside a composite disc), then tells you plainly that ducts swallow the oncoming air, so a disc is a slow craft in a Shamal wind, and that a flat disc needs a tethered flight test before free flight.
+
 ## Why it matters for business
 
 Dubai has about 46,600 delivery bikes and the RTA plans to move the sector to electric bikes. Batteries there must survive 50 °C summers, sandstorms and Shamal winds. Today a small fleet operator or workshop has no engineer to size a pack for that. VEDA gives them a first design, the risks in plain words and a parts list in minutes, for free. Sources for every outside fact are on the pitch's second slide.
@@ -53,7 +55,7 @@ Dubai has about 46,600 delivery bikes and the RTA plans to move the sector to el
 
 | Path | What it is |
 |---|---|
-| `web/forge/` | VEDA labs: battery, engine/motor, vehicle, drone physics (`*-core.js`), the design agent (`agent-core.js`) and the UI |
+| `web/forge/` | VEDA labs: battery, engine/motor, vehicle, drone (incl. disc VTOL) physics (`*-core.js`), the design agent (`agent-core.js`) and the UI |
 | `web/studio/` | Aircraft studio: sizing, aerodynamics, structure, weather stress tests, autonomous aircraft design |
 | `web/parts/` | Real parts library (each value has a source and a confidence) and the build-pack generator |
 | `web/shared/` | Shared shell, project store, uncertainty bands, standards pre-check, calibration, number check, relay client |

@@ -333,7 +333,7 @@
   /* Drone missions: "a delivery drone that carries 5 kg for 25 minutes under $3000", "hexacopter with 40 min hover". */
   function autoDrone(s) {
     const d = D(); let m;
-    const cfg = /vtol|quad-?plane|fixed.?wing/.test(s) ? 'vtol' : /octo/.test(s) ? 'octo' : /hexa/.test(s) ? 'hexa' : /\bquad/.test(s) ? 'quad' : null;
+    const cfg = /\bufo\b|saucer|flying dis[ck]/.test(s) ? 'saucer' : /vtol|quad-?plane|fixed.?wing/.test(s) ? 'vtol' : /octo/.test(s) ? 'octo' : /hexa/.test(s) ? 'hexa' : /\bquad/.test(s) ? 'quad' : null;
     if (cfg) d.config = cfg;
     if ((m = s.match(/(?:carr(?:y|ies|ying)|payload(?: of)?|lift(?:s|ing)?|deliver(?:s|ing)?|with)\D{0,14}?(\d+(?:\.\d+)?)\s*kg/) || s.match(/(\d+(?:\.\d+)?)\s*kg\s*(?:payload|parcel|package|camera|load|cargo)/))) d.payload = Math.min(500, +m[1]);
     if (/passenger|person|people|air taxi/.test(s) && !m) d.payload = Math.max(d.payload, 100);
@@ -356,7 +356,7 @@
     S.d.drone = Object.assign({}, r.best.d); S.preset.drone = null; S.tests = null; buildParams(); markPresets(); recalc();
     return `Tried ${r.tried.toLocaleString()} ${what} designs from ${Object.keys(L().presets).length} starting points, ${r.passing.toLocaleString()} passed. Loaded the ${(L().objectives[obj] > 0 ? 'highest ' : 'lowest ') + objLabel(obj).toLowerCase()} one, a ${CFG_NAMES[D().config]}${D().config === 'vtol' ? ` with a ${fmt(D().span, 1)} m wing` : ''}: ${L().metricsFor(D()).slice(0, 5).map(([k, l, u, dp]) => `${l.toLowerCase()} ${fmt(S.R[k], dp)} ${u}`.trim()).join(', ')}, about $${fmt(S.R.cost, 0)}.${capped} Run a stress test next?`;
   }
-  const CFG_NAMES = { quad: 'quadcopter', hexa: 'hexacopter', octo: 'octocopter', vtol: 'VTOL quad-plane' };
+  const CFG_NAMES = { quad: 'quadcopter', hexa: 'hexacopter', octo: 'octocopter', vtol: 'VTOL quad-plane', saucer: 'disc VTOL (saucer)' };
   /* No tabs: aircraft messages go to the studio page (with the message), everything else to the right lab here. */
   const droneUnderstands = (s) => S.lab === 'drone' && Object.keys(Offline.matchParams(Labs.get('drone'), s).changes).length > 0;
   const forAircraft = (s) => Offline.LAB_ALIASES.aircraft.test(s) && !Offline.GROUND.test(s) && !DRONE_WORDS.test(s) && !droneUnderstands(s);

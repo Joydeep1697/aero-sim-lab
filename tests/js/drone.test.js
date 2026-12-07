@@ -134,3 +134,27 @@ test('mission search holds a requested wing span fixed (VTOL with a 3 m wing, 10
   assert.ok(r.best, 'found'); assert.equal(r.best.d.span, 3); assert.equal(r.best.d.config, 'vtol');
   assert.ok(ev(r.best.d).rangeKm >= 100);
 });
+
+// Disc VTOL ("UFO-style"): plain ducted-fan physics, labelled limits, only when asked for.
+require('../../web/forge/agent-core.js');
+test('disc VTOL: ducts add thrust per watt, cost mass, and slow it down in forward flight', () => {
+  const ufo = F.LABS.drone.presets.ufo.d, R = F.evaluate('drone', ufo);
+  assert.ok(R.duct && R.discD > ufo.frame && R.ductKg > 0 && R.shellKg > 0);
+  // the same fans without ducts (as an octocopter) need more hover power for the same weight
+  const open = F.evaluate('drone', Object.assign({}, ufo, { config: 'octo' }));
+  const perW = (X) => X.W / X.hoverW;
+  assert.ok(perW(R) > perW(open) * 1.0, 'ducts lift more per watt even after their own mass');
+  assert.ok(R.vmax < open.vmax * 0.6, `ram drag and a smaller tilt make the disc slower: ${R.vmax} vs ${open.vmax} km/h`);
+  const side = R.checks.find(c => c.name === 'Disc in sideways air');
+  assert.strictEqual(side.status, 'warn'); assert.match(side.detail, /Avrocar/);
+  assert.ok(F.SOURCES.DUCT && F.SOURCES.DUCT.conf === 'estimate');
+});
+
+test('the agent builds a disc only when the sentence asks for a UFO or saucer', () => {
+  const A = F.Agent;
+  const ufo = A.runAll('Design a UFO-style flying saucer that carries 2 kg across Dubai in 50 °C summers, with the longest flight time, under $6000.', { n: 200, seed: 7 });
+  assert.strictEqual(ufo.result.lab, 'drone'); assert.strictEqual(ufo.result.winner.d.config, 'saucer');
+  const plain = A.runAll('Design a delivery drone that carries 3 kg for 20 minutes under $3000.', { n: 200, seed: 7 });
+  assert.notStrictEqual(plain.result.winner.d.config, 'saucer');
+  assert.notStrictEqual(F.Drone.designMission({ payload: 2 }, 'enduranceMin', [], 200, 3).best.d.config, 'saucer');
+});

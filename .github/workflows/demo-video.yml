@@ -1,10 +1,8 @@
 # Records the VEDA demo video from the live studio with a scripted browser and commits it to videos/.
 name: Record VEDA demo video
+# Manual only: the submitted video is recorded on the laptop with the voice-over (docs/demo-script.md). A run here is silent.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['tools/record_veda_demo.py', 'tools/rec_common.py']
 permissions:
   contents: write
 jobs:

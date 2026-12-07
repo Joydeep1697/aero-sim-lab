@@ -1,4 +1,4 @@
-/* VEDA Design: Drone Lab plugin (quad, hexa, octo, VTOL quad-plane). Physics: forge/drone-core.js (BEMT rotors + parts).
+/* VEDA Design: Drone Lab plugin (quad, hexa, octo, VTOL quad-plane, disc VTOL). Physics: forge/drone-core.js (BEMT rotors + parts).
    This file adds the hologram (spinning props, arm stress colours, thrust vectors), the flight-time curve,
    lab tools and the offline vocabulary, and registers the lab with VEDA.Labs. */
 (function (root) {
@@ -18,7 +18,7 @@
     const heat = find('heat'), gust = find('gust'), mf = find('motorfail'), armT = find('arm');
     const vtol = d.config === 'vtol', n = R.n, Rp = R.R;
     const half = d.frame / 2, s = half / Math.SQRT2;
-    const extent = vtol ? Math.max(d.span / 2, s + Rp) : half + Rp;
+    const extent = vtol ? Math.max(d.span / 2, s + Rp) : R.duct ? R.discD / 2 : half + Rp;
     // fit the drone, its thrust arrows (up to ~0.8 x extent above) and three text lines between the title block and the buttons
     const narrow = W < 600, top = narrow ? 150 : 110, bottom = H - (narrow ? 150 : 84) - 56;
     const sc = Math.max(10, Math.min(W * (narrow ? 0.44 : 0.36), (bottom - top) / 1.8) / extent), cx = W / 2, cy = top + 1.3 * extent * sc;
@@ -49,6 +49,15 @@
       Hl.glow(ctx, [P(0, -s * 1.1), P(0, s * 1.5)], 'rgba(231,243,255,.7)', Math.max(3, 0.08 * sc), 6);   // fuselage
       Hl.glow(ctx, [P(-0.35 * c * 2, s * 1.45), P(0.35 * c * 2, s * 1.45)], 'rgba(90,215,255,.6)', 2, 6);   // tail
     }
+    // disc VTOL: the saucer shell under the fans (rim, a soft glow, and its thickness as a second, lower rim)
+    if (R.duct) {
+      const [dx, dy] = P(0, 0), rx = R.discD / 2 * sc, th = Math.max(4, R.discT * sc * 0.6);
+      ctx.save(); ctx.fillStyle = 'rgba(12,30,48,.92)'; ctx.strokeStyle = 'rgba(90,215,255,.35)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(dx, dy + th, rx, rx * 0.5, 0, 0, 7); ctx.fill(); ctx.stroke();
+      const g = ctx.createRadialGradient(dx, dy, rx * 0.1, dx, dy, rx); g.addColorStop(0, 'rgba(90,215,255,.22)'); g.addColorStop(1, 'rgba(90,215,255,.05)');
+      ctx.fillStyle = g; ctx.strokeStyle = 'rgba(90,215,255,.85)'; ctx.lineWidth = 2; ctx.shadowColor = '#5ad7ff'; ctx.shadowBlur = 16;
+      ctx.beginPath(); ctx.ellipse(dx, dy, rx, rx * 0.5, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
     // arms / booms coloured by bending stress (1 g, or the 3 g test)
     const ratio = armT ? Math.min(1.2, armT.stress) * Math.min(1, since / 1.2) : 1 / (3 * R.armSF3);   // 1 g hover stress / strength
     const armCol = Hl.heatCol(-20 + 110 * Math.min(1, ratio));
@@ -64,12 +73,18 @@
     const packT = heat ? 50 + (heat.temp - 50) * Math.min(1, since / 2) : 25, pc = Hl.heatCol(packT);
     ctx.fillStyle = pc; ctx.shadowColor = pc; ctx.shadowBlur = 14; ctx.globalAlpha = 0.85; ctx.fillRect(-bw * sc * 0.6, -bw * sc * 0.35, bw * sc * 1.2, bw * sc * 0.7); ctx.globalAlpha = 1; ctx.shadowBlur = 0;
     ctx.restore();
+    if (R.duct) {   // canopy dome over the battery bay
+      const [dx, dy] = P(0, 0, 0.04 * extent), rw = bw * sc * 1.25;
+      ctx.save(); ctx.fillStyle = 'rgba(90,215,255,.16)'; ctx.strokeStyle = 'rgba(191,233,255,.8)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(dx, dy, rw, rw * 0.75, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
 
     // rotors: disc, spinning blades, thrust vector
     rotors.forEach((r, i) => {
       const dead = i === failed && !r.pusher, [px, py] = P(r.x, r.y, 0.02 * extent), rad = Rp * sc * (r.pusher ? 0.8 : 1);
       ctx.strokeStyle = dead ? 'rgba(255,93,115,.7)' : 'rgba(90,215,255,.35)'; ctx.fillStyle = dead ? 'rgba(255,93,115,.05)' : 'rgba(90,215,255,.06)'; ctx.lineWidth = 1;
       ctx.beginPath(); if (r.pusher) ctx.ellipse(px, py, rad, rad * 0.25, 0, 0, 7); else ctx.ellipse(px, py, rad, rad * 0.5, 0, 0, 7); ctx.fill(); ctx.stroke();
+      if (R.duct) { ctx.save(); ctx.strokeStyle = dead ? 'rgba(255,93,115,.8)' : 'rgba(191,233,255,.75)'; ctx.lineWidth = Math.max(2, rad * 0.09); ctx.beginPath(); ctx.ellipse(px, py, rad * 1.06, rad * 0.53, 0, 0, 7); ctx.stroke(); ctx.restore(); }   // duct ring
       const spin = dead ? 0.6 : t / (r.pusher ? 40 : 55) * (i % 2 ? 1 : -1);
       for (let b = 0; b < +d.blades; b++) {
         const a = spin + b * 2 * Math.PI / d.blades, ex = Math.cos(a) * rad, ey = Math.sin(a) * rad * (r.pusher ? 0.25 : 0.5);
@@ -140,7 +155,7 @@
         [/cells|series|\d\s*s\b/, 'cells'], [/payload|carr(?:y|ies)|cargo|parcel/, 'payload'], [/wing ?span|\bspan\b/, 'span'], [/arm wall|wall/, 'armWall'],
         [/arm (?:tube|diameter|size)|tube/, 'armD'], [/frame|diagonal|size/, 'frame'], [/prop(?:eller)?s?|inch/, 'propD']],
       words: { 'quad-plane': ['config', 'vtol'], quadplane: ['config', 'vtol'], vtol: ['config', 'vtol'], quadcopter: ['config', 'quad'], 'make it a quad': ['config', 'quad'],
-        hexacopter: ['config', 'hexa'], hexa: ['config', 'hexa'], octocopter: ['config', 'octo'], octo: ['config', 'octo'],
+        hexacopter: ['config', 'hexa'], hexa: ['config', 'hexa'], octocopter: ['config', 'octo'], octo: ['config', 'octo'], ufo: ['config', 'saucer'], saucer: ['config', 'saucer'], 'flying disc': ['config', 'saucer'],
         carbon: ['armMat', 'carbon'], aluminium: ['armMat', 'alu'], aluminum: ['armMat', 'alu'], 'glass fib': ['armMat', 'glass'], nylon: ['armMat', 'nylon'], '3d print': ['armMat', 'nylon'],
         lihv: ['chem', 'lihv'], lipo: ['chem', 'lipo'], 'li-ion': ['chem', 'liion'], 'lithium ion': ['chem', 'liion'], '21700': ['chem', 'liion'], '18650': ['chem', 'liion'], lfp: ['chem', 'lfp'], 'solid state': ['chem', 'ssb'], 'solid-state': ['chem', 'ssb'],
         '3 blade': ['blades', 3], 'three blade': ['blades', 3], 'tri-blade': ['blades', 3], '2 blade': ['blades', 2], 'two blade': ['blades', 2] },

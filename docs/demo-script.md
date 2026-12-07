@@ -7,22 +7,25 @@ so a caption never claims a number the app does not show.
 Category: **Best Business AI Agent**, Create AI Agents Championship (Dubai Chamber of Digital Economy).
 The submission needs the prototype (the live site), a pitch deck (`web/pitch/`, PDF in `docs/pitch/veda-pitch.pdf`) and this demo video.
 
-| Time | Screen | Caption (what the viewer reads) |
+The story: VEDA designs a **UFO-style flying saucer** by itself (a disc VTOL: eight ducted fans inside a composite disc),
+stress-tests it in Dubai, and is honest about what a disc cannot do. Times are approximate: with the voice-over on,
+each caption is held as long as its speech.
+
+| Time | Screen | Caption / voice-over |
 |---|---|---|
-| 0:00 | Title card | VEDA Design. An AI agent that designs machines for Dubai, tests them and hands over a build pack. |
-| 0:06 | Battery Lab, empty design | Dubai has about 46,600 delivery bikes, 50 °C summers, sandstorms and Shamal winds. Their batteries have to survive all of it. |
-| 0:12 | Goal typed into the VEDA console | One sentence in, the way a fleet manager would say it. |
-| 0:20 | Agent timeline: Plan, Explore | VEDA turns the sentence into targets, then builds and tests thousands of packs in the browser. |
-| 0:32 | Stress, Diagnose, Fix | The best five face the Dubai stress test: 50 °C, a sandstorm and the Shamal wind. VEDA explains each failure and fixes it. |
-| 0:44 | Retest, Verify, Report | It retests, checks the winner in hotter air, and reports what it could not fix instead of hiding it. |
-| 0:52 | Scooter pack, standard conditions, High-fidelity panel | Concept estimates are checked with real solvers: PyBaMM for cell heat, CalculiX for frames, OpenFOAM for airflow. |
-| 1:04 | Measured data panel, example test | Sim-to-real: VEDA compares its prediction with a test and corrects its own model. (The example test is simulated; the prototype's data replaces it.) |
-| 1:16 | Build pack window | A build pack: spec sheet, real parts with prices, wiring, test plan, assembly guide and CAD, plus a standards pre-check and a design FMEA. |
-| 1:24 | Standards pre-check panel | Industry language: UN 38.3, AIS-156, IEC 60529, MIL-STD-810H. A pre-check, never a certificate: what is likely, at risk or missing. |
-| 1:30 | Battery Lab, Dubai delivery pack in the Dubai climate, "How sure is VEDA?" panel | How sure is VEDA? Every key number gets a 90% band from hundreds of runs. (Plus the test that could go either way, read from the page, e.g. cold start.) |
-| 1:36 | Vehicle Lab, Dubai delivery scooter, climate picker on Dubai, fleet panel | The same parts become a delivery scooter. Into a Shamal wind its range drops sharply; the fleet panel shows the energy bill. |
-| 1:48 | Drone Lab, Dubai delivery octo, climate picker on Dubai | Drones too: thinner hot air, gusts, and one motor failing. |
-| 1:56 | Closing card | Any climate, offline, on a phone, free to use. joydeep1697.github.io/aero-sim-lab |
+| 0:00 | Title card | VEDA Design. An AI agent that designs machines, stress-tests them and hands over a build pack. |
+| 0:07 | Drone Lab, goal typed into the VEDA console | One sentence in. Today, something bold: a UFO-style flying saucer for Dubai, 50 °C summers, 2 kg of cargo. |
+| 0:15 | Agent timeline: Plan, Explore | VEDA turns the sentence into targets, then builds and tests thousands of disc designs, right in the browser. |
+| 0:25 | Stress, Diagnose, Fix | The best five face the Dubai stress test: 50 °C heat, a sandstorm, the Shamal wind. VEDA explains each failure in plain words and fixes it. |
+| 0:40 | Retest, Report | Winner: (read from the page). Voice: it retests every fix and picks a winner. |
+| 0:47 | Saucer hologram, climate picker on Dubai | Real physics, not science fiction: eight ducted fans inside a composite disc. The ducts add about 20% thrust for the same power. |
+| 0:57 | Stress-test list | Honest about limits: (the headwind result, read from the page). Voice: a disc swallows the oncoming air, so in a Shamal wind it is a slow craft. |
+| 1:07 | Design checks | A flat disc is also hard to keep stable. VEDA flags it and asks for a tethered flight test first. The physics decides what passes. |
+| 1:17 | "How sure is VEDA?" panel | Every key number gets a 90% band from hundreds of runs (plus any test that could go either way). |
+| 1:26 | Build pack window | Real motors and batteries with prices, the ducts and disc shell, wiring, a test plan and a CAD script. |
+| 1:38 | Battery Lab, High-fidelity panel | Concept numbers are checked with real solvers: PyBaMM for cell heat, CalculiX for frames, OpenFOAM for airflow. |
+| 1:47 | Battery Lab, Dubai delivery pack | The same agent designs battery packs, motors, delivery scooters and aircraft. Offline, on a phone, free. |
+| 1:55 | Closing card | Any machine, any climate. Honest numbers. Try it free, no sign-in. joydeep1697.github.io/aero-sim-lab |
 
 ## Rules the recording follows
 
@@ -31,6 +34,8 @@ The submission needs the prototype (the live site), a pitch deck (`web/pitch/`, 
 - Safety: the build pack carries the high-voltage and fire warning.
 - Standards: the pre-check never says "certified"; only an accredited lab certifies.
 - The climate picker has 24 places; the video uses Dubai because the championship is in Dubai.
+- The saucer is plain physics (ducted fans, momentum theory), labelled a concept estimate. No anti-gravity, no exotic propulsion.
+- Voice-over: `VEDA_VOICE=1` speaks every caption with a built-in Windows voice (Hazel, Zira or David), offline.
 
 ## Record it
 
@@ -39,5 +44,6 @@ On GitHub: Actions, "Record VEDA demo video", Run workflow. A push that changes 
 Locally (needs Python, `pip install playwright`, Google Chrome and ffmpeg):
 
 ```powershell
-$env:VEDA_URL = 'http://localhost:8765/'; $env:VEDA_CHANNEL = 'chrome'; python tools/record_veda_demo.py videos/veda-demo.mp4
+python -m http.server 8765 --directory web   # in a second window
+$env:VEDA_URL = 'http://localhost:8765/'; $env:VEDA_CHANNEL = 'chrome'; $env:VEDA_VOICE = '1'; python tools/record_veda_demo.py videos/veda-demo.mp4
 ```

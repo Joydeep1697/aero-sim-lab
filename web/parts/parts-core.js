@@ -375,6 +375,10 @@
     items.push(item('Centre plates and mounts', null, 1, 20 + 80 * d.frame, { name: 'Carbon centre plates, motor mounts, landing gear', source: 'VEDA estimate: CNC-cut carbon plate' }));
     items.push(item('Power wiring', null, 1, 10 + 2 * n, { name: 'Power distribution, wire, connectors, heat-shrink', source: 'VEDA estimate' }));
     if (d.config === 'vtol') items.push(item('Wing', null, 1, 60 + 120 * d.span, { name: `Foam-core carbon wing, ${d.span} m span`, source: 'VEDA estimate' }));
+    if (R.duct) {
+      items.push(item('Fan ducts', null, n, Math.round(30 + 60 * (d.propD * 0.0254) ** 2), { name: `Carbon duct ring for a ${d.propD} in fan, with stator vanes`, source: 'VEDA estimate: laid-up carbon or printed PA-CF' }));
+      items.push(item('Disc shell', null, 1, Math.round(180 * R.discD * R.discD), { name: `Foam-core composite disc, ${r(R.discD, 2)} m across, top and bottom skins`, source: 'VEDA estimate' }));
+    }
     // mass check
     if (m && packKg != null) {
       const realKg = n * m.g / 1000 + packKg, conceptKg = R.motorKg + R.packKg;

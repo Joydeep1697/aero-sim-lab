@@ -369,6 +369,8 @@ PLATE_R = max(40.0, FRAME * 0.14)     # mm centre plate radius
 PLATE_T = 3.0
 VTOL = ${vtol ? 'True' : 'False'}
 SPAN = ${r((d.span || 0) * 1000, 0)}             # mm wing span (VTOL only)
+DISC_D = ${r((R.discD || 0) * 1000, 0)}           # mm disc shell diameter (disc VTOL only)
+DISC_T = ${r((R.discT || 0) * 1000, 0)}           # mm disc shell thickness
 
 R = FRAME / 2
 assy = cq.Assembly(name=NAME)
@@ -391,6 +393,13 @@ if VTOL and SPAN > 0:
     chord = SPAN / 9.0
     wing = cq.Workplane("XY").box(chord, SPAN, chord * 0.12).translate((0, 0, PLATE_T + 20))
     assy.add(wing, name="wing", color=cq.Color(0.85, 0.85, 0.9))
+if DISC_D > 0:
+    shell = cq.Workplane("XY").circle(DISC_D / 2).extrude(DISC_T).translate((0, 0, -DISC_T / 2))
+    for k in range(N):
+        a = __import__("math").radians((360.0 / N) * k)
+        hole = cq.Workplane("XY").circle(PROP_D / 2 * 1.05).extrude(DISC_T * 3).translate((R * __import__("math").cos(a), R * __import__("math").sin(a), -DISC_T * 1.5))
+        shell = shell.cut(hole)
+    assy.add(shell, name="disc_shell", color=cq.Color(0.75, 0.8, 0.85, 0.6))
 assy.save(NAME + ".step")
 gap = 2 * R * __import__("math").sin(__import__("math").pi / N) - PROP_D
 print("wrote", NAME + ".step", "| gap between neighbouring prop tips (mm):", round(gap))
