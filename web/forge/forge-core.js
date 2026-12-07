@@ -187,16 +187,18 @@
   function engineCalc(d) {
     if (d.type === 'motor') return motorCalc(d);
     const f = FUEL[d.fuel], b = BLOCK[d.block];
+    // d.unc (optional): Monte Carlo multipliers (web/shared/uncertainty-core.js) on achievable BMEP and efficiency; 1 = the plain model
+    const u = d.unc || {}, uf = (k) => (u[k] > 0 ? u[k] : 1);
     const V = d.cyl * Math.PI / 4 * (d.bore / 1000) ** 2 * (d.stroke / 1000);  // m³
     const L = V * 1000;
     const etaV = d.valves === 4 ? 0.9 : 0.82;
     const boost = d.aspiration === 'na' ? 0 : d.boost;
-    const bmep = f.bmep * etaV / 0.9 * (d.aspiration === 'na' ? 1 : (1 + boost) * (d.aspiration === 'twin' ? 0.9 : 0.85));
+    const bmep = f.bmep * etaV / 0.9 * (d.aspiration === 'na' ? 1 : (1 + boost) * (d.aspiration === 'twin' ? 0.9 : 0.85)) * uf('bmep');
     const curve = iceCurve(d, bmep, V);
     const peak = curve.reduce((a, p) => p.kw > a.kw ? p : a, curve[0]);
     const tqPeak = curve.reduce((a, p) => p.tq > a.tq ? p : a, curve[0]);
     const cm = 2 * d.stroke / 1000 * d.redline / 60;
-    const etaOtto = 1 - 1 / d.cr ** 0.3, eta = clamp(etaOtto * f.eff, 0.15, 0.5);
+    const etaOtto = 1 - 1 / d.cr ** 0.3, eta = clamp(etaOtto * f.eff * uf('eff'), 0.15, 0.5);
     const bsfc = 3.6e6 / (eta * f.lhv * 1000);
     const knockIdx = d.cr * Math.sqrt(1 + boost);
     const pmax = bmep * (f.si ? 6.5 : 8);
@@ -222,9 +224,11 @@
 
   function motorCalc(d) {
     const m = MOTOR[d.mtype], c = COOLM[d.mcool], g = MAG[d.magnet];
+    // d.unc (optional): Monte Carlo multipliers on air-gap shear stress (torque) and cooling strength; 1 = the plain model
+    const u = d.unc || {}, uf = (k) => (u[k] > 0 ? u[k] : 1), hCool = c.h * uf('cool');
     const Ds = d.od / 1000, Ls = d.stack / 1000, Dr = Ds * 0.65;
     const magK = d.mtype === 'induction' ? 0.8 : g.k;
-    const shear = c.shear * magK;
+    const shear = c.shear * magK * uf('shear');
     const tq = shear * 1000 * Math.PI * Dr * Dr * Ls / 2 * m.tq;
     const baseRpm = d.maxRpm * 0.3;
     const peakKw = tq * baseRpm * 2 * Math.PI / 60 / 1000;
@@ -235,8 +239,8 @@
     const amps = peakKw * 1000 / (d.bus * 0.95);
     const eff = m.eff - (d.magnet === 'ferrite' && d.mtype !== 'induction' ? 0.02 : 0);
     const surface = Math.PI * Ds * Ls + Math.PI / 2 * Ds * Ds;
-    const tau = mass * 500 / (c.h * surface);
-    const heat = (kw, secs, amb) => { const q = kw * 1000 * (1 - eff) / eff * 0.6; const dss = q / (c.h * surface); return amb + dss * (1 - Math.exp(-secs / tau)); };
+    const tau = mass * 500 / (hCool * surface);
+    const heat = (kw, secs, amb) => { const q = kw * 1000 * (1 - eff) / eff * 0.6; const dss = q / (hCool * surface); return amb + dss * (1 - Math.exp(-secs / tau)); };
     const curve = [];
     for (let rpm = 0; rpm <= d.maxRpm; rpm += d.maxRpm / 40) { const t = rpm <= baseRpm ? tq : tq * baseRpm / rpm; curve.push({ rpm: Math.round(rpm), tq: t, kw: t * rpm * 2 * Math.PI / 60 / 1000 }); }
     const magKg = d.mtype === 'induction' ? 0 : mass * 0.04;
@@ -262,8 +266,8 @@
     { id: 'desert', name: 'Desert tow', desc: 'Continuous high load in 48 °C air (or the mission heat)',
       run(d, R, env) { const amb = Math.max(48, (env && env.hot) || 0);
         if (R.kind === 'motor') { const T = R.heat(R.contKw, 3600, amb); return { status: status(T, 165, 180), headline: `Windings at ${r(T, 0)} °C in ${amb} °C air`, detail: `One hour at continuous rating with ${amb} °C coolant/air.`, temp: T }; }
-        // a radiator rejects heat in proportion to (coolant 105 °C - air): the typical size below is for 48 °C air
-        const load = R.peakKw * 0.7 * (1 - R.eta) / R.eta * 0.3; const rad = (R.L * 40 + (d.fuel === 'diesel' ? 15 : 0)) * (105 - amb) / (105 - 48); const ratio = load / rad; return { status: status(ratio, 0.9, 1.1), headline: `Cooling demand ${r(ratio * 100, 0)}% of a typical radiator in ${amb} °C air`, detail: ratio > 1.1 ? 'Overheats: needs a bigger radiator or derating.' : 'Coolant stays in range.' }; } },
+        // a radiator rejects heat in proportion to (coolant 105 °C - air): the typical size below is for 48 °C air; d.unc.cool = Monte Carlo radiator multiplier
+        const load = R.peakKw * 0.7 * (1 - R.eta) / R.eta * 0.3; const rad = (R.L * 40 + (d.fuel === 'diesel' ? 15 : 0)) * (105 - amb) / (105 - 48) * (d.unc && d.unc.cool > 0 ? d.unc.cool : 1); const ratio = load / rad; return { status: status(ratio, 0.9, 1.1), headline: `Cooling demand ${r(ratio * 100, 0)}% of a typical radiator in ${amb} °C air`, detail: ratio > 1.1 ? 'Overheats: needs a bigger radiator or derating.' : 'Coolant stays in range.' }; } },
     { id: 'cold', name: '−30 °C cold start', desc: 'Siberian morning',
       run(d, R) { if (R.kind === 'motor') return { status: d.magnet === 'ferrite' && d.mtype !== 'induction' ? 'warn' : 'ok', headline: d.magnet === 'ferrite' ? 'Ferrite magnets lose coercivity in deep cold' : 'Starts instantly', detail: d.magnet === 'ferrite' ? 'Limit current until warm to avoid cold demagnetisation.' : 'Electric motors do not care about cold starts.' };
         const ok = R.fuel.si ? true : d.cr >= 16; return { status: d.fuel === 'e85' ? 'warn' : ok ? 'ok' : 'fail', headline: d.fuel === 'e85' ? 'E85 struggles below −15 °C' : ok ? 'Starts' : 'Will not start without glow plugs/heater', detail: !R.fuel.si ? `Diesel at ${d.cr}:1 ${ok ? 'self-ignites with glow plugs.' : 'needs ~16:1 for reliable cold starts.'}` : 'Spark ignition with cold-start enrichment.' }; } },

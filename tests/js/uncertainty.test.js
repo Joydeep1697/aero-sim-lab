@@ -39,7 +39,32 @@ test('measuring the prototype narrows the heat band', () => {
   assert.ok(w(cal) < w(plain) * 0.6, `calibrated ${w(cal)} vs plain ${w(plain)}`);
 });
 
-test('labs without an uncertainty model say so instead of inventing a band', () => {
-  const r = U.monteCarlo(F, 'engine', P('engine', Object.keys(F.LABS.engine.presets)[0]), {});
+test('engine lab: bands for both a combustion engine and an electric motor', () => {
+  const ice = U.monteCarlo(F, 'engine', P('engine', 'turbo'), env('dubai'), { n: 300, seed: 5 });
+  assert.ok(ice.ok && ice.kind === 'engine');
+  assert.deepStrictEqual(ice.inputs.map(i => i.key), ['bmep', 'eff', 'cool']);
+  const kw = ice.metrics.find(m => m.key === 'peakKw');
+  assert.ok(kw.p5 < kw.nominal && kw.nominal < kw.p95, 'band brackets the plain estimate');
+  assert.ok(kw.p95 / kw.p5 > 1.15 && kw.p95 / kw.p5 < 1.5, 'power band about ±8–12%: ' + kw.p95 / kw.p5);
+  assert.match(ice.source, /BMEP ±8%/);
+  const mot = U.monteCarlo(F, 'engine', P('engine', 'ev'), env('dubai'), { n: 300, seed: 5 });
+  assert.ok(mot.ok && mot.kind === 'motor');
+  assert.deepStrictEqual(mot.inputs.map(i => i.key), ['shear', 'cool']);
+  assert.ok(mot.metrics.some(m => m.key === 'contKw') && !mot.metrics.some(m => m.key === 'bsfc'));
+  const desert = mot.tests.find(t => t.id === 'desert');
+  assert.ok(desert.temp && desert.temp.p5 < desert.temp.nominal && desert.temp.nominal < desert.temp.p95, 'winding temperature gets a band');
+  assert.match(U.text(mot), /Peak power \d+ kW \(90% band \d+–\d+\)/);
+});
+
+test('engine reference designs are unchanged when every multiplier is 1', () => {
+  const one = { bmep: 1, eff: 1, cool: 1, shear: 1 };
+  for (const k of ['turbo', 'diesel', 'ev']) for (const key of ['peakKw', 'peakTq', 'mass']) {
+    const d = P('engine', k);
+    assert.strictEqual(F.evaluate('engine', Object.assign({}, d, { unc: one }))[key], F.evaluate('engine', d)[key], `${k} ${key}`);
+  }
+});
+
+test('a lab without an uncertainty model says so instead of inventing a band', () => {
+  const r = U.monteCarlo(F, 'aircraft', {}, {});
   assert.strictEqual(r.ok, false); assert.match(U.text(r), /single concept estimates/);
 });

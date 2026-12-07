@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aero Simulation Lab</title>
+<title>VEDA Design: an AI agent that designs machines, stress-tests them and hands over a build pack</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -23,6 +23,14 @@ h1,h2,.big{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.0
 header{background:var(--band);color:#fff;padding:22px max(4vw,16px) 0}
 header h1{margin:0;font-size:clamp(30px,4vw,44px);font-weight:700}
 header p{margin:6px 0 16px;color:#c6d0ee;max-width:70ch}
+header .eyebrow{margin:0 0 4px;color:#ffb347;font-weight:600;font-size:14px;letter-spacing:.04em;text-transform:uppercase}
+.go{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:4px 0 22px;max-width:1100px}
+.go a{display:block;min-height:44px;padding:12px 14px;border-radius:12px;background:#13285e;border:1px solid #2a4282;color:#fff;text-decoration:none}
+.go a b{display:block;font-family:"Red Hat Display",system-ui,sans-serif;font-size:18px}
+.go a span{display:block;color:#c6d0ee;font-size:14px;margin-top:2px}
+.go a.main{background:#ffb347;border-color:#ffb347;color:#0b1f4b}.go a.main span{color:#3a2a08}
+.go a:hover,.go a:focus-visible{outline:2px solid #fff;outline-offset:2px}
+header h2.tool{margin:0 0 8px;font-size:22px;color:#fff}
 nav{display:flex;gap:4px;overflow-x:auto}
 nav a{flex:none;color:#c6d0ee;text-decoration:none;padding:12px 16px;border-radius:10px 10px 0 0;font-weight:600;min-height:44px}
 nav a[aria-current]{background:var(--bg);color:var(--ink)}
@@ -63,8 +71,17 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body>
 <header>
-<h1>Aero Simulation Lab</h1>
-<p>Airfoils, wings, rotors and the atmosphere, solved live in your browser, plus OpenFOAM results checked against NASA reference data. <a href="studio/" style="color:#fff;font-weight:600">Open the 3D Aircraft Design Studio →</a> <a href="forge/" style="color:#ffb347;font-weight:600">Open VEDA Forge: batteries, engines and vehicles →</a> <a href="pitch/" style="color:#fff;font-weight:600">The VEDA pitch →</a> <a href="first-build/" style="color:#ffb347;font-weight:600">Build the first 48 V pack, with drawings →</a></p>
+<p class="eyebrow">Create AI Agents Championship · Best Business AI Agent</p>
+<h1>VEDA Design</h1>
+<p>Type one sentence, such as <i>"Design a battery pack for Dubai delivery scooters: 50 °C summers, 150 km a day, under $800."</i> VEDA plans, tries thousands of designs, stress-tests the best ones in the climate you pick, explains and fixes each failure, and hands over a build pack with real parts. Free, works offline and on a phone. Every number is labelled a concept estimate or verified.</p>
+<div class="go">
+<a class="main" href="forge/"><b>Open VEDA →</b><span>Batteries, motors and engines, vehicles, drones</span></a>
+<a href="studio/"><b>Aircraft studio →</b><span>Whole aircraft in 3D, up to Mach 12</span></a>
+<a href="pitch/"><b>The pitch →</b><span>Problem, live agent, validation, market</span></a>
+<a href="first-build/"><b>First real build →</b><span>The 48 V pack, step by step with drawings</span></a>
+</div>
+<h2 class="tool">Aero toolkit</h2>
+<p>Airfoils, wings, rotors and the atmosphere, solved live in your browser, plus OpenFOAM results checked against NASA reference data. VEDA's drone and aircraft physics are built on it.</p>
 <nav id="nav"><a href="#airfoil">Airfoil</a><a href="#wing">Wing</a><a href="#rotor">Rotor</a><a href="#atmosphere">Atmosphere</a><a href="#cfd">CFD validation</a></nav>
 </header>
 <main>

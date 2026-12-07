@@ -22,7 +22,7 @@ This page is the checklist. ✅ = done in VEDA, ⬜ = still to do (mostly outsid
 | ✅ | Versioned releases | `web/shared/version.js`, git tag `v0.9.0` |
 | ⬜ | **Measured data from the first pack** (sim-to-real). This raises validation and use history | Build the 48 V pack, import the CSV |
 | ⬜ | **Independent review** by an experienced battery engineer | Template B below |
-| ⬜ | Uncertainty models for the engine lab (battery, vehicle and drone have one) | Software |
+| ✅ | Uncertainty bands in every lab: battery, vehicle, drone, and the engine lab (combustion engines and electric motors) | "How sure is VEDA?" panel |
 
 Where VEDA stands today (from `credibility.txt` for the first pack):
 

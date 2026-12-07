@@ -101,18 +101,22 @@ with sync_playwright() as p:
         pg.mouse.move(640, 400); pg.mouse.wheel(0, 300); time.sleep(1.2)
     time.sleep(1.5); click(pg, '#packClose'); time.sleep(0.5)
     ask(pg, 'standards'); time.sleep(1.2); show(pg, '#stdBox'); time.sleep(0.6)
-    caption(pg, 'Industry language: UN 38.3, AIS-156, IEC 60529, MIL-STD-810H. A pre-check, never a certificate: what is likely, at risk or missing.', 6)
+    caption(pg, 'Industry language: UN 38.3, AIS-156, IEC 60529, MIL-STD-810H. A pre-check, never a certificate: what is likely, at risk or missing.', 5)
+    # 1:30 uncertainty bands, in the Dubai climate (the "could go either way" line is read from the page)
+    climate(pg, 'dubai'); time.sleep(1.2); show(pg, '#uncBox'); time.sleep(0.8)
+    unsure = pg.evaluate("() => { const b = document.querySelector('#uncBody .check b'); return b ? b.textContent : ''; }")
+    caption(pg, 'How sure is VEDA? Every key number gets a 90% band from hundreds of runs.' + (f' {unsure}, so measure it on the prototype.' if unsure else ''), 6)
 
-    # 1:26 vehicle and fleet
+    # 1:36 vehicle and fleet
     lab(pg, 'vehicle'); preset(pg, 'Dubai delivery scooter'); time.sleep(0.8); climate(pg, 'dubai'); time.sleep(1)
     caption(pg, last_log(pg)[:180], 4)
     show(pg, '#fleetBox'); time.sleep(0.8)
     caption(pg, 'The same pack in a delivery scooter. Into a Shamal wind its range drops sharply; the fleet panel shows the energy bill.', 6)
-    # 1:40 drone
+    # 1:48 drone
     lab(pg, 'drone'); preset(pg, 'Dubai delivery octo'); time.sleep(1); climate(pg, 'dubai'); time.sleep(1)
-    caption(pg, 'Drones too: thinner hot air, Shamal gusts, a motor failing. A failing check stays red until it is fixed.', 7)
+    caption(pg, 'Drones too: thinner hot air, Shamal gusts, a motor failing. A failing check stays red until it is fixed.', 6)
     caption(pg, '')
-    # 1:50 close
+    # 1:56 close
     card(pg, 'VEDA DESIGN', ['Any climate, offline, on a phone, free to use.', 'Batteries, motors, vehicles, drones and aircraft.'], SITE + ' · github.com/Joydeep1697/aero-sim-lab', 6)
 
     vid = pg.video.path(); ctx.close(); b.close()
