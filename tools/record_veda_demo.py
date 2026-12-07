@@ -71,15 +71,15 @@ with sync_playwright() as p:
     # 0:00 title
     lab(pg, 'drone')
     card(pg, 'VEDA DESIGN', ['An AI agent that designs machines for Dubai,', 'stress-tests them and hands over a build pack.'],
-         'Create AI Agents Championship · Best Business AI Agent · Joydeep Das', 5,
-         say='VEDA Design. An AI agent that designs machines, stress-tests them, and hands over a build pack.')
+         'Create AI Agents Championship · Best Business AI Agent · Joydeep Das', 4,
+         say='VEDA Design: an AI agent that designs machines and stress-tests them.')
     # 0:07 the ask
-    caption(pg, 'One sentence in. Today, something bold: a UFO-style flying saucer for Dubai, 50 °C summers, 2 kg of cargo.')
+    caption(pg, 'One sentence in. Today, something bold: a UFO-style flying saucer for Dubai, 50 °C summers, 2 kg of cargo.', say='One sentence in. Today: a UFO-style flying saucer for Dubai.')
     ask(pg, GOAL); time.sleep(1.5)
     # 0:15 the agent runs; captions follow its timeline
-    caption(pg, 'VEDA turns the sentence into targets, then builds and tests thousands of disc designs, right in the browser.')
+    caption(pg, 'VEDA turns the sentence into targets, then builds and tests thousands of disc designs, right in the browser.', say='It builds and tests thousands of disc designs in the browser.')
     pg.wait_for_function("() => { const s = document.querySelector('#ag_stress'); return s && !/s-run|s-wait/.test(s.className); }", timeout=180000)
-    caption(pg, 'The best five face the Dubai stress test: 50 °C heat, a sandstorm, the Shamal wind. VEDA explains each failure in plain words and fixes it.')
+    caption(pg, 'The best five face the Dubai stress test: 50 °C heat, a sandstorm, the Shamal wind. VEDA explains each failure in plain words and fixes it.', say='The best five face Dubai heat, sand and wind. VEDA explains each failure and fixes it.')
     pg.wait_for_function("() => { const s = document.querySelector('#ag_retest'); return s && !/s-run|s-wait/.test(s.className); }", timeout=180000)
     pg.wait_for_selector('#agEnd', state='visible', timeout=180000)
     pg.wait_for_function("() => { const e = document.querySelector('#ag_report .ags'); return e && !/waiting|running/i.test(e.textContent); }", timeout=60000); time.sleep(1)
@@ -89,32 +89,29 @@ with sync_playwright() as p:
 
     # 0:52 the saucer itself, in the Dubai climate
     climate(pg, 'dubai'); time.sleep(1.5)
-    caption(pg, 'Real physics, not science fiction: eight ducted fans inside a composite disc. The ducts add about 20% thrust for the same power.')
+    caption(pg, 'Real physics, not science fiction: eight ducted fans inside a composite disc. The ducts add about 20% thrust for the same power.', say='Real physics: eight ducted fans in a composite disc, about 20 percent more thrust.')
     wind = pg.evaluate("() => { const t = [...document.querySelectorAll('#tests .check b')].map(b => b.textContent).find(x => /headwind/i.test(x)); return t || ''; }")
     if wind:
-        caption(pg, 'Honest about limits. ' + wind[:150] + '.', 3,
-                say='And it is honest about limits. A disc swallows the oncoming air, so in a Shamal wind it is a slow craft. VEDA says so.')
-    caption(pg, 'A flat disc is also hard to keep stable. VEDA flags it and asks for a tethered flight test first. The physics decides what passes.')
+        caption(pg, 'Honest about limits. ' + wind[:150] + '. A flat disc is also hard to keep stable: VEDA asks for a tethered flight test first.', 3,
+                say='And it is honest: in a Shamal wind, a disc is a slow craft, and hard to keep stable. VEDA says so.')
     # 1:15 uncertainty bands
     show(pg, '#uncBox'); time.sleep(0.8)
     unsure = pg.evaluate("() => { const b = document.querySelector('#uncBody .check b'); return b ? b.textContent : ''; }")
-    caption(pg, 'How sure is VEDA? Every key number gets a 90% band from hundreds of runs.' + (f' {unsure}, so measure it on the prototype.' if unsure else ''))
+    caption(pg, 'How sure is VEDA? Every key number gets a 90% band from hundreds of runs.' + (f' {unsure}, so measure it on the prototype.' if unsure else ''), say='Every key number gets a 90 percent band.')
     # 1:23 build pack
     click(pg, '#btnPack'); time.sleep(1.5)
-    caption(pg, 'Then a build pack: real motors and batteries with prices, the ducts and disc shell, wiring, a test plan and a CAD script.', 3)
-    for _ in range(3):
-        pg.mouse.move(640, 400); pg.mouse.wheel(0, 300); time.sleep(1.0)
+    caption(pg, 'Then a build pack: real motors and batteries with prices, the ducts and disc shell, wiring, a test plan and a CAD script.', 3, say='Then a build pack: real parts with prices, wiring, a test plan and CAD.')
+    for _ in range(2):
+        pg.mouse.move(640, 400); pg.mouse.wheel(0, 300); time.sleep(0.8)
     click(pg, '#packClose'); time.sleep(0.5)
 
     # 1:36 verified + the rest of the platform
     lab(pg, 'battery'); preset(pg, 'Dubai delivery pack'); time.sleep(0.8); climate(pg, ''); time.sleep(1)
     show(pg, '#verBox'); time.sleep(0.8)
-    caption(pg, 'Concept numbers are checked with real solvers: PyBaMM for cell heat, CalculiX for frames, OpenFOAM for airflow.')
-    climate(pg, 'dubai'); time.sleep(1)
-    caption(pg, 'The same agent designs battery packs, motors, delivery scooters and aircraft. Offline, on a phone, free.')
+    caption(pg, 'Concept numbers are checked with real solvers: PyBaMM for cell heat, CalculiX for frames, OpenFOAM for airflow. The same agent designs packs, motors, scooters and aircraft.', say='Concept numbers are checked with real solvers. The same agent designs packs, scooters and aircraft.')
     caption(pg, '')
     # 1:55 close
-    card(pg, 'VEDA DESIGN', ['Any machine, any climate. Honest numbers.', 'Try it free, no sign-in.'], SITE + ' · github.com/Joydeep1697/aero-sim-lab', 5,
+    card(pg, 'VEDA DESIGN', ['Any machine, any climate. Honest numbers.', 'Try it free, no sign-in.'], SITE + ' · github.com/Joydeep1697/aero-sim-lab', 4,
          say='VEDA Design. Try it free. The link is on screen.')
 
     vid = pg.video.path(); ctx.close(); b.close()
