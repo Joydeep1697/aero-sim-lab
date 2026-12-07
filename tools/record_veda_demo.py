@@ -106,7 +106,7 @@ with sync_playwright() as p:
     click(pg, '#packClose'); time.sleep(0.5)
 
     # 1:36 verified + the rest of the platform
-    lab(pg, 'battery'); preset(pg, 'Dubai delivery pack'); time.sleep(0.8); climate(pg, ''); time.sleep(1)
+    lab(pg, 'battery'); preset(pg, 'Dubai delivery pack'); time.sleep(0.8); climate(pg, 'dubai'); time.sleep(1)
     show(pg, '#verBox'); time.sleep(0.8)
     caption(pg, 'Concept numbers are checked with real solvers: PyBaMM for cell heat, CalculiX for frames, OpenFOAM for airflow. The same agent designs packs, motors, scooters and aircraft.', say='Concept numbers are checked with real solvers. The same agent designs packs, scooters and aircraft.')
     caption(pg, '')
